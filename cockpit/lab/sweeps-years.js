@@ -4,7 +4,7 @@
 // It ends with the situations it met, and with the rule broken on purpose in each way: every one has to be noticed.
 "use strict";
 const { DatabaseSync } = require("node:sqlite");
-const T = require("../tools/history-candles.js"), S = require("./sweeps.js"), K = require("./sweeps-check.js"), M = require("../engine/map-events.js"), L = require("./levels.js");
+const T = require("../tools/history-candles.js"), S = require("./sweeps.js"), K = require("./sweeps-check.js"), M = require("../engine/map-events.js"), L = require("./levels.js"), N = require("./turns.js"), J = require("./turns-check.js");
 const COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "LTC"], TFS = ["5m", "15m", "1h", "4h", "1d"], MIN = 60000, DAY = 1440 * MIN;
 const BACK = { "5m": 7, "15m": 14, "1h": 21, "4h": 56, "1d": 280 }, WALK = { "5m": 160, "15m": 120, "1h": 80, "4h": 60, "1d": 40 }; // days read before, closes read as if live
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -20,6 +20,17 @@ const WRONG = {
   "the next period and session known one candle late": { ahead: false },
   "the running period used as the last": { before: (blocks, now) => blocks.findLast((b) => b.t <= now) },
 };
+// the V after a sweep, broken in each way
+const BENT = {
+  "V: a touch counts as a sweep": { counts: (how) => how !== "past" },
+  "V: a level still past counts as a sweep": { counts: () => true },
+  "V: no liquidity needed": { needs: () => true },
+  "V: one arm may be as long as it likes": { uneven: Infinity },
+  "V: a rest at the point is let through": { rest: 1 },
+  "V: any depth": { deep: 0 },
+  "V: any width": { steep: 0 },
+};
+const turn = (x) => (x ? `${x.dir} ${x.level} point ${x.point.p ?? x.point} ${x.shape ? `${x.shape.word} ${x.shape.in} ${x.shape.out}` : `${x.word} ${x.in} ${x.out}`} ${x.v} ${row(x.swept)}` : "none");
 // one reading in words, the same for both
 const row = (l) => l.map((x) => `${x.name} ${x.p}${x.how ? ` ${x.how}` : ""}${x.candles ? ` after ${x.candles}` : ""}${x.state ? ` ${x.state}` : ""}`).join(" | "), near = (x) => (x ? `${x.p} ${x.names.join("+")}` : "none");
 const any = (l) => row(l).split(" | ").sort().join(" | "); // met and back keep their order, the furthest first
@@ -33,7 +44,7 @@ function run(windows, seed) {
   const db = new DatabaseSync(T.HISTORY, { readOnly: true }), rnd = random(seed), weeks = require("../../docs/build/split.json").weeks.study.map((d) => Date.parse(d));
   const raw = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t"), offset = (zone, t) => +new Date(t).toLocaleString("en-US", { timeZone: zone, hour: "2-digit", hourCycle: "h23" });
   const odd = weeks.filter((t) => (offset("Europe/Berlin", t + 12 * 60 * MIN) - offset("America/New_York", t + 12 * 60 * MIN) + 24) % 24 === 5);
-  const count = {}, bad = [], noticed = Object.fromEntries(Object.keys(WRONG).map((k) => [k, 0])), add = (k) => { count[k] = (count[k] || 0) + 1; };
+  const count = {}, bad = [], noticed = Object.fromEntries([...Object.keys(WRONG), ...Object.keys(BENT)].map((k) => [k, 0])), add = (k) => { count[k] = (count[k] || 0) + 1; };
   let closes = 0;
   for (const coin of COINS) for (const tf of TFS) for (let n = 0; n < windows; n++) {
     const step = L.TF[tf], where = n % 4 === 1 ? odd : weeks, monday = where[Math.floor(rnd() * where.length)], from = n % 4 === 3 ? monday - 6 * step : monday + Math.floor((rnd() * 7 * DAY) / step) * step;
@@ -44,6 +55,7 @@ function run(windows, seed) {
     const first = minutes[0][0], bars = Object.fromEntries(["5m", "15m", "1h", "4h", "1d", "1w"].map((k) => [k, T.load(db, coin, k, start, to)])), marks = M.events(bars[tf], tf, ["equal"]);
     if (bars[tf][0].time > first) throw new Error("the two readings do not start together");
     const judge = new Map(K.walk(minutes, tf).map((x) => [x.t, x])), wrong = Object.entries(WRONG).map(([k, r]) => [k, new Map(K.walk(minutes, tf, undefined, { ...K.RULE, ...r }).map((x) => [x.t, said(x)]))]);
+    const vee = J.turns(minutes, tf), bent = Object.entries(BENT).map(([k, r]) => [k, J.turns(minutes, tf, undefined, { ...J.RULE, ...r })]);
     let before = 0;
     for (const c of bars[tf].filter((x) => x.time >= from && x.time + step <= to)) {
       const a = script({ tf, moment: c.time + step, bars, marks }, c), b = judge.get(c.time), one = said(a), two = said(b); closes++;
@@ -56,6 +68,10 @@ function run(windows, seed) {
       if (b.met.length > 1) add(new Set(b.met.map((x) => x.side)).size > 1 ? "one candle meets a level on each side" : new Set(b.met.map((x) => x.p)).size > 1 ? "one candle meets two levels of a side" : "two names at one price met");
       if (b.met.length && b.met[0].side === "high" && c.open > b.met[0].p) add("opened past the level");
       if (!b.over || !b.under) add("nothing stands on a side");
+      const now = c.time + step, mine = turn(N.read({ tf, moment: now, bars, marks })), his = vee.get(now);
+      if (mine !== turn(his)) bad.push(`${coin} ${tf} close ${closes}: turn ${mine}\n     judge ${turn(his)}`);
+      for (const [k, w] of bent) if (turn(w.get(now)) !== turn(his)) noticed[k]++;
+      if (his) { add(`CHoCH, ${his.v === "yes" ? "a level swept and a V" : his.v === "no" ? `a level swept, ${his.word}` : "no level swept"}`); if (his.swept.some((x) => x.how === "late")) add("CHoCH after a late sweep"); }
       if (before && c.time - before > step) add("candles missing");
       before = c.time;
     }
@@ -64,7 +80,7 @@ function run(windows, seed) {
   db.close();
   return { closes, bad, count, noticed };
 }
-module.exports = { run, said, script, WRONG };
+module.exports = { run, said, script, turn, WRONG, BENT };
 if (require.main === module) {
   const t0 = Date.now(), r = run(+process.argv[2] || 8, +process.argv[3] || 1);
   console.log(`${r.closes} closes read as if live. Different: ${r.bad.length}.`); r.bad.slice(0, 5).forEach((x) => console.log("  " + x));

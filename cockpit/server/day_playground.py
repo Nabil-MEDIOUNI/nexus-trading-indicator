@@ -114,6 +114,7 @@ def _answer(r):
 
 
 NEAR = 14  # days: a random day of the same market this close to one he has played would show him what he knows
+SCHOOL_NEAR = 7  # days: once no calm day that far from every other is left, one this close to another school day, the other way up
 
 
 def _dates_named():
@@ -132,15 +133,19 @@ def _dates_named():
     return out
 
 
-def _fresh(coin, dates, named):
-    """The days of a market that nothing dealt before comes near."""
+def _fresh(coin, dates, named, near=NEAR):
+    """The days of a market that nothing dealt before comes near, each with the way up it must have: None for either. near: how close
+    a school day may come to another school day. Inside NEAR it stands the other way up than every one around it."""
     ord_of = lambda d: datetime.date.fromisoformat(d).toordinal()  # noqa: E731
-    seen = [ord_of(r["date"]) for r in blind_days.rows().values() if r["coin"] == coin]
-    return [
-        d
-        for d in dates
-        if d not in named and all(abs(ord_of(d) - x) > NEAR for x in seen)
-    ]
+    seen = [(ord_of(r["date"]), r.get("stretch")) for r in blind_days.rows().values() if r["coin"] == coin]  # fmt: skip
+    out = []
+    for d in dates:
+        around = [(abs(ord_of(d) - x), k) for x, k in seen if abs(ord_of(d) - x) <= NEAR]  # fmt: skip
+        ways = {k and (1 if k > 0 else -1) for _, k in around}
+        if d in named or any(gap <= near for gap, _ in around) or None in ways or len(ways) > 1:  # fmt: skip
+            continue
+        out.append((d, -ways.pop() if ways else None))
+    return out
 
 
 def _dealable(coin, dates):
@@ -155,12 +160,16 @@ def day(go="random", day_id=None, school=False):
     if go == "random":
         named = _dates_named()
         # the market first, each as likely as the other: a market with more days would be the better guess
-        for c in rnd.sample(MARKETS, len(MARKETS)):
-            ds = _fresh(c, _dealable(c, p.get(c, [])), named)
-            for d in rnd.sample(ds, min(20 if school else 5, len(ds))):
-                r = blind_days.make(c, d, "school" if school else "random", school=school)  # fmt: skip
-                if r:
-                    return _answer(r)
+        for near in (NEAR, SCHOOL_NEAR) if school else (NEAR,):
+            for c in rnd.sample(MARKETS, len(MARKETS)):
+                ds = _fresh(c, _dealable(c, p.get(c, [])), named, near)
+                # most days are not calm: a school day is looked for among all of them (24 Dec 2026: 38 were left, 20 tries found none)
+                for d, way in rnd.sample(ds, len(ds) if school else min(5, len(ds))):
+                    r = blind_days.make(c, d, "school" if school else "random", school=school, way=way)  # fmt: skip
+                    if r:
+                        return _answer(r)
+        if school and p:
+            raise HttpError(409, "no_day", "No calm training day is left. Every one was shown.")  # fmt: skip
         raise HttpError(
             409,
             "no_day",

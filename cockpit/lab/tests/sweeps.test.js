@@ -1,7 +1,7 @@
 // lab/sweeps.js and its judge: over a slice of real years, and on made up candles for each word of the plan (references/plans/liquidity.md).
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs");
-const S = require("../sweeps.js"), J = require("../sweeps-check.js"), K = require("../levels-check.js"), Y = require("../sweeps-years.js"), { HISTORY } = require("../../tools/history-candles.js");
+const S = require("../sweeps.js"), J = require("../sweeps-check.js"), K = require("../levels-check.js"), Y = require("../sweeps-years.js"), N = require("../turns.js"), T = require("../turns-check.js"), { HISTORY } = require("../../tools/history-candles.js");
 const MIN = 60000, HOUR = 60 * MIN, D = Date.UTC(2023, 0, 11), at = (h, m = 0) => D + h * HOUR + m * MIN; // a Wednesday in winter
 // one candle of five minutes: [from, high, low, close]. Quiet ones between them hold the price at 100
 const five = (t, h, l, c) => [0, 1, 2, 3, 4].map((k) => (k === 4 ? [t + k * MIN, c, c, c, c] : [t + k * MIN, 100, k === 1 ? h : Math.min(100, h), k === 2 ? l : Math.max(l, Math.min(100, h)), k === 3 ? c : 100].map((x, i, r) => (i === 2 ? Math.max(x, r[1], r[4]) : i === 3 ? Math.min(x, r[1], r[4]) : x))));
@@ -80,4 +80,27 @@ test("no new candle, nothing new to tell, and a day that is missing stops the re
   const m = [...DAYS, ...five(at(5), 110.5, 99.5, 100)], bars = barsOf(m);
   assert.equal(how(S.read({ tf: "5m", moment: at(5, 5), bars }), "PDH"), "swept"); assert.deepEqual(S.read({ tf: "5m", moment: at(5, 10), bars }).met, []);
   assert.throws(() => S.read({ tf: "5m", moment: at(5, 5), bars: { ...bars, "1d": bars["1d"].filter((c) => c.time !== at(-24)) } }), /is missing/);
+});
+
+// a leg down to a low and a CHoCH up: [close, low, high] a candle, from 07:00 on, after a CHoCH down that starts it
+function leg(steps, from = at(5)) {
+  const rows = [...DAYS]; let t = from; for (const [c, l = c, h = c] of steps) { rows.push(...[[h, l], [h, l], [h, l], [h, l], [Math.max(c, h), Math.min(c, l)]].map(([a, b], k) => [t + k * MIN, k ? c : rows.at(-1)[4], Math.max(a, rows.at(-1)[4] === undefined ? a : k ? a : rows.at(-1)[4]), Math.min(b, k ? b : rows.at(-1)[4]), c])); t += 5 * MIN; }
+  const bars = barsOf(rows), moment = bars["5m"].at(-1).time + K.TF["5m"], mine = N.read({ tf: "5m", moment, bars }), his = T.turns(rows, "5m").get(moment);
+  assert.equal(Y.turn(mine), Y.turn(his)); return { mine, bars, rows, moment };
+}
+const down = [[101], [102], [101], [100.5], [103], [99]]; // a CHoCH down: a close under the last small low, from the top at 103
+
+test("a V counts only with a level swept, and both readers measure the same arms", () => {
+  const sweep = leg([...down, [97], [96.5], [97.5], [94], [91], [92, 88], [94], [96], [98]]).mine;
+  assert.equal(sweep.dir, 1); assert.deepEqual(sweep.swept.map((x) => [x.name, x.how]).filter(([n]) => n === "PDL"), [["PDL", "swept"]]); assert.equal(sweep.point.p, 88); assert.equal(sweep.v, "yes");
+  const none = leg([...down, [97], [96.5], [97.5], [95], [93], [92.5, 91.5], [94], [96], [98]]).mine;
+  assert.equal(none.shape.word, "V"); assert.equal(none.v, none.swept.length ? "yes" : "no level"); assert.ok(!none.swept.some((x) => x.name === "PDL"), "above yesterday's low");
+  const slow = leg([...down, [97], [96.5], [97.5], [94], [91], [92, 88], [92.4], [92.8], [93.2], [93.6], [94], [94.4], [94.8], [95.2], [95.6], [96], [96.4], [96.8], [98]]).mine;
+  assert.equal(slow.v, "no"); assert.equal(slow.shape.word, "slow back");
+});
+
+test("a turn told is never changed: price past its point later is a failure told apart", () => {
+  const { mine, rows, moment } = leg([...down, [97], [96.5], [97.5], [94], [91], [92, 88], [94], [96], [98]]), more = [...rows, ...five(moment, 98, 87, 90)], bars = barsOf(more);
+  assert.deepEqual(N.read({ tf: "5m", moment, bars }), mine);
+  assert.equal(N.failed(mine, bars["5m"], moment).time, moment); assert.equal(N.failed(mine, barsOf(rows)["5m"], moment), null);
 });

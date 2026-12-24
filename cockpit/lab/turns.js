@@ -1,0 +1,26 @@
+// The turn after liquidity, at one close (concept 4, second half: blind-trial skill, references/plans/liquidity.md): a CHoCH, what price took on the
+// way to its point, and whether the shape is a V. A V counts only where price swept a level the chart draws, or came into a supply or demand
+// zone (the trader, 24 December 2026). The zones are concept 5: where no level was swept this says so and leaves that question open.
+//   read({ tf, moment, bars, marks })  as lab/sweeps.js  -> null when no CHoCH closed at the moment, else
+//     { dir, level, point: { p, t }, shape, swept: [{ name, side, p, how }], v }
+//     swept   the levels met between the start of the leg and its point that hold now as swept: past it, and closed back by this close
+//     shape   lab/v-shape.js. v: "yes" a clean V with a level swept, "no" a level swept and another shape, "no level" nothing swept
+// Told at the CHoCH's close from closed candles alone. A later candle never changes it: failed() says when price went past the point.
+"use strict";
+const { TF } = require("./levels.js"), S = require("./sweeps.js"), V = require("./v-shape.js"), C = require("./card.js"), M = require("../engine/map-events.js");
+
+function read({ tf, moment, bars, marks }) {
+  const c = bars[tf].filter((x) => x.time + TF[tf] <= moment), shut = c.length - 1; if (shut < 1 || c[shut].time + TF[tf] !== moment) return null;
+  const all = M.events(c, tf, ["internal"]).filter((e) => e.kind === "choch"), e = all.findLast((x) => x.knownAt === moment); if (!e) return null;
+  const before = all.findLast((x) => x.dir === -e.dir && x.knownAt < moment); if (!before) return null; // the first way of a history has no start
+  const s = (p) => p * e.dir, worst = (x) => s(e.dir === 1 ? x.low : x.high), first = c.findIndex((x) => x.time === before.pivotAt);
+  let at = first; for (let k = first; k <= shut; k++) if (worst(c[k]) <= worst(c[at])) at = k; // the last of two equal points: the turn starts there
+  const got = S.read({ tf, moment, bars, marks, since: c[first].time }), side = e.dir === 1 ? "low" : "high";
+  const swept = got.all.filter((l) => l.side === side && l.i >= first && l.i <= at && (l.state === "swept" || l.state === "late")).map((l) => ({ name: l.name, side, p: l.p, how: l.state })).sort((a, b) => (a.p - b.p) * e.dir || (a.name < b.name ? -1 : 1));
+  const shape = V.shape(c, at, shut, e.level, e.dir, C.atrs(c)[at]);
+  return { dir: e.dir, level: e.level, point: { p: s(worst(c[at])), t: c[at].time }, shape, swept, v: !swept.length ? "no level" : shape.word === "V" ? "yes" : "no" };
+}
+
+// the first closed candle after the CHoCH that went past the point: the turn has failed. Told apart, never written back into it
+const failed = (turn, candles, moment) => candles.find((x) => x.time >= moment && (turn.dir === 1 ? x.low < turn.point.p : x.high > turn.point.p)) || null;
+module.exports = { read, failed };

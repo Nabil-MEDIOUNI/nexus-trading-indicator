@@ -17,12 +17,14 @@ const startOf = (t, span) => { const off = span === TF["1w"] ? 4 * TF["1d"] : 0;
 
 // every level of the last KEPT renewals of each kind: born from the candle that can first meet it, gone when the next of its kind is there, lost
 // when the one after that is
-function levels(bars, tf, moment, marks) {
-  const c = bars[tf], out = [], add = (list) => list.slice(-KEPT).forEach((x, i, l) => { for (const y of x.pair) out.push({ ...y, born: x.born, gone: l[i + 1] ? l[i + 1].start : Infinity, lost: l[i + 2] ? l[i + 2].start : Infinity }); });
+// since: also every one that was there at that time or later (a turn asks for all its leg met)
+function levels(bars, tf, moment, marks, since = Infinity) {
+  const c = bars[tf], out = [], more = (list) => list.length <= KEPT || list[0] > since;
+  const add = (list) => list.forEach((x, i) => { const at = (k) => (list[i + k] ? list[i + k].start : Infinity); if (i >= list.length - KEPT || at(1) > since) for (const y of x.pair) out.push({ ...y, born: x.born, gone: at(1), lost: at(2) }); });
   for (const [name, big, most] of PERIOD) {
     if (TF[tf] > most || (big === "1w" && tf !== "1d")) continue;
     const span = TF[big], starts = [startOf(moment, span)], high = bars[big] || [], list = [];
-    for (let i = c.length - 1; i >= 0 && starts.length <= KEPT; i--) { const s = startOf(c[i].time, span); if (s < starts[0]) starts.unshift(s); }
+    for (let i = c.length - 1; i >= 0 && more(starts); i--) { const s = startOf(c[i].time, span); if (s < starts[0]) starts.unshift(s); }
     starts.forEach((start, i) => {
       const b = high.findLast((x) => x.time < start);
       if (i && (!b || b.time !== starts[i - 1])) throw new Error(`the ${big} candle of ${new Date(starts[i - 1]).toISOString()} is missing`); // never yesterday's level from the day before
@@ -32,7 +34,7 @@ function levels(bars, tf, moment, marks) {
   }
   if (TF[tf] <= 30 * 60000) for (const s of O.SETTINGS.sessions) {
     const runs = [];
-    for (let i = c.length - 1; i >= 0 && runs.length <= KEPT; i--) {
+    for (let i = c.length - 1; i >= 0 && more(runs.map((x) => x.start)); i--) {
       if (!O.inSession(c[i].time, s)) continue;
       const e = i; let hi = c[e].high, lo = c[e].low; while (i > 0 && O.inSession(c[i - 1].time, s)) { i--; hi = Math.max(hi, c[i].high); lo = Math.min(lo, c[i].low); }
       const over = c[e].time + TF[tf], on = e === c.length - 1 && O.inSession(moment, s); // its last candle closed with the session: known now
@@ -42,7 +44,7 @@ function levels(bars, tf, moment, marks) {
   }
   for (const kind of ["eqh", "eql"]) {
     const s = kind === "eqh" ? 1 : -1;
-    add(marks.filter((x) => x.kind === kind && x.knownAt <= moment).slice(-KEPT).map((e) => {
+    add(marks.filter((x) => x.kind === kind && x.knownAt <= moment).map((e) => {
       const first = e.level1 * s > e.level2 * s; // the stops lie past the further one, so price is watched from there
       return { start: e.knownAt, born: e.knownAt, pair: [{ name: s === 1 ? "EQH" : "EQL", side: s === 1 ? "high" : "low", p: first ? e.level1 : e.level2, from: (first ? e.t1 : e.t2) + 1 }] };
     }));
@@ -63,10 +65,10 @@ function story(c, l) {
   return k < stop ? { state: "late", i, k } : l.lost === Infinity ? { state: "past", i } : null;
 }
 
-function read({ tf, moment, bars, marks }) {
+function read({ tf, moment, bars, marks, since }) {
   const shut = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.filter((c) => c.time + (k === tf ? TF[k] : 0) <= moment - (k === tf ? 0 : 1))]));
   const c = shut[tf], last = c.at(-1).time + TF[tf] === moment ? c.length - 1 : -1; // no candle closed now: nothing new to tell
-  const all = levels(shut, tf, moment, marks || M.events(c, tf, ["equal"])).map((l) => ({ ...l, ...(story(c, l) || { state: null }) })).filter((l) => l.state);
+  const all = levels(shut, tf, moment, marks || M.events(c, tf, ["equal"]), since).map((l) => ({ ...l, ...(story(c, l) || { state: null }) })).filter((l) => l.state);
   const rest = all.filter((l) => l.state === "stands"), near = (s) => {
     const l = rest.filter((x) => (x.side === "high" ? 1 : -1) === s).sort((a, b) => (a.p - b.p) * s)[0];
     return l ? { p: l.p, names: rest.filter((x) => x.side === l.side && x.p === l.p).map((x) => x.name).sort() } : null;

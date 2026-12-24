@@ -142,21 +142,23 @@ def disguise(coin, start, rnd=secrets):
     return round(USUAL / usual, 4) * rnd.choice((1, -1))
 
 
-def make(coin, date, how, cut=None, key=None, root=None, school=False):
+def make(coin, date, how, cut=None, key=None, root=None, school=False, way=None):
     """A day sealed under a new id. None when it has no price before its start (nothing to count from). key: the same day of
-    the same question again (an example of a trial) keeps its id. root: the day he came from by Previous or Next. cut: nothing at or after that true moment is ever sent."""
+    the same question again (an example of a trial) keeps its id. root: the day he came from by Previous or Next. cut: nothing at or after that true moment is ever sent. way: 1 or -1, the way up a school day must have."""
     with _lock:
         if key:
             for r in rows().values():
                 if r.get("key") == key:
                     return r
         start = readable_days.midnight(date)
+        stretch = disguise(coin, start) if school else None  # the quick question first
+        if school and stretch is None:
+            return None
         base = B.day_base(B.minutes(coin, start - B.DAY, start - B.M), start)
         if not base:
             return None
-        stretch = disguise(coin, start) if school else None
-        if school and stretch is None:
-            return None
+        if stretch and way:
+            stretch = abs(stretch) * way
         month = B.fetch(coin, "5m", start - 16 * B.DAY, start - 5 * B.M)
         vols = [r[5] for r in month if len(r) > 5 and r[5]]
         choices = simulator_rounds.shifts(date) or simulator_rounds.shifts(date, 1, 1)

@@ -396,6 +396,51 @@ class SchoolDay(base.ServerCase):
         with unittest.mock.patch.object(blind_days.B, "fetch", fetch(rows[:10])):
             self.assertIsNone(blind_days.disguise("BTC", start), "too few days to say")
 
+    def test_a_calm_day_is_looked_for_among_all_and_a_near_one_stands_the_other_way_up(self):  # fmt: skip
+        dates = [f"2024-03-{d:02d}" for d in range(1, 31)]
+        asked = []
+
+        def make(coin, date, how, school=False, way=None):
+            asked.append((date, way))
+            return {"id": "ab" * 5, "date": date, "shift": 0} if date == calm else None
+
+        def deal(rows, school=True):
+            asked.clear()
+            with (
+                unittest.mock.patch.object(day_playground, "MARKETS", ["BTC"]),
+                unittest.mock.patch.object(
+                    day_playground, "pool", lambda: {"BTC": dates}
+                ),  # fmt: skip
+                unittest.mock.patch.object(
+                    day_playground, "_dealable", lambda _c, d: d
+                ),  # fmt: skip
+                unittest.mock.patch.object(day_playground, "_dates_named", set),
+                unittest.mock.patch.object(
+                    blind_days, "rows", lambda: dict(enumerate(rows))
+                ),  # fmt: skip
+                unittest.mock.patch.object(blind_days, "make", make),
+            ):
+                return day_playground.day("random", school=school)
+
+        calm = "2024-03-29"  # one of thirty: twenty tries miss it one time in three
+        for _ in range(12):
+            deal([])
+        self.assertEqual(asked[-1], (calm, None))
+        seen = {"coin": "BTC", "date": "2024-03-20", "stretch": 2.0}
+        deal([seen])
+        self.assertEqual(asked[-1], (calm, -1), "nine days from a school day: upside down")  # fmt: skip
+        no_day = day_playground.HttpError
+        for rows in (
+            [{**seen, "date": "2024-03-23"}],  # too near
+            [seen, {**seen, "date": "2024-04-08", "stretch": -2.0}],  # seen both ways
+            [{**seen, "stretch": None}],  # near a day he played himself
+        ):
+            with self.assertRaisesRegex(no_day, "No calm training day is left"):
+                deal(rows)
+        with self.assertRaises(no_day):
+            deal([seen], school=False)
+        self.assertTrue(all(w is None for _, w in asked), "his own days keep their distance")  # fmt: skip
+
     def test_claude_may_look_at_a_school_day_and_at_no_other_blind_one(self):
         t = tool()
         for rows, may in (({"a": {"stretch": -2.0}}, True), ({"a": {}}, False), ({}, False)):  # fmt: skip
