@@ -94,3 +94,4 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 59 | EQH lay on the wick of a candle between its two highs | 1 (24 Dec) | Does a wick run through EQH or EQL? | `e2e/chart-drawings.spec.js`, 24 Dec |
 | 60 | The tag of a low stood far off, its pointer across the candles, to keep off a level's line | 1 (24 Dec) | Does each name tag stand beside its own point? | `tests/chart-light.test.js`, 24 Dec |
 | 61 | A candle that closed 0.11 over the one before, written down as inside | 1 (24 Dec) | Say the close and the other candle's high and low side by side before the word | by eye |
+| 62 | Two magnified boxes for two neighbour candles showed the same candles, one hid the chart, its pointer ran through candles | 1 (24 Dec) | Does any box or pointer lie on a candle while there is free room? | `e2e/chart-light.spec.js` (one box, Before on top), 24 Dec |

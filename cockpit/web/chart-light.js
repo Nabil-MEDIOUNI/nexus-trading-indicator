@@ -38,9 +38,9 @@
   function place(at, w, h, pane, never, candles, names = [], end = () => at) {
     // nor does its pointer run through a name, another lit thing or a tag (24 Dec 2026: one ran through PDH). A level's line it may cross
     const words = names.filter((n) => n.y2 - n.y1 > 4), lines = names.filter((n) => n.y2 - n.y1 <= 4); // over a level's line only before a pointer across the chart
-    const things = never.concat(words), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) + Math.min(120, candles.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 12) : 0; };
+    const things = never.concat(words), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) + Math.min(240, candles.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 20) : 0; };
     let best = null;
-    for (const d of [12, 28, 48, 76, 112, 160, 220, 300]) {
+    for (const d of [12, 20, 28, 38, 48, 62, 76, 94, 112, 136, 160, 190, 220, 260, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
       // beside, but lower or higher: past a level that starts at the thing itself (24 Dec 2026: PDL sent the name of its low across the chart)
       const lower = [[at.x2 + d, at.y2 - 14], [at.x1 - d - w, at.y2 - 14], [at.x2 + d, at.y1 + 14 - h], [at.x1 - d - w, at.y1 + 14 - h]];
@@ -48,7 +48,7 @@
       for (const [i, [x0, y0]] of spots.entries()) {
         const x = i < 2 ? clamp(x0, pane.x1 + 4, pane.x2 - w - 4) : x0, b = { x1: x, x2: x + w, y1: y0, y2: y0 + h };
         if (b.x1 < pane.x1 + 4 || b.x2 > pane.x2 - 4 || b.y1 < pane.y1 + 4 || b.y2 > pane.y2 - 4 || never.some((n) => over(b, n, 6) > 0)) continue;
-        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => s + over(b, c, 2), 0) * 0.4) + words.filter((n) => over(b, n, 2) > 0).length * 500 + (lines.some((n) => over(b, n, 2) > 0) ? 100 : 0) + crossed(b);
+        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => { const o = over(b, c, 2); return s + (o > 0 ? 10 + o * 0.4 : 0); }, 0)) + words.filter((n) => over(b, n, 2) > 0).length * 500 + (lines.some((n) => over(b, n, 2) > 0) ? 100 : 0) + crossed(b);
         if (!best || cost < best.cost) best = { ...b, cost };
       }
     }
@@ -226,6 +226,8 @@
     const rounded = (g, b, m) => { g.beginPath(); g.roundRect(b.x1 - m, b.y1 - m, b.x2 - b.x1 + 2 * m, b.y2 - b.y1 + 2 * m, 5 + m); g.fill(); };
     const stroke = (g, pts, w) => { g.lineWidth = w; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke(); };
     const TRAVEL = 420, OPEN = 480, GAP = 260; // ms: the way there, the opening, and from one target to the next
+    // the candles a loupe stands for: its own, and its neighbour's when they share it
+    const both = (x) => { const p = wrap(x.s), q = x.two && x.mate && x.mate.s ? wrap(x.mate.s) : p; return { x1: Math.min(p.x1, q.x1), x2: Math.max(p.x2, q.x2), y1: Math.min(p.y1, q.y1), y2: Math.max(p.y2, q.y2) }; };
     // a tag and a loupe, placed once and carried along. Placed again when the chart moved them onto something
     function settle() {
       const P = pane(), never = lit.map((x) => x.s && grow(wrap(x.s), 3)).concat(["cvLegend", "cvTable"].map((id) => rectOf(document.getElementById(id))), [...el.querySelectorAll(".play-say.on")].map(rectOf)).filter(Boolean);
@@ -241,12 +243,24 @@
         for (let i = 1; i < q.length; i++) { const n = clamp(Math.ceil(Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y) / 10), 1, 200); for (let k = 0; k <= n; k++) { const x = mix(q[i - 1].x, q[i].x, k / n), y = mix(q[i - 1].y, q[i].y, k / n); seen.push({ x1: x - 6, x2: x + 6, y1: y - 6, y2: y + 6 }); } }
       }
       const g = cv.getContext("2d"); g.font = '600 12px -apple-system, "Segoe UI", sans-serif';
+      // two candles side by side share one loupe, the older one is called "Before" (24 Dec 2026: two boxes showed the same candles and hid the chart)
+      const big = (x) => x.s && x.f.loupe && !x.f.part && w * x.f.l.length < SMALL * 3 && w < SMALL;
+      for (const x of lit) { x.tagAt = x.loupeAt = x.host = x.two = x.mate = null; x.said = x.tag; }
+      for (const x of lit) for (const y of lit) {
+        if (x === y || !big(x) || !big(y) || x.two || y.two || x.f.l.length + y.f.l.length > 3 || b.indexOf(x.f.l[x.f.l.length - 1]) + 1 !== b.indexOf(y.f.l[0])) continue;
+        const [one, other] = lit.indexOf(x) < lit.indexOf(y) ? [x, y] : [y, x]; one.two = other.two = x.f.l.concat(y.f.l); other.host = one; one.mate = other;
+        if (x.tag && x.tag === x.f.name) x.said = `Before: ${x.tag[0].toLowerCase()}${x.tag.slice(1)}`;
+      }
       for (const x of lit) {
-        x.tagAt = x.loupeAt = null; if (!x.s) continue; const at = wrap(x.s), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
+        if (!x.s) continue; const at = x.host ? wrap(x.s) : both(x), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
         // a long line is named at its middle, a level near its newest end
         const by = x.s.pts && near.x2 - near.x1 > 160 ? (() => { const q = x.s.pts.filter((p) => p.x >= P.x1 && p.x <= P.x2), m = q[Math.floor(q.length / 2)] || x.s.pts[0]; return q.length > 2 ? { x1: m.x - 8, x2: m.x + 8, y1: m.y - 10, y2: m.y + 10 } : { ...near, x1: near.x2 - 120 }; })() : near;
-        if (x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5)); if (x.loupeAt) never.push(x.loupeAt); }
-        if (x.tag) { const wide1 = Math.ceil(g.measureText(x.tag).width) + 20; x.by = by; x.tagAt = place(x.loupeAt || by, wide1, 26, P, never, seen, names, (b) => (x.loupeAt || x.f.kind === "dom" ? null : pointed(x, b))); if (x.tagAt) never.push(x.tagAt); }
+        if (!x.host && x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5)); if (x.loupeAt) never.push(x.loupeAt); }
+        const size = (z) => Math.ceil(g.measureText(z.said).width) + 20, pair = x.mate && x.loupeAt && x.tag && x.mate.tag ? (x.f.l[0].time < x.mate.f.l[0].time ? [x, x.mate] : [x.mate, x]) : null;
+        if (pair) { // their two names stand as one block, the older one on top
+          const t = place(x.loupeAt, Math.max(...pair.map(size)), 58, P, never, seen, names, () => null);
+          pair.forEach((z, k) => { z.by = by; z.tagAt = t && { x1: t.x1, x2: t.x1 + size(z), y1: t.y1 + 32 * k, y2: t.y1 + 32 * k + 26 }; }); if (t) never.push(t);
+        } else if (x.tag && !(x.host && x.host.tag)) { const wide1 = Math.ceil(g.measureText(x.said).width) + 20, box = x.host ? x.host.loupeAt : x.loupeAt; x.by = by; x.tagAt = place(box || by, wide1, 26, P, never, seen, names, (b) => (box || x.f.kind === "dom" ? null : pointed(x, b))); if (x.tagAt) never.push(x.tagAt); }
         x.by = by;
       }
     }
@@ -296,10 +310,10 @@
       // the tags last, over the dark, each once its light is open
       lit.forEach((x, i) => {
         if (!x.s) return; const a = clamp((age - i * GAP - TRAVEL - OPEN * 0.7) / 200, 0, 1); if (a < 1) whole = false; if (a <= 0) return; g.save(); g.globalAlpha = a;
-        x.lead = null; if (x.loupeAt) { x.lead = lead(g, x.loupeAt, grow(wrap(x.s), 5)); loupe(g, x.loupeAt, x.f, c, theme); }
+        x.lead = null; if (x.loupeAt) { x.lead = lead(g, x.loupeAt, grow(both(x), 5)); loupe(g, x.loupeAt, x.two ? { l: x.two } : x.f, c, theme); }
         if (x.tagAt) {
-          const t = x.tagAt; if (!x.loupeAt && x.f.kind !== "dom") x.lead = lead(g, t, pointed(x, t)); g.fillStyle = "#fff"; g.strokeStyle = MARK; g.lineWidth = 1; g.beginPath(); g.roundRect(t.x1, t.y1, t.x2 - t.x1, t.y2 - t.y1, 6); g.fill(); g.stroke();
-          g.fillStyle = INK; g.font = '600 12px -apple-system, "Segoe UI", sans-serif'; g.textBaseline = "middle"; g.fillText(x.tag, t.x1 + 10, (t.y1 + t.y2) / 2 + 0.5);
+          const t = x.tagAt; if (!x.loupeAt && !(x.host && x.host.loupeAt) && x.f.kind !== "dom") x.lead = lead(g, t, pointed(x, t)); g.fillStyle = "#fff"; g.strokeStyle = MARK; g.lineWidth = 1; g.beginPath(); g.roundRect(t.x1, t.y1, t.x2 - t.x1, t.y2 - t.y1, 6); g.fill(); g.stroke();
+          g.fillStyle = INK; g.font = '600 12px -apple-system, "Segoe UI", sans-serif'; g.textBaseline = "middle"; g.fillText(x.said, t.x1 + 10, (t.y1 + t.y2) / 2 + 0.5);
         }
         g.restore();
       });
@@ -340,7 +354,7 @@
       if (goal.to != null && !twice) { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); if (live()) await reach(list, clear, live, true); }
     }
     const self = {
-      get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, lit: x.s && { ...wrap(x.s) } })); },
+      get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.said || x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, lit: x.s && { ...wrap(x.s) } })); },
       // the answer: what stands in the light, read from the chart, and what the chart does not show. Resolves once it stands
       async show(step) {
         const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), got = list.map((g) => ({ g, f: find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));

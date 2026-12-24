@@ -99,6 +99,16 @@ for (const width of [1440, 1024, 390]) test(`at ${width} wide every tag stays on
   }
 });
 
+// two boxes showed the same candles twice, hid the chart and sent a pointer through it (24 Dec 2026, chart 60 of the training)
+test("two candles side by side share one magnified box, the older one is named Before and stands on top", async ({ page }) => {
+  for (const on of [[{ on: "candle", back: 2 }, { on: "candle", back: 1 }], [{ on: "candle", back: 1 }, { on: "candle", back: 2 }]]) {
+    await show(page, on); const T = await page.evaluate(() => ChartView.chart.light.tags); expect(T.length).toBe(2); expect(T.filter((x) => x.loupe).length).toBe(1);
+    const [old, now] = on[0].back === 2 ? T : [T[1], T[0]]; expect(old.text).toMatch(/^Before: closed /); expect(now.text).toMatch(/^Closed /); expect(old.at.y2).toBeLessThan(now.at.y1); expect(old.at.x1).toBe(now.at.x1);
+  }
+  await show(page, [{ on: "candle", back: 9 }, { on: "candle", back: 2 }]); expect(await page.evaluate(() => ChartView.chart.light.tags.filter((x) => x.loupe).length), "candles apart keep a box each").toBe(2);
+  await show(page, [{ on: "candle", back: 2 }]); expect(await page.evaluate(() => ChartView.chart.light.tags[0].text)).toMatch(/^Closed /);
+});
+
 test("a level's tag stands beside a way that crosses it, never on it", async ({ page, app }) => {
   const at = await candle(page, 0), name = await page.evaluate(() => ChartView.chart.state.overlay.levels[0].text); await show(page, [{ on: "level", name }]);
   // the way goes right through where the tag stands without it
