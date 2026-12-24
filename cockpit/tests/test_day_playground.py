@@ -1402,6 +1402,33 @@ class HisZones(unittest.TestCase):
             "goals": {"A": {"p": 111.69, "tf": "4h", "open": False}, "B": {"p": 101.54, "tf": "4h", "open": False}},
         }  # fmt: skip
 
+    def test_near_a_zone_is_not_at_it(self):
+        # the trader, 24 Dec 2026, of the words "Price is at the 4H demand" with price above the box: "candle didn't touch 4h demand"
+        playground = tool()
+        zone = {"lo": 95.01, "hi": 99.64, "side": "demand", "tf": "4h"}
+        c = lambda n, lo, close: [n * 15 * 60000, close, max(close, lo) + 0.1, lo, close]  # noqa: E731  # fmt: skip
+        night = [c(0, 99.08, 99.14), c(1, 100.67, 101.03)]  # in it, then far away
+        self.assertFalse(playground.touched([*night, c(2, 99.89, 99.94)], zone, 0.7))
+        self.assertTrue(playground.touched([*night, c(2, 99.60, 99.94), c(3, 99.8, 100.0)], zone, 0.7))  # fmt: skip
+        over = {**zone, "lo": 101.2, "hi": 103, "side": "supply"}
+        self.assertFalse(playground.touched([c(0, 100.5, 101.0)], over, 0.7))
+        self.assertTrue(playground.touched([c(0, 100.5, 101.15)], over, 0.7))
+        # no word that it holds before price was in it
+        way = lambda name, end: {"way": name, "at": 0, "h4": 1.4, "held": {**zone, "touched": False}, "points": [{"t": 0, "p": 99.94}, {"t": 1, "p": end}]}  # noqa: E731  # fmt: skip
+        ways = [way("A", 105.77), way("B", 91.32)]
+        w = {"id": "x", "moment": 0}
+        with (
+            unittest.mock.patch.object(playground, "on_day", return_value=ways),
+            unittest.mock.patch.object(playground.blind_days, "candles") as candles,
+        ):
+            candles.return_value = {"candles": [c(0, 99.9, 100.6)]}
+            self.assertIsNone(playground.next_event(w, 10**9))
+            rows = [c(0, 99.5, 99.8), c(1, 99.8, 100.6)]
+            candles.return_value = {"candles": rows}
+            self.assertEqual(playground.next_event(w, 10**9)[:2], (30 * 60000, "holds"))
+            # the touch came before the replay's moment: it still counts
+            self.assertEqual(playground.next_event({**w, "moment": 15 * 60000}, 10**9)[1], "holds")  # fmt: skip
+
     def test_an_outline_across_a_box_goes(self):
         playground = tool()
         got = playground.picture_of(self.near())

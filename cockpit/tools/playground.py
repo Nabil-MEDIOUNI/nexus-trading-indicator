@@ -1416,6 +1416,17 @@ def tell_zones(w, near, price, pause=0, full=False):
         time.sleep(pause if P.watched() else 0)
 
 
+def touched(rows, zone, room):
+    """Whether price came to the zone: a candle in it since the last close further than room away. Near is not at (the trader,
+    24 Dec 2026, of "Price is at the 4H demand" with price above the box: "candle didn't touch 4h demand")."""
+    for c in reversed(rows):
+        if c[3] <= zone["hi"] and c[2] >= zone["lo"]:
+            return True
+        if max(c[4] - zone["hi"], zone["lo"] - c[4]) > room:
+            return False
+    return False
+
+
 def both_ways(w, near, price, tf, names=None):
     """A and B, always both (the trader, 24 Dec 2026: "is there a bug now you only draw A without B?"): a leg out, half of it back, the
     leg on to the zone's near edge, as long as price needs for it at the pace of the last candles. Where no zone stands in reach it
@@ -1440,6 +1451,11 @@ def both_ways(w, near, price, tf, names=None):
         n = min(40, max(26, round(abs(far) / (0.45 * near["m15"]) * 15 / TF_MIN[tf])))
         turn = price + 0.62 * far
         legs = ((0, price), (0.4, turn), (0.62, turn - 0.5 * 0.62 * far), (1, g["p"]))
+        if held and not held.get(
+            "touched", True
+        ):  # first price comes to the zone, then it holds or breaks
+            edge = held["hi"] if held["side"] == "demand" else held["lo"]
+            legs = (legs[0], (0.1, edge), *legs[1:])
         pts = [{"t": w["moment"] + round(k * n) * step, "p": p} for k, p in legs]
         d = made("path", pts, w["moment"], f"{name}. {words}, {to}", seen=w["moment"], way=name, h4=near["h4"], held=held, goal=box and {**box, "side": side})  # fmt: skip
         d["style"].update(color=WAY, width=2, dash=0)
@@ -1491,10 +1507,17 @@ def cmd_map(a):
             wipe(w)
     tell_zones(w, near, price, a.walk, full=bool(a.walk))
     on_tf(w, a.tf)
+    if near.get("held"):
+        rows = blind_days.candles(w["id"], "15m", now - 48 * 60 * MIN, now - 1, until=now)["candles"]  # fmt: skip
+        near["held"] = {**near["held"], "touched": touched(rows, near["held"], near["h4"] / 2)}  # fmt: skip
     with one_picture(w):
         both_ways(w, near, price, a.tf)
     held = near.get("held")
-    at = held and f"Price is at the {NAMES.get(held['tf'], held['tf'].upper())} {held['side']}. Does it hold, or break?"  # fmt: skip
+    if held and not held["touched"]:
+        zone, beside = f"{NAMES.get(held['tf'], held['tf'].upper())} {held['side']}", "above" if held["side"] == "demand" else "under"  # fmt: skip
+        at = f"Price is just {beside} the {zone}, not in it yet. First the touch, then it holds or breaks."
+    else:
+        at = held and f"Price is at the {NAMES.get(held['tf'], held['tf'].upper())} {held['side']}. Does it hold, or break?"  # fmt: skip
     P.say(w["id"], at or "A or B? Price decides. The step back on each way is where an entry could wait.")  # fmt: skip
     reading({"day": w["id"], "from": now, "said": now, "at": now, "order": False})
     a.show = a.show or wide(w, a.tf)
@@ -1703,9 +1726,13 @@ def next_event(w, until):
     if not ways:
         return None
     held, leans = ways[0].get("held"), ways[0].get("leans")
-    rows = blind_days.candles(w["id"], "15m", w["moment"], until - 1, until=until)["candles"]  # fmt: skip
+    rows = blind_days.candles(w["id"], "15m", ways[0]["at"], until - 1, until=until)["candles"]  # fmt: skip
+    came = bool(held) and held.get("touched", True)
     for c in rows:
         t = c[0] + 15 * MIN
+        came = came or bool(held) and c[3] <= held["hi"] and c[2] >= held["lo"]
+        if t <= w["moment"]:
+            continue
         for d in ways:
             goal = d["points"][-1]["p"]
             if (c[2] >= goal) if goes_up(d) else (c[3] <= goal):
@@ -1715,7 +1742,7 @@ def next_event(w, until):
         demand, room = held["side"] == "demand", ways[0]["h4"] / 2
         out = held["lo"] - c[4] if demand else c[4] - held["hi"]
         back = c[4] - held["hi"] if demand else held["lo"] - c[4]
-        said = "breaks" if out > 0 else "holds" if back > room else None
+        said = "breaks" if out > 0 else "holds" if came and back > room else None
         if said and said != leans:
             way = next((d for d in ways if goes_up(d) == ((said == "holds") == demand)), None)  # fmt: skip
             if way:

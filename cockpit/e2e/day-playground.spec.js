@@ -275,6 +275,23 @@ test("a way that leaves the view keeps its name, at the edge it leaves by", asyn
   const spots = () => page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight; return ChartView.tools.list.filter((d) => d.way).map((d) => ({ n: ChartView.tools.nameOf(d), end: c.series.priceToCoordinate(d.points.at(-1).p), h, last: c.xOf(c.bars.at(-1).time) })); });
   await expect.poll(async () => (await spots()).every((q) => q.n)).toBe(true);
   for (const { n, end, h, last } of await spots()) { expect(end < 0 || end > h - 60).toBe(true); expect(n.y).toBeGreaterThan(0); expect(n.y).toBeLessThan(h); expect(n.x).toBeGreaterThan(last); }
+  // out of the view and back in for its step back: the name lies on none of its legs
+  const on = await page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight, p = c.bars.at(-1).close, d = ChartView.tools.list.find((x) => x.way === "A"), px = (y) => c.series.coordinateToPrice(y), q = d.points; q[1].p = px(-60); q[2].p = px(40); q[3].p = px(-h); q[0].p = p; return h; });
+  expect(on).toBeGreaterThan(100); const box = await page.locator("#cvChart").boundingBox(); await page.mouse.move(box.x + 220, box.y + 300); await page.mouse.move(box.x + 260, box.y + 320); await page.waitForTimeout(200);
+  const hits = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.way === "A"), n = ChartView.tools.nameOf(d), P = d.points.map((p) => ({ x: c.xFree(p.t, true), y: c.series.priceToCoordinate(p.p) })); let k = 0; for (let i = 1; i < P.length; i++) for (let j = 0; j <= 600; j++) { const x = P[i - 1].x + ((P[i].x - P[i - 1].x) * j) / 600, y = P[i - 1].y + ((P[i].y - P[i - 1].y) * j) / 600; if (x > n.x - 2 && x < n.x + n.w + 2 && Math.abs(y - n.y) < 7) k++; } return k; });
+  expect(hits).toBe(0);
+});
+
+test("a way's name pushed back by the Nexus table never lies on its own leg", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && document.getElementById("cvTable").offsetWidth > 50);
+  // the way leaves the view by the top, a little left of the table
+  const at = await page.evaluate(() => { const c = ChartView.chart, b = c.bars, now = c.moment(), step = b.at(-1).time - b.at(-2).time, left = document.getElementById("cvTable").getBoundingClientRect().left - document.getElementById("cvChart").getBoundingClientRect().left; const n = Math.round((left - 60 - c.xOf(b.at(-1).time)) / (c.xOf(b.at(-1).time) - c.xOf(b.at(-2).time))); return { now, step, n, p: b.at(-1).close, top: c.series.coordinateToPrice(0) }; });
+  expect(at.n).toBeGreaterThan(4);
+  const dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [{ id: "skill-A", tool: "path", at: at.now, seen: at.now, locked: true, template: null, way: "A", style: { text: "A. up if it holds, 1H supply" }, points: [{ t: at.now, p: at.p }, { t: at.now + at.n * at.step, p: at.top }, { t: at.now + (at.n + 1) * at.step, p: at.top + (at.top - at.p) }] }] }));
+  await page.waitForFunction(() => NexusPlay.still && !ChartView.tools.showing && ChartView.tools.list.some((d) => d.way && ChartView.tools.nameOf(d)));
+  const r = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.way), n = ChartView.tools.nameOf(d), t = document.getElementById("cvTable").getBoundingClientRect(), o = document.getElementById("cvChart").getBoundingClientRect(); const P = d.points.map((p) => ({ x: c.xFree(p.t, true), y: c.series.priceToCoordinate(p.p) })); let on = 0; for (let i = 1; i < P.length; i++) for (let k = 0; k <= 400; k++) { const x = P[i - 1].x + ((P[i].x - P[i - 1].x) * k) / 400, y = P[i - 1].y + ((P[i].y - P[i - 1].y) * k) / 400; if (x > n.x - 2 && x < n.x + n.w + 2 && Math.abs(y - n.y) < 7) on++; } return { on, right: n.x + n.w, table: t.left - o.left }; });
+  expect(r.on).toBe(0); expect(r.right).toBeLessThan(r.table);
 });
 
 test("the page says where he is, and his drawings stay with the day", async ({ page, app }) => {

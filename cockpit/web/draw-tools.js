@@ -764,7 +764,13 @@ const DrawTools = (function () {
             q = { x: a.x + ((b.x - a.x) * (edge - a.y)) / (b.y - a.y || 1), y: edge }; y = edge ? edge - 14 : 14;
           }
           ctx.font = `${size1}px -apple-system, "Segoe UI", sans-serif`; const w = ctx.measureText(s.text).width, o = tableBox(); let x = q.x + 8;
-          if (S.meets({ x, y: y - 8, w, h: 16 }, o)) x = Math.min(x, o.left - w - 8);
+          // each stretch of its own legs at the name's height: the name goes right of them all, or left of them where the Nexus table stands
+          const spans = P.slice(1).map((b, i) => { const a = P[i], lo = Math.max(Math.min(a.y, b.y), y - 10), hi = Math.min(Math.max(a.y, b.y), y + 10); if (lo > hi) return null; const at = (v) => a.x + ((b.x - a.x) * (v - a.y)) / (b.y - a.y), e = a.y === b.y ? [a.x, b.x] : [at(lo), at(hi)]; return [Math.min(...e), Math.max(...e)]; }).filter(Boolean);
+          for (const [, r] of spans) x = Math.max(x, r + 8);
+          if (S.meets({ x, y: y - 8, w, h: 16 }, o)) {
+            x = Math.min(x, o.left - w - 8);
+            for (const [l, r] of spans.sort((a, b) => b[0] - a[0])) if (x < r + 8 && x + w > l - 8) x = l - w - 8;
+          }
           text(ctx, s.text, x, y, s.textColor || s.color, size1, "left", "middle"); nameAt.set(d, { x, y, w });
         } else if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
       } else if (d.tool === "rect") {
