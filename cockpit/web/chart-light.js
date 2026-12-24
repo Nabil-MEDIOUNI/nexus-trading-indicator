@@ -20,7 +20,8 @@
 
   // where the pointer runs: from a tag's edge to the thing. null: they stand side by side, no pointer
   function leadOf(a, b) {
-    const p = { x: clamp((b.x1 + b.x2) / 2, a.x1 + 8, a.x2 - 8), y: clamp((b.y1 + b.y2) / 2, a.y1, a.y2) }, q = { x: clamp(p.x, b.x1, b.x2), y: clamp(p.y, b.y1, b.y2) };
+    const y1 = Math.max(a.y1, b.y1), y2 = Math.min(a.y2, b.y2); // side by side: straight across the middle of what they share
+    const p = { x: clamp((b.x1 + b.x2) / 2, a.x1 + 8, a.x2 - 8), y: y2 > y1 ? (y1 + y2) / 2 : clamp((b.y1 + b.y2) / 2, a.y1, a.y2) }, q = { x: clamp(p.x, b.x1, b.x2), y: clamp(p.y, b.y1, b.y2) };
     return Math.hypot(p.x - q.x, p.y - q.y) > 5 ? [p, q] : null;
   }
   // does a pointer run through this box?
@@ -36,15 +37,18 @@
   // as few candles as can be, on a name only when nothing else is left. The nearest such place wins. null: there is no room at all
   function place(at, w, h, pane, never, candles, names = [], end = () => at) {
     // nor does its pointer run through a name, another lit thing or a tag (24 Dec 2026: one ran through PDH). A level's line it may cross
-    const things = never.concat(names.filter((n) => n.y2 - n.y1 > 4)), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) : 0; };
+    const words = names.filter((n) => n.y2 - n.y1 > 4), lines = names.filter((n) => n.y2 - n.y1 <= 4); // over a level's line only before a pointer across the chart
+    const things = never.concat(words), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) + Math.min(120, candles.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 12) : 0; };
     let best = null;
     for (const d of [12, 28, 48, 76, 112, 160, 220, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
-      const spots = [[cx - w / 2, at.y1 - d - h], [cx - w / 2, at.y2 + d], [at.x2 + d, cy - h / 2], [at.x1 - d - w, cy - h / 2], [at.x2 + d * 0.7, at.y1 - d * 0.7 - h], [at.x2 + d * 0.7, at.y2 + d * 0.7], [at.x1 - d * 0.7 - w, at.y1 - d * 0.7 - h], [at.x1 - d * 0.7 - w, at.y2 + d * 0.7]];
+      // beside, but lower or higher: past a level that starts at the thing itself (24 Dec 2026: PDL sent the name of its low across the chart)
+      const lower = [[at.x2 + d, at.y2 - 14], [at.x1 - d - w, at.y2 - 14], [at.x2 + d, at.y1 + 14 - h], [at.x1 - d - w, at.y1 + 14 - h]];
+      const spots = [[cx - w / 2, at.y1 - d - h], [cx - w / 2, at.y2 + d], [at.x2 + d, cy - h / 2], [at.x1 - d - w, cy - h / 2], ...lower, [at.x2 + d * 0.7, at.y1 - d * 0.7 - h], [at.x2 + d * 0.7, at.y2 + d * 0.7], [at.x1 - d * 0.7 - w, at.y1 - d * 0.7 - h], [at.x1 - d * 0.7 - w, at.y2 + d * 0.7]];
       for (const [i, [x0, y0]] of spots.entries()) {
         const x = i < 2 ? clamp(x0, pane.x1 + 4, pane.x2 - w - 4) : x0, b = { x1: x, x2: x + w, y1: y0, y2: y0 + h };
         if (b.x1 < pane.x1 + 4 || b.x2 > pane.x2 - 4 || b.y1 < pane.y1 + 4 || b.y2 > pane.y2 - 4 || never.some((n) => over(b, n, 6) > 0)) continue;
-        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => s + over(b, c, 2), 0) * 0.4) + names.filter((n) => over(b, n, 2) > 0).length * 500 + crossed(b);
+        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => s + over(b, c, 2), 0) * 0.4) + words.filter((n) => over(b, n, 2) > 0).length * 500 + (lines.some((n) => over(b, n, 2) > 0) ? 100 : 0) + crossed(b);
         if (!best || cost < best.cost) best = { ...b, cost };
       }
     }

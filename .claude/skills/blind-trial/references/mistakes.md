@@ -92,3 +92,5 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 57 | The violet frame cut a joined name, "HH · EQH" | 1 (24 Dec) | Is the whole name inside its frame? | `tools/light-stress.js`, 24 Dec |
 | 58 | A tag's pointer ran through a name of Nexus, PDH | 1 (24 Dec) | Does any pointer cross a name? | `tests/chart-light.test.js`, 24 Dec |
 | 59 | EQH lay on the wick of a candle between its two highs | 1 (24 Dec) | Does a wick run through EQH or EQL? | `e2e/chart-drawings.spec.js`, 24 Dec |
+| 60 | The tag of a low stood far off, its pointer across the candles, to keep off a level's line | 1 (24 Dec) | Does each name tag stand beside its own point? | `tests/chart-light.test.js`, 24 Dec |
+| 61 | A candle that closed 0.11 over the one before, written down as inside | 1 (24 Dec) | Say the close and the other candle's high and low side by side before the word | by eye |
