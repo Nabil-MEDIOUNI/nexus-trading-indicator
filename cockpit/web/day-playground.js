@@ -110,6 +110,8 @@
   function sayIt(text) {
     if (!text) { unsay(); return; }
     if (!words) { words = document.createElement("div"); words.className = "play-say"; words.setAttribute("role", "status"); $("cvChart").appendChild(words); }
+    // the chart keeps one line of words free under its candles from now on: their foot and their height, measured
+    if (ChartView.chart) ChartView.chart.clearFoot(ChartView.chart.mainPaneHeight() - (placeOf("A").top - $("cvChart").getBoundingClientRect().top));
     if (words.classList.contains("on") && words.textContent === say(text)) return;
     const was = words.classList.contains("on"); words.classList.remove("on"); clearTimeout(wordsTimer);
     wordsTimer = setTimeout(() => { words.textContent = say(text); words.classList.add("on"); }, was && !calm.matches ? 180 : 20);

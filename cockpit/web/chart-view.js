@@ -1195,13 +1195,17 @@ const ChartView = (function () {
     const EYE = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><circle cx="9" cy="9" r="2.3" fill="none" stroke="currentColor"/></svg>';
     const EYE_OFF = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><path d="M3 15L15 3" stroke="currentColor"/></svg>';
     const GEAR = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor"/></svg>';
-    let hover = null, built = false;
+    let hover = null, built = false, rows = 0;
+    // the chart keeps the height of these words free: measured when a row comes or goes, and when the words wrap on a narrow chart
+    const clearWords = () => { if (chartObj && el.childElementCount) chartObj.clearWords(el.getBoundingClientRect().bottom - $("cvChart").getBoundingClientRect().top); };
+    if (window.ResizeObserver) new ResizeObserver(clearWords).observe(el);
+    function paint() { write(); if (el.childElementCount !== rows) { rows = el.childElementCount; clearWords(); } }
     const fmt = (v, d) => (v == null ? "" : Number(v).toFixed(d));
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
     const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
     const PART_NAMES = { swings: "Market structure", breaks: "CHoCH / BOS", ema: "EMA channel", sessions: "Sessions", levels: "Previous-period levels", equal: "Equal highs / lows", table: "Market direction table", fvg: "Fair value gaps", liquidity: "Liquidity Swings", srchannel: "S/R channels", rsi: "RSI pane", volume: "Volume" };
     const NAMES = { nexus: () => "NEXUS", volume: () => (nameless() ? "Vol" : `Vol · ${chartObj ? chartObj.onChart.coin : view.coin}`) }; // a Simulator day names no market
-    function paint() {
+    function write() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
       const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
       const d = nameless() ? 2 : Math.max(0, String(bar.close).split(".")[1] ? String(bar.close).split(".")[1].length : 0, 2); // a Simulator day: prices on the scale of its open, two decimals

@@ -26,7 +26,7 @@ test.describe("drawings sit on their candles", () => {
   });
 
   test("a level's line never runs through a BOS or a swing's name", async ({ page }) => {
-    // 24 Dec 2026: the line of PDL struck through the word BOS
+    // 24 Dec 2026: the line of PDL struck through the word BOS, then an LH and an HL by a level lay on their candles
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
     const r = await page.evaluate(async () => {
@@ -34,12 +34,34 @@ test.describe("drawings sit on their candles", () => {
       for (const [above, off] of [[true, -9], [false, 9], [true, -40]]) {
         c.layer.set([{ type: "line", t1: b.at(-60).time, t2: b.at(-1).time, p1: at(off), p2: at(off), color: "#000", width: 1, level: true }, { type: "label", t, p, text: "BOS", color: "#000", above, size: 9 }]);
         await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-        const l = c.layer.labelLayout[0], line = c.layer.levelLines[0].y; out.push({ through: line > l.top + 1 && line < l.bottom - 1, above: l.bottom < y });
+        const l = c.layer.labelLayout[0], line = c.layer.levelLines[0].y; out.push({ through: line > l.top + 1 && line < l.bottom - 1, above: l.bottom < y, far: Math.round(Math.abs((l.top + l.bottom) / 2 - y)) < 26 });
       }
       return out;
     });
-    expect(r).toEqual([{ through: false, above: false }, { through: false, above: true }, { through: false, above: true }]);
+    expect(r).toEqual([{ through: false, above: true, far: true }, { through: false, above: false, far: true }, { through: false, above: true, far: true }]);
   });
+  test("a swing's name clears the wicks beside it, and a level at the pane's foot shows no half name", async ({ page }) => {
+    // 24 Dec 2026: the next candle's wick ran through the word High, and PDL stood cut in half at the foot
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), out = [], w = c.chart.timeScale().width();
+      const inView = b.filter((k) => { const x = c.xOf(k.time); return x > 40 && x < w - 40; }), beside = (k, above) => { const n = b[b.indexOf(k) + 1]; const d = above ? c.yOfPrice(k.high) - c.yOfPrice(n.high) : c.yOfPrice(n.low) - c.yOfPrice(k.low); return d > 6 && d < 25; };
+      for (const above of [true, false]) {
+        const k = inView.slice(0, -1).find((q) => beside(q, above)); if (!k) { out.push("no such candle"); continue; }
+        c.layer.set([{ type: "label", t: k.time, p: above ? k.high : k.low, text: "High", color: "#000", above, size: 9, swing: true }]); await two();
+        const l = c.layer.labelLayout[0]; out.push(b.filter((q) => { const x = c.xOf(q.time); return x > l.left && x < l.right && c.yOfPrice(q.high) < l.bottom && c.yOfPrice(q.low) > l.top; }).length);
+      }
+      const H = c.mainPaneHeight(), level = async (y) => { const p = c.series.coordinateToPrice(y); c.layer.set([{ type: "label", t: b.at(-40).time, p, text: "PDL", color: "#000", side: "right", size: 10 }]); await two(); return c.layer.labelLayout.length; };
+      return out.concat(await level(H - 2), await level(H - 30));
+    });
+    expect(r).toEqual([0, 0, 0, 1]);
+  });
+
+  test("the volume lies behind the candles and Nexus's names", async ({ page }) => {
+    // 24 Dec 2026: painted over them it paled the name of a low that stood on a tall bar
+    await openChart(page); expect(await page.evaluate(() => ChartView.chart.chart.panes()[0].getSeries()[0].seriesType())).toBe("Histogram");
+  });
+
   test("two swings at the very same price, far apart, both keep their names", async ({ page }) => {
     // 24 Dec 2026: an HL had no name, for an old High out of sight had the same price to the last digit
     await openChart(page);
@@ -1022,4 +1044,18 @@ test("a phone: the indicator and drawing settings are sheets as wide as the scre
     expect(await fit("#dtDlg"), tab).toEqual({ left: 0, right: 0, cut: [], small: [] });
   }
   await page.locator("#dtDlgCancel").click();
+});
+
+test("no candle and no name of Nexus comes up to the words at the chart's top left, however the chart is scrolled", async ({ page }) => {
+  await openChart(page);
+  for (const by of [0, 40, 40, 40, 40]) {
+    const got = await page.evaluate(async (n) => {
+      const c = ChartView.chart, ts = c.chart.timeScale(), r = ts.getVisibleLogicalRange(); ts.setVisibleLogicalRange({ from: r.from - n, to: r.to - n });
+      for (let k = 0; k < 4; k++) await new Promise(requestAnimationFrame);
+      const host = document.getElementById("cvChart").getBoundingClientRect(), words = document.getElementById("cvLegend").getBoundingClientRect().bottom - host.top, w = ts.width();
+      const tops = c.bars.map((b) => [c.xOf(b.time), c.yOfPrice(b.high)]).filter(([x]) => x != null && x >= 0 && x <= w).map(([, y]) => y);
+      return { words, top: Math.min(...tops), n: tops.length };
+    }, by);
+    expect(got.n).toBeGreaterThan(20); expect(got.top - got.words).toBeGreaterThanOrEqual(16); // the name over the highest candle has its room
+  }
 });

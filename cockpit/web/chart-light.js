@@ -104,10 +104,12 @@
       if (g.on === "swing") return { kind: "point", t: x.t, p: x.y, up: x.high, name: `${x.text} ${px(x.y)}`, facts: { word: x.text, price: x.y, t: x.t, forming: !!x.live } };
       const p = l[l.indexOf(x) - 1]; return p ? { kind: "line", pts: [{ t: p.t, p: p.y }, { t: x.t, p: x.y }], name: `${p.text} to ${x.text}`, facts: { from: p.y, to: x.y } } : no("That is the first swing point.");
     }
+    // a turn both lines share wears the name of the solid one: the ring takes it in
+    const named = (o, t, p, high) => { const s = o.swings, l = s ? s.labels.concat(s.live ? [{ t: s.live.t2, y: s.live.y2, isHigh: s.live.isHigh }] : []) : []; return l.some((q) => q.isHigh === high && q.y === p && Math.abs(q.t - t) < 3600000); };
     if (g.on === "inner") {
       const l = on.swings && ov.overlay && ov.overlay.length ? ov.overlay : null; if (!l) return no("The chart shows no dashed swings.");
       const x = newest(l, g.t, (q) => c.barAt(g.t) && q.t2 === c.barAt(g.t).time); if (!x) return no("The dashed line has no turn there.");
-      const high = x.y2 > x.y1, tf = { "1m": "1m", "5m": "5m", "15m": "15m" }[c.tf] || ""; return { kind: "point", bare: true, t: x.t2, p: x.y2, up: high, name: `${tf} ${x.text} ${px(x.y2)}`.trim(), facts: { word: x.text, price: x.y2, t: x.t2, forming: !!x.live } };
+      const high = x.y2 > x.y1, tf = { "1m": "1m", "5m": "5m", "15m": "15m" }[c.tf] || ""; return { kind: "point", bare: !named(ov, x.t2, x.y2, high), t: x.t2, p: x.y2, up: high, name: `${tf} ${x.text} ${px(x.y2)}`.trim(), facts: { word: x.text, price: x.y2, t: x.t2, forming: !!x.live } };
     }
     if (g.on === "level") {
       const x = on.levels && ov.levels.find((q) => q.text.toUpperCase() === String(g.name || "").toUpperCase()); if (!x) return no(`The chart shows no level ${g.name || ""}.`);
@@ -163,7 +165,7 @@
         const y = [Y(f.hi), Y(f.lo)]; return ok(y) ? { box: { x1: q[0] - w / 2, x2: q[1] + w / 2, y1: y[0], y2: y[1] } } : null;
       }
       if (f.kind === "box") { const q = [X(f.t), X(f.to), Y(f.hi), Y(f.lo)]; return ok(q) ? { box: { x1: q[0], x2: Math.max(q[1], q[0] + 2), y1: q[2], y2: q[3] } } : null; }
-      if (f.kind === "point") { const q = [c.xOf(f.t), Y(f.p)]; if (f.bare) return ok(q) ? { box: { x1: q[0] - 9, x2: q[0] + 9, y1: q[1] - 9, y2: q[1] + 9 } } : null; /* Nexus writes no name there: the turn itself */ return ok(q) ? { box: { x1: q[0] - 11, x2: q[0] + 11, y1: q[1] - (f.up ? 17 : 4), y2: q[1] + (f.up ? 4 : 17) } } : null; }
+      if (f.kind === "point") { const q = [c.xOf(f.t), Y(f.p)]; if (f.bare) return ok(q) ? { box: { x1: q[0] - 6, x2: q[0] + 6, y1: q[1] - 6, y2: q[1] + 6 } } : null; /* Nexus writes no name there: the turn itself */ return ok(q) ? { box: { x1: q[0] - 11, x2: q[0] + 11, y1: q[1] - (f.up ? 17 : 4), y2: q[1] + (f.up ? 4 : 17) } } : null; }
       if (f.kind === "price") { const y = Y(f.p); return y == null ? null : f.t != null ? { box: { x1: X(f.t) - 8, x2: X(f.t) + 8, y1: y - 8, y2: y + 8 } } : { box: { x1: P.x2, x2: el.clientWidth, y1: y - 10, y2: y + 10 } }; }
       if (f.kind === "dom") { const b = f.el.isConnected ? rectOf(f.el) : null; return b ? { box: b } : null; }
       const line = (l) => l.map((q) => ({ x: c.xOf(q.t), y: Y(q.p) })).filter((q) => ok([q.x, q.y]));
@@ -296,7 +298,7 @@
     // counted from the view he had, so a tour of many steps never creeps wider and wider (24 Dec 2026: a 4H zone
     // that began 48 days before pulled the whole chart back to its start)
     // clear: where the words of this step stand. What is lit never lies under them (24 Dec 2026: they covered the very low they spoke of)
-    async function reach(list, clear) {
+    async function reach(list, clear, live, twice) {
       const P = pane(), W = P.x2, H = P.y2, q = list.filter((x) => !["dom", "price", "volume"].includes(x.f.kind)).map((x) => shape(x.f)).filter(Boolean).map(wrap); if (!q.length || !c.camera) return;
       const v = c.chart.timeScale().getVisibleLogicalRange(), r = c.chart.priceScale("right").getVisibleRange(); if (!v || !r) return;
       const span = v.to - v.from; if (!left || Math.abs(span - left) > 1.5) home = span; // he, or the replay, changed the view: it counts from there
@@ -304,12 +306,15 @@
       const need = (a, b, size) => (b - a < size * 0.7 ? [a, b] : b < 60 ? [b - 60, b] : a > size - 60 ? [a, a + 60] : null), join = (l) => (l.length ? [Math.min(...l.map((x) => x[0])), Math.max(...l.map((x) => x[1]))] : null);
       // the way from the stretch seen, 0 to size, to one that holds [a, b]
       const to = (n, size, first, end) => { if (!n || (n[0] >= first - 1 && n[1] <= size - end + 1)) return null; const lo = Math.min(0, n[0] - first), hi = Math.max(size, n[1] + end); if (hi - lo <= Math.min(most(size), size * (size === W ? 1.15 : 2))) return [lo, hi]; return n[1] - n[0] + first + end > size ? [n[1] + end - Math.min(most(size), n[1] - n[0] + first + end), n[1] + end] : n[0] - first < 0 ? [n[0] - first, n[0] - first + size] : [n[1] + end - size, n[1] + end]; };
-      const x = to(join(q.map((b) => need(b.x1, b.x2, W)).filter(Boolean)), W, 24, 24), up = join(q.map((b) => need(b.y1, b.y2, H)).filter(Boolean)), foot = clear && (x || q.some((b) => b.x1 < clear.x2 + 12 && b.x2 > clear.x1 - 12)) ? Math.max(48, H - clear.y1 + 14) : 48, y = to(up, H, 20, foot), goal = {}, l0 = c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0, per = (v.to - v.from) / W;
+      const x = twice ? null : to(join(q.map((b) => need(b.x1, b.x2, W)).filter(Boolean)), W, 24, 24), up = join(q.map((b) => need(b.y1, b.y2, H)).filter(Boolean)), foot = clear && (x || q.some((b) => b.x1 < clear.x2 + 12 && b.x2 > clear.x1 - 12)) ? Math.max(48, H - clear.y1 + 14) : 48, y = to(up, H, 20, foot), goal = {}, l0 = c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0, per = (v.to - v.from) / W;
       if (y && foot > 48) y[1] = Math.max(y[1], (up[1] * H - foot * y[0]) / (H - foot)); // a wider view draws everything smaller, the words stay as they are
       if (x) Object.assign(goal, { from: v.from + x[0] * per - l0, to: v.from + x[1] * per - l0 });
-      if (y) { const hi = c.series.coordinateToPrice(y[0]), lo = c.series.coordinateToPrice(y[1]); if (hi != null && lo != null && hi > lo) Object.assign(goal, { hi, lo }); }
+      // the scale's own prices stand inside its margins, not at the pane's edges: given the edges', the chart shrank by both margins (24 Dec 2026)
+      if (y) { const row = (p) => y[0] + (c.yOfPrice(p) * (y[1] - y[0])) / H, hi = c.series.coordinateToPrice(row(r.to)), lo = c.series.coordinateToPrice(row(r.from)); if (hi != null && lo != null && hi > lo) Object.assign(goal, { hi, lo }); }
       if (goal.to != null || goal.hi != null) await c.camera.to(goal, calm() ? 0 : 600);
       left = goal.to != null ? goal.to - goal.from : span;
+      // moved sideways the scale fits itself to other candles: what stood clear of the words may lie under them now (24 Dec 2026)
+      if (goal.to != null && !twice) { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); if (live()) await reach(list, clear, live, true); }
     }
     const self = {
       get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lit: x.s && { ...wrap(x.s) } })); },
@@ -317,7 +322,7 @@
       async show(step) {
         const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), got = list.map((g) => ({ g, f: find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
         if (!good.length) { self.off(); return told; }
-        const at = step.clear, e = el.getBoundingClientRect(); await reach(good, at && { x1: at.left - e.left, x2: at.right - e.left, y1: at.top - e.top }); if (mine !== going) return told;
+        const at = step.clear, e = el.getBoundingClientRect(); await reach(good, at && { x1: at.left - e.left, x2: at.right - e.left, y1: at.top - e.top }, () => mine === going); if (mine !== going) return told;
         for (const x of good) { const b = shape(x.f), a = b && wrap(b), P = pane(); if (x.f.kind !== "dom" && x.f.kind !== "price" && (!a || a.x2 < P.x1 || a.x1 > P.x2 || a.y2 < P.y1 || a.y1 > P.y2)) told[got.indexOf(x)] = { on: x.g.on, missing: "That lies outside the view." }; }
         const was = lit.filter((x) => x.s).map((x) => wrap(x.s)).pop(); from = was ? { x: (was.x1 + was.x2) / 2, y: (was.y1 + was.y2) / 2 } : null;
         lit = good.map((x) => ({ f: x.f, tag: x.g.tag != null ? String(x.g.tag).slice(0, 60) : x.f.own && nameBox(x.f) ? "" : x.f.name })); want = DARK; sig = ""; t0 = performance.now(); if (done) { const d = done; done = null; d(); }

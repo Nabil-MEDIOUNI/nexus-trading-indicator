@@ -544,3 +544,10 @@ test("steps made while the day is still loading stay: the replay never goes back
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => ChartView.chart.moment() - window.__at)).toBe(0);
 });
+
+test("a line of words stands clear under the lowest candle and its name", async ({ page, app }) => {
+  // 24 Dec 2026: the words hid the name "Low" of a low at the chart's foot
+  const t = told(app); await opened(page, app); t.say("I read it by eye first."); const words = page.locator(".play-say"); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });
+  const gap = () => page.evaluate(() => { const c = ChartView.chart, w = c.chart.timeScale().width(), top = document.getElementById("cvChart").getBoundingClientRect().top; const ys = c.bars.filter((b) => { const x = c.xOf(b.time); return x != null && x >= 0 && x <= w; }).map((b) => top + c.yOfPrice(b.low)); return document.querySelector(".play-say.on").getBoundingClientRect().top - Math.max(...ys); });
+  await expect.poll(gap).toBeGreaterThanOrEqual(16);
+});

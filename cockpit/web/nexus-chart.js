@@ -167,10 +167,21 @@
             if (table && y - h - 1 < table.bottom && y > table.top && left + w > table.left && left < table.right) left = table.left - w - 6;
           }
           let top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
-          // a name at its candle that a level's line would run through goes to the other side of its own line, when that is free
-          // (24 Dec 2026: the line of PDL ran through the word BOS)
-          const cut = (t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
-          if (!right && cut(top)) { const other = it.above ? y + 3 : y - 3 - h; if (!cut(other)) top = other; }
+          // a swing's name clears the wicks beside its candle too: the next candle's ran through the word High (24 Dec 2026)
+          if (it.swing) {
+            const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1, start = top;
+            for (const way of [-1, 1]) for (let k = own + (way > 0 ? 1 : 0); own >= 0 && k >= 0 && k < bars.length; k += way) {
+              const bx = this.x(bars[k].time); if (bx == null || bx < left - 1 || bx > left + w + 1) break;
+              const edge = this.y(it.above ? bars[k].high : bars[k].low); if (edge != null) top = it.above ? Math.min(top, edge - 3 - h) : Math.max(top, edge + 3);
+            }
+            if (Math.abs(top - start) > 40) top = start; // a far longer wick: the name stays with its own point
+          }
+          // half a name is none: a level at the very edge of the pane shows its name once there is room for it (24 Dec 2026)
+          if (right && (top < 0 || top + h > bitmapSize.height / vr)) { ctx.restore(); continue; }
+          // a name at its candle that a level's line would run through stands just past that line, away from the candles (24 Dec 2026: the
+          // line of PDL ran through the word BOS, then an LH and an HL lay on their candles). Past one or two lines, else on its other side
+          const cut = (t) => levels.find((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
+          if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other; }
           // a level's name goes past a position that covers it, its line with it. A swing's name goes over or under a letter
           // (the trader, 24 Dec 2026: "nothing overlap the other in any capacity")
           for (const b of taken) {
@@ -219,6 +230,7 @@
     const VOL = { up: "rgba(38,166,154,0.5)", down: "rgba(239,83,80,0.5)" };
     const volume = chart.addSeries(LWC.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false });
     chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
+    volume.setSeriesOrder(0); // behind the candles and the names: over them it paled a low's name on a tall bar (24 Dec 2026)
     const REG = typeof Indicators !== "undefined" ? Indicators : null, val = (k) => (REG ? REG.values(k) : {}); // a const of web/indicators.js: not on window
     const rgba = (hex, a) => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || ""); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
     const volOf = (b, v = val("volume")) => ({ time: Math.floor(b.time / 1000), value: b.volume || 0, color: b.close >= b.open ? (v.up ? rgba(v.up, 0.5) : VOL.up) : (v.down ? rgba(v.down, 0.5) : VOL.down) });
@@ -1097,11 +1109,11 @@
         // extreme), the live leg, and below 1H the chart's own structure dashed without labels
         if (on.swings) {
           for (const l of ov.swings.lines) items.push({ type: "line", t1: l.t1, p1: l.y1, t2: l.t2, p2: l.y2, color: C.structure, width: 1 });
-          for (const l of ov.swings.labels) items.push({ type: "label", t: l.t, p: l.y, text: l.text, color: TEXT, above: l.isHigh, size: FONT.tiny });
+          for (const l of ov.swings.labels) items.push({ type: "label", t: l.t, p: l.y, text: l.text, color: TEXT, above: l.isHigh, size: FONT.tiny, swing: true });
           const lv = ov.swings.live;
           if (lv && lv.t1 != null && lv.y1 != null) {
             items.push({ type: "line", t1: lv.t1, p1: lv.y1, t2: lv.t2, p2: lv.y2, color: C.structure, width: 1 });
-            items.push({ type: "label", t: lv.t2, p: lv.y2, text: lv.text, color: TEXT, above: lv.isHigh, size: FONT.tiny });
+            items.push({ type: "label", t: lv.t2, p: lv.y2, text: lv.text, color: TEXT, above: lv.isHigh, size: FONT.tiny, swing: true });
           }
           for (const l of ov.overlay) items.push({ type: "line", t1: l.t1, p1: l.y1, t2: l.t2, p2: l.y2, color: C.structure, width: 1, dash: "dashed", alpha: C.overlayAlpha });
         }
@@ -1277,8 +1289,16 @@
     // the prices are given when a change is done, so the scale never runs from the pointer.
     // topClear: pixels kept free at the top of the price scale (a position that reaches under the Nexus table in the corner
     // sits below it, chart-view.js clearTable)
-    let keepPrices = [], topClear = 0;
-    const withTrade = (orig) => { const r = orig(), t = state.trade; if (!r) return r; const ps = (t ? [t.stop, t.target, t.entry] : []).concat(keepPrices).filter(Number.isFinite); if (!ps.length && !topClear) return r; const margins = topClear ? { above: Math.max(topClear, (r.margins && r.margins.above) || 0), below: (r.margins && r.margins.below) || 0 } : r.margins; return { priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) }, margins }; };
+    let keepPrices = [], topClear = 0, wordsTo = 0, footTo = 0;
+    // wordsTo: where the words at the chart's top left end. No candle and no name of Nexus comes that high on any chart, however it is
+    // scrolled: an HH and its lines ran through "NEXUS" and "Vol" (24 Dec 2026). A quarter of the pane at most, for a very low chart
+    const above = () => { const h = chart.panes()[0].getHeight(), own = THEME.topMargin * h; return Math.max(topClear, wordsTo ? Math.max(0, Math.min(wordsTo + 20, h / 4) - own) : 0); };
+    // footTo: the same at the foot, from the first line Claude says on a day on: the words hid the name "Low" (24 Dec 2026). With room for
+    // the name and the light's ring round it, so the chart stands still when that low is lit
+    const under = () => { const h = chart.panes()[0].getHeight(); return footTo ? Math.max(0, Math.min(footTo + 44, h / 4) - THEME.bottomMargin * h) : 0; };
+    self.clearFoot = (px) => { px = Math.max(0, Math.round(px || 0)); if (px === footTo) return; footTo = px; series.applyOptions({ autoscaleInfoProvider: withTrade }); };
+    self.clearWords = (px) => { px = Math.max(0, Math.round(px || 0)); if (px === wordsTo) return; wordsTo = px; series.applyOptions({ autoscaleInfoProvider: withTrade }); };
+    const withTrade = (orig) => { const r = orig(), t = state.trade; if (!r) return r; const ps = (t ? [t.stop, t.target, t.entry] : []).concat(keepPrices).filter(Number.isFinite); const free = above(), foot = under(); if (!ps.length && !free && !foot) return r; const margins = free || foot ? { above: Math.max(free, (r.margins && r.margins.above) || 0), below: Math.max(foot, (r.margins && r.margins.below) || 0) } : r.margins; return { priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) }, margins }; };
     self.clearTop = (px) => { px = Math.max(0, Math.round(px || 0)); if (px === topClear) return; topClear = px; series.applyOptions({ autoscaleInfoProvider: withTrade }); };
     self.keepInView = (prices) => { const next = (prices || []).filter(Number.isFinite); if (next.join() === keepPrices.join()) return; keepPrices = next; series.applyOptions({ autoscaleInfoProvider: withTrade }); };
     self.setTrade = (tr) => {

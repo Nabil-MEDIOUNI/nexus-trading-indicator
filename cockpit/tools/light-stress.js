@@ -32,7 +32,7 @@ async function look([seedIn, spoilt]) {
     if (told.length !== on.length) fault(what, "not every thing was answered"); missing += told.filter((x) => x.missing).length; const stands = told.filter((x) => !x.missing); if (!stands.length) continue; lights += stands.length;
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     const cv = document.querySelector(".cv-light"); if (!cv) { fault(what, "no light on the page"); continue; } const g = cv.getContext("2d"), d = cv.width / el.clientWidth, dark = (x, y) => g.getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data[3] / 255, move = spoilt ? 30 : 0, inside = (x, y) => x > 2 && x < W() - 2 && y > 2 && y < H() - 2;
-    const T = light.tags, boxes = T.flatMap((x) => [x.at, x.loupe]).filter(Boolean), table = rect(document.getElementById("cvTable")), legend = rect(document.getElementById("cvLegend")), said = rect(words), under = (x, y) => (x > said.x1 && x < said.x2 && y > said.y1 && y < said.y2) || boxes.some((q) => x > q.x1 - 2 && x < q.x2 + 2 && y > q.y1 - 2 && y < q.y2 + 2) || (table && x > table.x1 && x < table.x2 && y > table.y1 && y < table.y2);
+    const T = light.tags, boxes = T.flatMap((x) => [x.at, x.loupe]).filter(Boolean), table = rect(document.getElementById("cvTable")), legend = rect(document.getElementById("cvLegend")), said = rect(words), under = (x, y) => (x > said.x1 && x < said.x2 && y > said.y1 && y < said.y2) || boxes.some((q) => x > q.x1 - 2 && x < q.x2 + 2 && y > q.y1 - 2 && y < q.y2 + 2) || (table && x > table.x1 - 2 && x < table.x2 + 2 && y > table.y1 && y < table.y2);
     // the thing itself, found again by the library's own scales
     on.forEach((q, i) => {
       const f = told[i]; if (f.missing) return; const pts = [], y = (p) => c.series.priceToCoordinate(p), x = (t) => c.chart.timeScale().timeToCoordinate(Math.floor(t / 1000));
@@ -48,8 +48,10 @@ async function look([seedIn, spoilt]) {
     });
     // the rest is dark: 40 points, those near a lit thing or a tag left out
     const lit = T.map((x) => x.lit).filter(Boolean); let clear = 0; for (let k = 0; k < 40; k++) { const px = r() * W(), py = r() * H(); if (!inside(px, py) || under(px, py) || lit.some((q) => px > q.x1 - 34 && px < q.x2 + 34 && py > q.y1 - 34 && py < q.y2 + 34)) continue; const e = dark(px, py); if (e < 0.3) clear++; } if (clear > 1) fault(what, `${clear} of 40 places beside it are lit too`); // one may be a tag's line
+    // a leg runs from corner to corner: the empty corners of its box may lie on the words, the line may not
+    const crosses = (z, f) => Array.from({ length: 101 }, (_, k) => k / 100).some((k) => { const px = z.x1 + 9 + k * (z.x2 - z.x1 - 18), py = f.from < f.to ? z.y2 - 9 - k * (z.y2 - z.y1 - 18) : z.y1 + 9 + k * (z.y2 - z.y1 - 18); return over({ x1: px - 9, x2: px + 9, y1: py - 9, y2: py + 9 }, said); });
     // the words never cover what they speak of. A volume bar stands at the very foot, a thing taller than most of the chart shows above them
-    on.forEach((q, i) => { const z = (T.find((x) => x.lit) || {}).lit && T.length === on.length && T[i].lit; if (z && !["volume", "table", "price"].includes(q.on) && z.y2 - z.y1 < H() * 0.7 && over(z, said)) fault(what, "the words lie on it"); });
+    on.forEach((q, i) => { const z = (T.find((x) => x.lit) || {}).lit && T.length === on.length && T[i].lit; if (z && !["volume", "table", "price"].includes(q.on) && z.y2 - z.y1 < H() * 0.7 && over(z, said) && (q.on !== "leg" || crosses(z, told[i]))) fault(what, "the words lie on it"); });
     T.forEach((x, i) => {
       for (const q of [x.at, x.loupe]) {
         if (!q) continue; if (q.x1 < 0 || q.y1 < 0 || q.x2 > W() + 0.5 || q.y2 > H() + 0.5) fault(what, "a tag leaves the chart"); for (const z of [table, legend, said]) if (z && over(q, z)) fault(what, "a tag lies on the table, the legend or the words");
@@ -59,7 +61,7 @@ async function look([seedIn, spoilt]) {
     });
     if (span() > Math.max(first * 2, 190) * 1.03) fault(what, `the view went from ${Math.round(first)} to ${Math.round(span())} candles`); // twice his view or 190 candles at the most
   }
-  words.remove(); light.off(); await new Promise((ok) => setTimeout(ok, 60)); if (document.querySelector(".cv-light")) fault("off", "the dark stays"); return { out, lights, tags, bare, missing, named };
+  words.remove(); light.off(); for (let k = 0; k < 20 && document.querySelector(".cv-light"); k++) await new Promise((ok) => setTimeout(ok, 50)); if (document.querySelector(".cv-light")) fault("off", "the dark stays"); return { out, lights, tags, bare, missing, named };
 }
 async function glide() {
   const c = ChartView.chart, sets = [[{ on: "candle", back: 1 }], [{ on: "ema" }], [{ on: "leg" }, { on: "swing" }], [{ on: "session" }], [{ on: "candle", back: 40 }]], gaps = []; let was = 0, go = true; const tick = (t) => { if (was) gaps.push(t - was); was = t; if (go) requestAnimationFrame(tick); }; requestAnimationFrame(tick);

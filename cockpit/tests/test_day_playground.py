@@ -1583,6 +1583,27 @@ class HisZones(unittest.TestCase):
         self.assertNotIn("price stands in", said)
 
 
+class TrainingLight(base.unittest.TestCase):
+    """The training's check of the light (lab/train.py `seen`): a page still loading is waited for, never called wrong."""
+
+    def setUp(self):
+        lab = os.path.join(os.path.dirname(__file__), "..", "lab", "train.py")
+        spec = importlib.util.spec_from_file_location("train_under_test", lab)
+        self.train = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.train)
+
+    def test_a_page_still_on_its_way_is_waited_for(self):
+        fact = [{"on": "swing", "word": "HL", "price": 98.41}]
+        with unittest.mock.patch.object(self.train.G, "light", side_effect=[None, None, fact]):  # fmt: skip
+            self.assertEqual(self.train.seen({}, [{"on": "swing"}], "words"), fact)
+
+    def test_no_page_at_all_is_said_not_counted(self):
+        with unittest.mock.patch.object(self.train.G, "light", return_value=None):
+            with self.assertRaises(SystemExit) as said:
+                self.train.seen({}, [{"on": "swing"}], "words", wait=0)
+        self.assertIn("nothing was checked", str(said.exception))
+
+
 if __name__ == "__main__":
     import unittest
 

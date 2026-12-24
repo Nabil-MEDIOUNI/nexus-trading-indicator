@@ -1633,7 +1633,7 @@ const DrawTools = (function () {
     function select(t) {
       if (writing && t !== "cursor") endWriting(true);
       if (selected) ofPos = isPosition(selected) ? selected.id : selected.style.of || null;
-      tool = t; if (t !== "cursor" && !(t === "select" && selected && selected.tool === "select")) { selected = null; paintMenu(); }
+      tool = t; if (t !== "cursor" && !(keep && t === "select" && selected && selected.tool === "select")) /* picked anew: the last run's bar lay on the candles and took the click (24 Dec 2026) */ { selected = null; paintMenu(); }
       if (ui.onTool) ui.onTool(t);
       el.style.touchAction = t === "cursor" ? "" : "none";
       ui.toolbar.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));

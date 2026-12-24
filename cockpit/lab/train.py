@@ -230,6 +230,16 @@ def move(w, s):
     G.shown(w)
 
 
+def seen(w, on, words, wait=20):
+    """The light's answer. A page still on its way to the day has not answered yet: waited for, never taken for a wrong chart (24 Dec 2026)."""
+    end = time.time() + wait
+    while (told := G.light(w, on, words)) is None:
+        if time.time() > end:
+            raise SystemExit("No page of the training desk is open on this day, so nothing was checked.")  # fmt: skip
+        time.sleep(0.5)
+    return told
+
+
 def show(items, stand):
     """Each chart again, the reading pointed at a step at a time. The chart's own numbers are held against the raw minutes."""
     for i, s in enumerate(items, 1):
@@ -238,7 +248,7 @@ def show(items, stand):
         move(w, s)
         off = []
         for on, words, must in SHOW[s["concept"]](s["tf"], s["script"]):
-            told = G.light(w, on, words) or []
+            told = seen(w, on, words)
             for n, facts in must.items():
                 it = told[n] if n < len(told) else {}
                 off += [f"{k} {it.get(k)}, it was {v}" for k, v in facts.items() if (abs(it.get(k, 1e9) - v) > 1e-6 if isinstance(v, float) else it.get(k) != v)]  # fmt: skip

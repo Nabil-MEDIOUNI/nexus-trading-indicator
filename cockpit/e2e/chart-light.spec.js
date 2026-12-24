@@ -58,6 +58,30 @@ test("a tour never widens the view step after step, and what is in view already 
   expect(await span()).toBeLessThanOrEqual(Math.max(first * 2, 190) + 2);
 });
 
+test("room for the words is made by the pixels that are missing, never by the scale's margins on top", async ({ page }) => {
+  // 24 Dec 2026: the chart shrank by 58 px at the top and at the foot, though a few were enough
+  const row = await page.evaluate(async () => {
+    const c = ChartView.chart, el = document.getElementById("cvChart"), o = el.getBoundingClientRect(), w = c.chart.timeScale().width(), b = c.bars.filter((k) => { const x = c.xOf(k.time); return x > w * 0.3 && x < w * 0.7; }).reduce((m, k) => (k.low < m.low ? k : m));
+    const y = () => c.yOfPrice(b.low), was = y(), clear = { left: o.left, right: o.right, top: o.top + was - 10 }; // the words would lie on that low
+    const top = c.series.coordinateToPrice(0); await c.light.show({ on: [{ on: "candle", t: b.time }], clear }); return { was, now: y(), top: c.yOfPrice(top) };
+  });
+  expect(row.now, "the low went up, clear of the words").toBeLessThan(row.was - 1); expect(row.was - row.now).toBeLessThan(45); expect(Math.abs(row.top), "the chart's top stays where it was").toBeLessThan(3);
+});
+
+test("a low far to the left stands clear of the words too, once the price scale fitted itself to its candles", async ({ page }) => {
+  // 24 Dec 2026: the height was looked at before the way there and never after it, so the scale put the low under the words
+  const under = await page.evaluate(async () => {
+    const c = ChartView.chart, o = document.getElementById("cvChart").getBoundingClientRect(), top = c.mainPaneHeight() - 90, out = [];
+    const v = c.chart.timeScale().getVisibleLogicalRange(), off = c.bars.length - Math.ceil(v.to - v.from); // so many stand left of the view. The lowest of a whole view ends at its foot
+    for (let at = 0; at + 25 < off; at += Math.max(5, Math.floor(off / 6))) {
+      const b = c.bars.slice(at, at + Math.ceil(v.to - v.from)).reduce((m, k) => (k.low < m.low ? k : m)); c.light.off(); c.chart.priceScale("right").setAutoScale(true); c.chart.timeScale().scrollToRealTime(); await new Promise((ok) => setTimeout(ok, 60));
+      await c.light.show({ on: [{ on: "candle", t: b.time }], clear: { left: o.left, right: o.right, top: o.top + top } }); await new Promise((ok) => setTimeout(ok, 60)); out.push(Math.round(top - c.yOfPrice(b.low)));
+    }
+    return out;
+  });
+  expect(under.length).toBeGreaterThan(2); for (const room of under) expect(room, JSON.stringify(under)).toBeGreaterThanOrEqual(0);
+});
+
 test("the light is in no picture he copies", async ({ page }) => {
   await page.waitForTimeout(300); const pic = () => page.evaluate(() => ChartView.chart.shot().toDataURL()), before = await pic(); await show(page, [{ on: "candle", back: 3 }]); expect(await pic()).toBe(before);
 });

@@ -147,7 +147,7 @@ test.describe("a picture", () => {
     await openChart(page); await expect(page.locator("#cvTable table")).toBeVisible(); const b64 = await picture(page, null, "picture-table"), got = await page.evaluate(async (b64) => {
       const im = new Image(); im.src = "data:image/png;base64," + b64; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0); const l = ChartShare.last, foot = Math.round(l.band * l.scale); let above = 0, below = 0; const d = x.getImageData(0, 0, im.width, im.height).data; // the table's own dark ground, no candle has it
       for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 30) < 4 && Math.abs(d[i + 1] - 34) < 4 && Math.abs(d[i + 2] - 45) < 4) { if (i / 4 / im.width < foot) above++; else below++; }
-      return { above: above > 5000, below }; }, b64); expect(got).toEqual({ above: true, below: 0 });
+      return { above: above > 5000, below: below > 20 }; }, b64); expect(got).toEqual({ above: true, below: false }); // a pixel at the edge of a letter may have that grey, a table has thousands
   });
 
   test("no time stands cut at its edge, wherever the chart stands", async ({ page }) => {

@@ -50,7 +50,8 @@ test("a thing the chart does not show is never lit: switched off, not there, not
 });
 test("the dashed swings, the chart's own under 1H, are lit at their turns, by Nexus's own word (the trader: 'you call them low/high and it is wrong')", () => {
   const o = chart(), d = chart({ state: { overlay: { ...o.state.overlay, overlay: [{ t1: t(0), y1: 103, t2: t(2), y2: 96, text: "HL" }, { t1: t(2), y1: 96, t2: t(3), y2: 101, live: true, text: "LH" }] } } }), a = find(d, { on: "inner" }), b = find(d, { on: "inner", t: t(2) });
-  assert.equal(a.name, "15m LH 101.00"); assert.equal(a.facts.forming, true); assert.equal(b.name, "15m HL 96.00"); assert.deepEqual([b.t, b.p, b.bare, b.facts.forming], [t(2), 96, true, false]);
+  assert.equal(a.name, "15m LH 101.00"); assert.equal(a.facts.forming, true); assert.equal(b.name, "15m HL 96.00"); assert.deepEqual([b.t, b.p, b.bare, b.facts.forming], [t(2), 96, false, false]); // the solid Low stands there: its name goes inside the ring
+  const alone = chart({ state: { overlay: { ...o.state.overlay, overlay: [{ t1: t(0), y1: 103, t2: t(1), y2: 97, text: "HL" }] } } }); assert.equal(find(alone, { on: "inner" }).bare, true);
   assert.ok(find(d, { on: "inner", t: t(1) }).missing); assert.ok(find(o, { on: "inner" }).missing); assert.ok(find({ ...d, shown: () => ({ ...ALL, swings: false }) }, { on: "inner" }).missing);
 });
 test("a sweep goes past the level and closes or opened back on this side of it", () => {

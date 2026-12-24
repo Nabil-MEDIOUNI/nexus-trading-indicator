@@ -82,3 +82,10 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 47 | In the words, 97.12 read like 9712 | 1 (24 Dec, chart 5) | Is every price in the words read at a glance? | `e2e/chart-light.spec.js`, 24 Dec |
 | 48 | Under 1H I read the 1H's solid swings alone, never the chart's own dashed ones | 1 (24 Dec, he saw it) | Did I read the solid and the dashed line? | `lab/concepts.js`, `lab/tests/concepts.test.js`, 24 Dec |
 | 49 | I called the dashed turns high and low, where Nexus names them LH, HL, LL | 1 (24 Dec, he saw it) | Is it Nexus's word, also where it is not written? | `tests/chart-light.test.js`, `lab/concepts-check.js`, 24 Dec |
+| 50 | A name of Nexus stood under the words at the chart's top left, or under my line of words at the foot | 2 (24 Dec, charts 6 and 7) | Is every name in the view free of words? | `e2e/chart-drawings.spec.js`, `e2e/day-playground.spec.js`, 24 Dec |
+| 51 | A swing's name lay on candles by a level's line, or a wick ran through it | 2 (24 Dec) | Does any wick or line touch a name? | `e2e/chart-drawings.spec.js`, 24 Dec |
+| 52 | The chart shrank between two lit steps, 58 px a side where a few were enough | 2 (24 Dec) | Did the chart stand still while I spoke? | `e2e/chart-light.spec.js`, 24 Dec |
+| 53 | A nearly even candle read by two decimals: strength for a shift down, indecision for a shift up | 2 (24 Dec) | Is a part within a twentieth of half? Then the exact prices first | none, by eye |
+| 54 | The bar of a marked run lay on the candles and took the next click | 1 (24 Dec, a test found it) | Does a bar of controls cover candles while a tool is in hand? | `e2e/chart-select.spec.js`, 24 Dec |
+| 55 | A dashed turn called "High" from memory of older charts, Nexus says HH | 1 (24 Dec) | Is it above the last High or HH, with no "Low" named since? HH. Else High. Lows the same way round | `lab/concepts-check.js`, by eye the rule |
+| 56 | The volume was painted over the candles and the names, so an LL on a tall bar went pale | 1 (24 Dec) | Is every name as dark as the others? | `e2e/chart-drawings.spec.js`, 24 Dec |
