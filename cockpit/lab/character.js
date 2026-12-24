@@ -20,7 +20,7 @@ const FRAMES = Object.freeze({ "4h": { low: "15m", range: 2 * H, life: 48 * H },
 
 function ups(bars, from, use) {
   const { low, range, life } = FRAMES[use.tf], big = bars[use.tf], small = bars[low], ms = TF[use.tf], step = TF[low], out = [];
-  const breaks = E.internalStructureSeries(big, 1), turns = E.internalStructureSeries(small, 1), gaps = W.gaps(big, ms);
+  const breaks = E.internalStructureSeries(big, 1), turns = E.internalStructureSeries(small, 1), gaps = W.gaps(big, ms, 0);
   breaks.forEach((b, k) => {
     const known = big[k].time + ms;
     if (!b.event || !b.isChoch || b.dir !== 1 || known + life <= from) return;

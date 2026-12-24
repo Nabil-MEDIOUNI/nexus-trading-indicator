@@ -21,8 +21,9 @@ test("a turn known at its close never changes when later candles come", () => {
 });
 
 test("a market upside down gives the same turns upside down", () => {
-  for (const { low, turns } of runs.slice(0, 10)) {
-    const up = W.turns({ bars: bars(low.map((c) => ({ ...c, open: 2048 - c.open, high: 2048 - c.low, low: 2048 - c.high, close: 2048 - c.close }))), from: FROM });
+  for (const { low, b } of runs.slice(0, 10)) {
+    const use = { gap: 0 }, turns = W.turns({ bars: b, from: FROM, use }); // the smallest gap is a part of the price, and the price is another one here
+    const up = W.turns({ bars: bars(low.map((c) => ({ ...c, open: 2048 - c.open, high: 2048 - c.low, low: 2048 - c.high, close: 2048 - c.close }))), from: FROM, use });
     const key = (e, d) => [e.t, d * e.dir, e.kind, e.why].join();
     assert.deepEqual(up.map((e) => key(e, -1)).sort(), turns.map((e) => key(e, 1)).sort());
     for (const e of turns.filter((x) => x.order)) {
@@ -243,6 +244,18 @@ test("a 4H turn's low is the lowest, the candle that closed it counts too", () =
   let seen = 0;
   for (const { b, turns } of runs) for (const e of turns.filter((x) => x.tf === "4h" && !x.whole && x.dir === 1)) { seen++; assert.ok(b["4h"].find((c) => c.time + H4 === e.turnAt).low >= e.low, "its closing candle went lower"); }
   assert.ok(seen > 3, `${seen} seen`);
+});
+
+test("a gap smaller than Nexus calls one is no place and no entry", () => {
+  let seen = 0;
+  for (const { b, turns } of runs) for (const e of turns) {
+    if (e.place && e.place.what === "gap") { seen++; const own = b[e.place.tf].some((c, i, l) => i > 1 && (e.dir === 1 ? l[i - 2].high === e.place.own && c.low === e.place.hi : l[i - 2].low === e.place.own && c.high === e.place.lo) && Math.abs(c.low - l[i - 2].high) > 0); assert.ok(own); assert.ok(Math.abs((e.dir === 1 ? e.place.hi : e.place.lo) - e.place.own) >= 0.00099 * e.place.hi, `${e.place.lo} to ${e.place.hi}`); }
+  }
+  assert.ok(seen > 10, `${seen} seen`);
+  const low = [100, 101, 103].map((v, i) => ({ time: i * Q, open: v, high: v + 0.5, low: v - 0.5, close: v + 0.4 }));
+  assert.equal(W.gaps(low, Q).length, 1);
+  low[2] = { time: 2 * Q, open: 101, high: 102, low: 100.55, close: 101.5 }; // 0.05 on a price of 100
+  assert.equal(W.gaps(low, Q).length, 0);
 });
 
 // The answer key: the trader's own order and selections, with the candles behind them. His data, so it stays out of the repo and the

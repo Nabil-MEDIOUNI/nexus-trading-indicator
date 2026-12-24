@@ -23,16 +23,17 @@
 //   turns({ bars, from, use }) -> every turn, oldest first, a sell is a buy on the market turned over:
 //     { t, turnAt, tf, kind: "order" | "wait" | "skip", why, way, dir, line, low, higherLow, taken, place, facts, until, order }
 //   orders(...) the ones with an order alone, the shape lab/card.js gives
-//   use: { on, back, near, place, reason }
+//   use: { on, back, near, gap, place, reason }
 //     on      the timeframes a turn is read on. back: how many of its candles back the fall may have begun
 //     near    how far price may stay off a place, in ATRs of the 4H
+//     gap     the smallest gap, as a part of the price
 //     place   false takes a turn anywhere, its stop behind the low. reason: false asks for no level and no bias
 // Every turn is known at its t: later candles never change it (lab/tests/his-way.test.js).
 "use strict";
 const E = require("../engine/market.js"), M = require("../engine/map-events.js"), Z = require("../engine/supply-demand.js"), C = require("./card.js"), { TF } = require("./reader.js");
 
 const Q = TF["15m"], H = TF["1h"], WAIT = 4 * H, OPEN = 8 * 60, SHUT = 22 * 60;
-const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, place: true, reason: true });
+const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, gap: 0.001, place: true, reason: true });
 const STOP_ROOM = 0.02, TARGET_ROOM = 0.03; // of the risk: 2 percent behind the place, 2 to 4 before the zone, in both his trades
 const FAR = 200;                           // candles of its timeframe: how far back a place is looked for, about what his picture holds
 const REACH = 2;                            // daily ATRs: as far as a target may stand, hours to two days away
@@ -69,11 +70,14 @@ function pauses(bars, ms, left = LEFT, tall = TALL, atr = C.atrs(bars)) {
 }
 
 // the gaps of one timeframe that stand under price: a candle whose neighbours do not touch. Over once a candle closes under it
-function gaps(bars, ms) {
+// Nexus calls it a gap from a tenth of a percent of the price (engine/fvg.js, minGapPct). A smaller one nobody sees on the chart: round 21
+// put a stop behind one of 0.02. Prices of the market turned over are below zero
+const LEAST = HIS.gap, isGap = (lo, hi, close, least) => hi > lo && (hi - lo) / Math.abs(close) >= least;
+function gaps(bars, ms, least = LEAST) {
   const out = [];
   for (let i = 2; i < bars.length; i++) {
     const lo = bars[i - 2].high, hi = bars[i].low;
-    if (hi <= lo) continue;
+    if (!isGap(lo, hi, bars[i - 1].close, least)) continue;
     const end = bars.findIndex((b, k) => k > i && b.close < lo);
     out.push({ dir: 1, lo, hi, t: bars[i - 1].time, knownAt: bars[i].time + ms, brokenAt: end < 0 ? null : bars[end].time + ms });
   }
@@ -120,7 +124,7 @@ function buys(bars, from, use) {
   const low = bars["15m"], h1 = bars["1h"], atr = Object.fromEntries(["15m", "1h", "4h", "1d"].map((tf) => [tf, C.atrs(bars[tf])])), lows1 = C.swings(h1, H, false), tops4 = tops(bars["4h"], TF["4h"]), out = [];
   const fits = (tf) => (z) => { const a = atr[tf][C.count(bars[tf], TF[tf], z.knownAt) - 1]; return z.hi - z.lo <= TALL * a; };
   const zones = ["1h", "4h"].flatMap((tf) => pauses(bars[tf], TF[tf]).map((z) => ({ ...z, tf, what: "zone" })));
-  const places = [...zones.filter((z) => z.dir === 1), ...["1h", "4h"].flatMap((tf) => gaps(bars[tf], TF[tf]).filter(fits(tf)).map((g) => ({ ...g, tf, what: "gap" })))];
+  const places = [...zones.filter((z) => z.dir === 1), ...["1h", "4h"].flatMap((tf) => gaps(bars[tf], TF[tf], use.gap).filter(fits(tf)).map((g) => ({ ...g, tf, what: "gap" })))];
   const breaks = Object.fromEntries(["1d", "4h", "1h"].map((tf) => [tf, M.events(bars[tf], tf, ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").sort((a, b) => a.knownAt - b.knownAt)]));
   const side = (tf, t) => (breaks[tf].findLast((e) => e.knownAt <= t) || { dir: 0 }).dir;
   // the levels the fall took: they stood under price at its top, or in the hour of its low. Yesterday is the day before the low's own:
@@ -139,7 +143,7 @@ function buys(bars, from, use) {
     const x = turnAt(b, i, atr[tf][i], use.back);
     if (!x || b[i].low < b[x.at].low) return null; // the candle that closed over the line went under the low itself: it is the low now
     let high = -Infinity, gap = null;
-    for (let k = x.higher; k <= i; k++) { high = Math.max(high, b[k].high); if (k >= x.higher + 2 && b[k].low > b[k - 2].high) gap = b[k].low; }
+    for (let k = x.higher; k <= i; k++) { high = Math.max(high, b[k].high); if (k >= x.higher + 2 && isGap(b[k - 2].high, b[k].low, b[k - 1].close, use.gap)) gap = b[k].low; }
     const whole = tf === "4h" && inner4[i].event && inner4[i].isChoch && inner4[i].dir === 1, at = whole ? x.higher : x.at;
     return { tf, t, whole, topAt: b[x.top].time, top: b[x.top].high, lowAt: b[at].time, low: b[at].low, higherLow: b[x.higher].low, line: x.line, high, gap };
   }
