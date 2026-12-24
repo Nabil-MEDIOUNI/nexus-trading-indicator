@@ -1,15 +1,26 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 21:34.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 22:59.
 
 ## The training (his words 190, all of it holds)
 
 **Concept 1 is passed (24 December, 19:09): candles, highs and lows on every timeframe.** 108 charts from 15:03 on. The last 20 (charts 89 to 108):
 20 right by eye, 20 by the script, no drawing fault. Checks at its end: 300 random moments of the script against the raw minutes with 0 different,
 504 wrong answers put in on purpose with 504 caught, his own trades read as before (4 of 6).
-**Concept 2, structure: he gave the go at 20:35 on 24 December.** 20 charts standing still: the scripts 20, Claude 14. He stopped it at 21:29 (219, 220):
-nothing was played, no plan was written. Now every chart is played (`lab/played.py open`, `say FILE`, `score`), by [how-we-test.md](how-we-test.md) and [plans/structure.md](plans/structure.md).
-21:36 he said go on (221, 222). Each answer goes candle by candle, the swing worked out too. The scripts alone: `lab/structure-years.js`, 0 different in 203,520 closes.
+**He sleeps since 22:02 on 24 December and gave the green light (223):** concept 2, then 3 to 10, then the mixes, without a question. Commit and push.
+A deep thinker and a critic for each concept (their words: [plans/thinkers.md](plans/thinkers.md)).
+
+**Concept 2, structure, is being played.** `lab/played.py open`, `say FILE`, `score`, by [how-we-test.md](how-we-test.md) and [plans/structure.md](plans/structure.md),
+where each try of the exam stands. The scripts alone: `lab/structure-years.js`, 0 different in 233,640 closes, five planted faults noticed.
+**Concept 3, levels and sessions, is ready to be played:** `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). The script
+`lab/levels.js`, its judge from raw minutes `levels-check.js`, over years `levels-years.js`: 0 different in 22,571 closes, six planted faults noticed.
+**Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
+44,904 closes, seven planted faults noticed. Its V and its played round are still to be written.
+
+- Every answer goes candle by candle from the numbers, the swing too. No change in `cockpit/web` while a play runs: the page loads anew.
+- The training desks: 1192 (he watches it) and 1193 (spare), data in `C:/Users/nabil/.claude/jobs/cfa99a0e/desk`. `desks.py` in that job's `tmp` starts both
+  anew, `s.py` there plays a round of structure, `lv.py` one of levels.
+- The stored market map holds a few old swing events in each market's first 70 candles until it is built anew. Nothing of his reads them.
 
 What concept 1 taught:
 - Nexus gives the names. Under 1H the solid line is the 1H's swing, the dashed one the chart's own, both by Nexus's names (198, 205 to 207).
@@ -21,7 +32,7 @@ What concept 1 taught:
 - He asked (214) whether these were real bugs. Say it plainly: most were small, the highlighter's. He kept the full bar (215).
 
 How a round goes: `lab/train.py deal candles 5`, `look K`, the answers by eye first, `answer FILE`, every drawing looked at, `fault N WORDS`, `score`.
-Always say the time left to the next concept (208), tell him before moving on (209). Clean charts in a row: each drawing fault begins the 20 again.
+Always say the time left to the next concept (208). Clean charts in a row: each drawing fault begins the 20 again.
 
 Still weak, each taken up in its concept: words BOS and CHoCH can touch candles (2). On a narrow window a level can end under the Nexus table and its
 pointer runs across the table (3). A volume bar in the middle can lie under the words (9). On very crowded charts a tag can stand 70 to 130 px off. A new

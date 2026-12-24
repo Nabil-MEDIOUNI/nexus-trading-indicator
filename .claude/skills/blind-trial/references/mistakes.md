@@ -100,3 +100,9 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 65 | A low whose name stood further down was framed together with six candles: which low was meant could not be seen | 1 (chart 85, 24 Dec) | Does each frame hold its own point and nothing else? | `e2e/chart-light.spec.js` (further off), 24 Dec |
 | 66 | A pointer ran under a later tag, through another candle's frame or through the name beside its thing, a tag stood far from a tall candle | several (seen in 180 charts, 24 Dec) | Follow each pointer: does it reach only its own thing? | `tests/chart-light.test.js` (the scenes of the training), 24 Dec |
 | 67 | The words under the candles broke the line between "Low" and its price 100.30 | 1 (chart 88, 24 Dec) | Does a name stand on one line with its price? | `tests/plain-text.test.js`, 24 Dec |
+| 68 | A chart of structure answered without reading the six new candles | 1 (chart 18, 24 Dec) | Did I go candle by candle to the last one? The answer now names it | `lab/played.py` refuses an answer that ends too early, 24 Dec |
+| 69 | A small high overlooked, and old levels sent again without a look | 2 (charts 2 and 3, 24 Dec) | For each new candle: is the one before it a turn? | by eye the rule, the script beside it |
+| 70 | The swing's side assumed instead of worked out, once with its first turn outside the candles given | 3 (charts 7 and 40, 24 Dec) | Which two turns say it? If one lies further back, read the name on the chart | by eye the rule |
+| 71 | A candle that opened past the level and closed back called a wick | 1 (chart 21, 24 Dec) | Where did it open? | `tests/test_played_round.py`, 24 Dec |
+| 72 | A page file changed while a play ran: the page loaded anew and the play broke off | 1 (chart 32, 24 Dec) | Is a play running? Then no change in `cockpit/web` | none, a rule |
+| 73 | A clock time written ahead, from feeling | 2 (24 Dec) | Did I read the clock? | none, a rule |

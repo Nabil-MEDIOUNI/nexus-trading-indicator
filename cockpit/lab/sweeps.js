@@ -1,0 +1,81 @@
+// Liquidity at one moment (concept 4 of the training, the plan with every word defined: blind-trial skill, references/plans/liquidity.md).
+// Which levels hold liquidity for the next candle, and what the last candle did to them. The levels and the equal highs and lows are those Nexus
+// draws. A level is met once: the first candle that reaches it uses it up, whatever the chart goes on drawing. A new day, 4H, week, session or pair
+// of its kind replaces it. One that price had just closed past is watched until it is replaced once more, so a close back after midnight counts.
+//   read({ tf, moment, bars, marks })   as lab/levels.js   -> { over, under, rest, met, back, all }
+//     over, under  the nearest level that stands on each side for the candle after the moment: { p, names }
+//     met          the levels the candle that closed at the moment was the first to reach, the furthest first: { name, side, p, how }
+//                  how: "touched" to the tick, "swept" past it and closed back, "past" closed past it and not back yet
+//     back         levels closed past before that this candle closed back over: { name, side, p, candles }, swept late
+//     rest, all    every level that stands, and every one still told of: { name, side, p, state } stands, touched, swept, past, late
+// The words are those of its timeframe: one 15m candle can sweep what three 5m candles closed past. Equal highs lean on the average of 200
+// candles, which remembers its first ones: give WARM candles before the first moment, in a backtest and live alike.
+"use strict";
+const { TF, NAMES } = require("./levels.js"), O = require("../engine/nexus-overlay.js"), M = require("../engine/map-events.js");
+const PERIOD = [["P4H", "4h", TF["1h"]], ["PD", "1d", TF["4h"]], ["PW", "1w", TF["1d"]]], WARM = 2000, KEPT = 3;
+const startOf = (t, span) => { const off = span === TF["1w"] ? 4 * TF["1d"] : 0; return Math.floor((t - off) / span) * span + off; };
+
+// every level of the last KEPT renewals of each kind: born from the candle that can first meet it, gone when the next of its kind is there, lost
+// when the one after that is
+function levels(bars, tf, moment, marks) {
+  const c = bars[tf], out = [], add = (list) => list.slice(-KEPT).forEach((x, i, l) => { for (const y of x.pair) out.push({ ...y, born: x.born, gone: l[i + 1] ? l[i + 1].start : Infinity, lost: l[i + 2] ? l[i + 2].start : Infinity }); });
+  for (const [name, big, most] of PERIOD) {
+    if (TF[tf] > most || (big === "1w" && tf !== "1d")) continue;
+    const span = TF[big], starts = [startOf(moment, span)], high = bars[big] || [], list = [];
+    for (let i = c.length - 1; i >= 0 && starts.length <= KEPT; i--) { const s = startOf(c[i].time, span); if (s < starts[0]) starts.unshift(s); }
+    starts.forEach((start, i) => {
+      const b = high.findLast((x) => x.time < start);
+      if (i && (!b || b.time !== starts[i - 1])) throw new Error(`the ${big} candle of ${new Date(starts[i - 1]).toISOString()} is missing`); // never yesterday's level from the day before
+      if (b) list.push({ start, born: start, pair: [{ name: `${name}H`, side: "high", p: b.high, from: start }, { name: `${name}L`, side: "low", p: b.low, from: start }] });
+    });
+    add(list);
+  }
+  if (TF[tf] <= 30 * 60000) for (const s of O.SETTINGS.sessions) {
+    const runs = [];
+    for (let i = c.length - 1; i >= 0 && runs.length <= KEPT; i--) {
+      if (!O.inSession(c[i].time, s)) continue;
+      const e = i; let hi = c[e].high, lo = c[e].low; while (i > 0 && O.inSession(c[i - 1].time, s)) { i--; hi = Math.max(hi, c[i].high); lo = Math.min(lo, c[i].low); }
+      const over = c[e].time + TF[tf], on = e === c.length - 1 && O.inSession(moment, s); // its last candle closed with the session: known now
+      runs.unshift({ start: c[i].time, born: over, pair: on ? [] : [{ name: `${NAMES[s.key]} high`, side: "high", p: hi, from: over }, { name: `${NAMES[s.key]} low`, side: "low", p: lo, from: over }] });
+    }
+    add(runs);
+  }
+  for (const kind of ["eqh", "eql"]) {
+    const s = kind === "eqh" ? 1 : -1;
+    add(marks.filter((x) => x.kind === kind && x.knownAt <= moment).slice(-KEPT).map((e) => {
+      const first = e.level1 * s > e.level2 * s; // the stops lie past the further one, so price is watched from there
+      return { start: e.knownAt, born: e.knownAt, pair: [{ name: s === 1 ? "EQH" : "EQL", side: s === 1 ? "high" : "low", p: first ? e.level1 : e.level2, from: (first ? e.t1 : e.t2) + 1 }] };
+    }));
+  }
+  return out;
+}
+
+// the story of one level: the first candle to reach it, and whether price closed back since. null: replaced untouched, or passed before it was known
+function story(c, l) {
+  const s = l.side === "high" ? 1 : -1, p = l.p * s, end = (t) => { let k = c.length; while (k > 0 && c[k - 1].time >= t) k--; return k; };
+  let i = c.length; while (i > 0 && c[i - 1].time >= l.from) i--;
+  while (i < c.length && (s === 1 ? c[i].high : c[i].low) * s < p) i++;
+  if (i < c.length && c[i].time < l.born) return null;
+  if (i >= end(l.gone)) return l.gone === Infinity ? { state: "stands" } : null;
+  if ((s === 1 ? c[i].high : c[i].low) === l.p) return { state: "touched", i };
+  if (c[i].close * s <= p) return { state: "swept", i };
+  const stop = end(l.lost); let k = i + 1; while (k < stop && c[k].close * s > p) k++;
+  return k < stop ? { state: "late", i, k } : l.lost === Infinity ? { state: "past", i } : null;
+}
+
+function read({ tf, moment, bars, marks }) {
+  const shut = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.filter((c) => c.time + (k === tf ? TF[k] : 0) <= moment - (k === tf ? 0 : 1))]));
+  const c = shut[tf], last = c.at(-1).time + TF[tf] === moment ? c.length - 1 : -1; // no candle closed now: nothing new to tell
+  const all = levels(shut, tf, moment, marks || M.events(c, tf, ["equal"])).map((l) => ({ ...l, ...(story(c, l) || { state: null }) })).filter((l) => l.state);
+  const rest = all.filter((l) => l.state === "stands"), near = (s) => {
+    const l = rest.filter((x) => (x.side === "high" ? 1 : -1) === s).sort((a, b) => (a.p - b.p) * s)[0];
+    return l ? { p: l.p, names: rest.filter((x) => x.side === l.side && x.p === l.p).map((x) => x.name).sort() } : null;
+  };
+  const row = ({ name, side, p }) => ({ name, side, p }), far = (a, b) => (a.side === b.side ? (b.p - a.p) * (a.side === "high" ? 1 : -1) || (a.name < b.name ? -1 : 1) : a.side === "high" ? -1 : 1);
+  return {
+    over: near(1), under: near(-1), rest: rest.map(row), all,
+    met: all.filter((l) => l.i === last).sort(far).map((l) => ({ ...row(l), how: l.k === undefined && l.state !== "stands" ? l.state : "past" })),
+    back: all.filter((l) => l.k === last).sort(far).map((l) => ({ ...row(l), candles: l.k - l.i })),
+  };
+}
+module.exports = { read, story, levels, WARM };

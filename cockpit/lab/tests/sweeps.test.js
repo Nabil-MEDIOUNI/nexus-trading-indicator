@@ -1,0 +1,83 @@
+// lab/sweeps.js and its judge: over a slice of real years, and on made up candles for each word of the plan (references/plans/liquidity.md).
+"use strict";
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs");
+const S = require("../sweeps.js"), J = require("../sweeps-check.js"), K = require("../levels-check.js"), Y = require("../sweeps-years.js"), { HISTORY } = require("../../tools/history-candles.js");
+const MIN = 60000, HOUR = 60 * MIN, D = Date.UTC(2023, 0, 11), at = (h, m = 0) => D + h * HOUR + m * MIN; // a Wednesday in winter
+// one candle of five minutes: [from, high, low, close]. Quiet ones between them hold the price at 100
+const five = (t, h, l, c) => [0, 1, 2, 3, 4].map((k) => (k === 4 ? [t + k * MIN, c, c, c, c] : [t + k * MIN, 100, k === 1 ? h : Math.min(100, h), k === 2 ? l : Math.max(l, Math.min(100, h)), k === 3 ? c : 100].map((x, i, r) => (i === 2 ? Math.max(x, r[1], r[4]) : i === 3 ? Math.min(x, r[1], r[4]) : x))));
+const quiet = (a, b) => { const out = []; for (let t = a; t < b; t += 5 * MIN) out.push(...five(t, 100.5, 99.5, 100)); return out; };
+// yesterday's high is 110 and its low 90, both made at noon. The 4H candles after it lie inside
+const DAYS = [...quiet(at(-48), at(-12)), ...five(at(-12), 110, 90, 100), ...quiet(at(-12, 5), at(5))];
+const barsOf = (m) => Object.fromEntries(Object.entries(K.TF).map(([k, span]) => [k, K.group(m, span, K.RULE.start).map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c, volume: 1 }))]));
+function both(m, tf = "5m") {
+  const bars = barsOf(m), last = bars[tf].at(-1), a = Y.script({ tf, moment: last.time + K.TF[tf], bars }, last), b = J.walk(m, tf).at(-1);
+  assert.equal(Y.said(a), Y.said(b)); return a;
+}
+const how = (r, name) => (r.met.find((x) => x.name === name) || {}).how;
+
+test("the years: the script says what the raw minutes say, and each broken rule is noticed", { skip: !fs.existsSync(HISTORY) && "no history on this computer" }, () => {
+  const r = Y.run(1, 5);
+  assert.deepEqual(r.bad, []); assert.ok(r.closes > 1200, `${r.closes} closes`);
+  for (const [k, n] of Object.entries(r.noticed)) assert.ok(n > 0, `not noticed: ${k}`);
+});
+
+test("a wick past the level is a sweep, to the tick a touch, one tick short nothing, a close past it no sweep yet", () => {
+  for (const [high, close, word] of [[110.01, 100, "swept"], [110, 100, "touched"], [109.99, 100, undefined], [111, 110.5, "past"], [111, 110, "swept"]]) assert.equal(how(both([...DAYS, ...five(at(5), high, 99.5, close)]), "PDH"), word, `${high} ${close}`);
+  for (const [low, close, word] of [[89.99, 100, "swept"], [90, 100, "touched"], [90.01, 100, undefined], [89, 89.5, "past"], [89, 90, "swept"]]) assert.equal(how(both([...DAYS, ...five(at(5), 100.5, low, close)]), "PDL"), word, `${low} ${close}`);
+});
+
+test("a close past the level that comes back is swept late, told at the candle that closed back and never before", () => {
+  const past = [...DAYS, ...five(at(5), 111, 99.5, 110.5)], more = [...past, ...five(at(5, 5), 112, 110.2, 111)], back = [...more, ...five(at(5, 10), 111, 99.5, 100)];
+  assert.ok(![...both(more).back, ...both(more).met].some((x) => x.name === "PDH"));
+  assert.deepEqual(both(back).back.filter((x) => x.name === "PDH"), [{ name: "PDH", side: "high", p: 110, candles: 2 }]);
+});
+
+test("a level is met once: the second wick past it is no sweep, though the chart still draws it", () => {
+  const r = both([...DAYS, ...five(at(5), 110.5, 99.5, 100), ...five(at(5, 5), 112, 99.5, 100)]);
+  assert.deepEqual(r.met, []); assert.ok(!r.rest.some((x) => x.name === "PDH")); assert.ok(r.all.some((x) => x.name === "PDH" && x.state === "swept"));
+});
+
+test("one candle can sweep a level on each side", () => {
+  const r = both([...DAYS, ...five(at(5), 111, 89, 100)]);
+  assert.equal(how(r, "PDH"), "swept"); assert.equal(how(r, "PDL"), "swept");
+});
+
+test("equal highs hold the stops past the higher one, are known three candles later, and a pair already passed holds nothing", () => {
+  const dip = (m) => [...five(at(5, m), 100.4, 99, 100), ...quiet(at(5, m + 5), at(5, m + 20))], top = (m, p) => five(at(5, m), p, 99.5, 100);
+  const twice = (a, b) => [...DAYS, ...dip(0), ...top(20, a), ...quiet(at(5, 25), at(5, 40)), ...dip(40), ...top(60, b)];
+  const known = [...twice(104, 104.05), ...quiet(at(6, 5), at(6, 20))];
+  assert.ok(!both([...twice(104, 104.05), ...quiet(at(6, 5), at(6, 15))]).rest.some((x) => x.name === "EQH"), "two candles after it: not yet");
+  assert.deepEqual(both(known).rest.find((x) => x.name === "EQH"), { name: "EQH", side: "high", p: 104.05 });
+  assert.equal(how(both([...known, ...five(at(6, 20), 104.03, 99.5, 100)]), "EQH"), undefined, "past the lower one alone");
+  assert.equal(how(both([...known, ...five(at(6, 20), 104.2, 99.5, 100)]), "EQH"), "swept");
+  assert.equal(how(both([...[...twice(104.05, 104), ...quiet(at(6, 5), at(6, 20))], ...five(at(6, 20), 104.03, 99.5, 100)]), "EQH"), undefined, "the first one is the higher");
+});
+
+test("nothing after the moment is read", () => {
+  const m = [...DAYS, ...five(at(5), 110.5, 99.5, 100)], bars = barsOf([...m, ...five(at(5, 5), 130, 70, 100)]), moment = at(5, 5);
+  assert.equal(Y.said(Y.script({ tf: "5m", moment, bars }, { time: at(5) })), Y.said(both(m)));
+});
+
+test("a new day brings its level at the close before it, and a close back after midnight still sweeps the old one late", () => {
+  const eve = [...DAYS, ...quiet(at(5), at(23, 55))], past = [...eve, ...five(at(23, 55), 111, 99.5, 110.5)], r = both(past);
+  assert.deepEqual(r.rest.filter((x) => x.name === "PDH"), [{ name: "PDH", side: "high", p: 111 }], "the day that just closed is the last day");
+  assert.equal(how(r, "PDH"), "past");
+  assert.deepEqual(both([...past, ...five(at(24), 110.6, 99.5, 100)]).back.filter((x) => x.name === "PDH"), [{ name: "PDH", side: "high", p: 110, candles: 1 }]);
+});
+
+test("a session's levels are there at its last close, and the next candle can sweep them", () => {
+  const asia = [...quiet(at(-48), at(-12)), ...five(at(-12), 110, 90, 100), ...quiet(at(-12, 5), at(2)), ...five(at(2), 104, 99.5, 100), ...quiet(at(2, 5), at(5))];
+  assert.ok(both(asia).rest.some((x) => x.name === "Asia high" && x.p === 104)); assert.ok(!both(asia.slice(0, -5)).rest.some((x) => x.name === "Asia high"));
+  assert.equal(how(both([...asia, ...five(at(5), 104.5, 99.5, 100)]), "Asia high"), "swept");
+});
+
+test("one candle past several levels names the furthest first", () => {
+  const m = [...quiet(at(-48), at(-12)), ...five(at(-12), 110, 90, 100), ...quiet(at(-12, 5), at(2)), ...five(at(2), 104, 99.5, 100), ...quiet(at(2, 5), at(5)), ...five(at(5), 112, 99.5, 100)];
+  const p = both(m).met.filter((x) => x.side === "high").map((x) => x.p); assert.ok(p.length >= 2 && p[0] === 110); assert.deepEqual(p, [...p].sort((a, b) => b - a));
+});
+
+test("no new candle, nothing new to tell, and a day that is missing stops the reading", () => {
+  const m = [...DAYS, ...five(at(5), 110.5, 99.5, 100)], bars = barsOf(m);
+  assert.equal(how(S.read({ tf: "5m", moment: at(5, 5), bars }), "PDH"), "swept"); assert.deepEqual(S.read({ tf: "5m", moment: at(5, 10), bars }).met, []);
+  assert.throws(() => S.read({ tf: "5m", moment: at(5, 5), bars: { ...bars, "1d": bars["1d"].filter((c) => c.time !== at(-24)) } }), /is missing/);
+});
