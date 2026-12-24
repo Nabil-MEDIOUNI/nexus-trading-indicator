@@ -264,6 +264,10 @@ far edge. Who loses: those who took the turn. The entry is that close, the stop 
 A clue and no more: it leans the way the idea says, and so few trades cannot tell it from luck. 34 of the 256 were still open where their part of the history
 ends and are not in the result. Sells earned it (+0.348R), buys lost (-0.123R). No other version is made from these numbers.
 
+**Counted again on 24 December, after his correction of the zones** (a run is no pause), rule and bar unchanged: +0.214R on 233, random -0.098R, better by +0.312R
+(t 2.4, 2.5 asked). **It still misses, and the second half stays closed.** It is a second look, so it is worth less than its t says. The corrected zones took 28 trades out, put 42 in and
+changed the result of 25 more. Sells +0.531R on 110, buys -0.070R on 123. The clue to come back to when edges are looked for again. His way, counted again: -0.099R on 1,216, no change.
+
 ## The turn only when the markets agree (`cockpit/lab/agree.js`)
 
 Written on 24 December 2026 before any count. The prompter's fifth idea: take a turn only when the 4H arrow of five or more of the seven markets points its way.

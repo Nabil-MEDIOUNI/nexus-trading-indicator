@@ -284,3 +284,16 @@ test("inside a range too tall for a zone, the clean pause before the leaving can
   const only = W.pauses(bars, u, 0.5, 99).filter((x) => x.dir === -1 && x.brokenAt === null).at(-1);
   assert.ok(only.hi > 103, "without the limit the whole range is the zone");
 });
+
+test("a zone starts at the candle that came in, never at the run before it, on 200 made up charts", () => {
+  let seed = 7, runs = 0; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let n = 0; n < 200; n++) {
+    let p = 100; const b = Array.from({ length: 120 }, (_, i) => { const open = p, close = p + (rnd() - 0.5) * 3; p = close; return { time: i * 14400000, open, close, high: Math.max(open, close) + rnd(), low: Math.min(open, close) - rnd() }; });
+    for (const z of W.pauses(b, 14400000)) {
+      const k = b.findIndex((c) => c.time === z.t), way = z.dir, next = b[k + 1]; runs++;
+      const same = way === 1 ? b[k].close > b[k].open && next.close > b[k].close : b[k].close < b[k].open && next.close < b[k].close;
+      assert.ok(!same || next.time === z.end, "the run is no part of the zone"); assert.ok(b.slice(k, b.findIndex((c) => c.time === z.end) + 1).some((c) => c.high === z.hi));
+    }
+  }
+  assert.ok(runs > 100);
+});

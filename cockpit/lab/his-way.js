@@ -62,7 +62,7 @@ function pauses(bars, ms, left = LEFT, tall = TALL, atr = C.atrs(bars)) {
       if (up ? c.low < g.lo : c.high > g.hi) brokenAt = t;
       else if (knownAt === null && (up ? c.high - g.hi : g.lo - c.low) >= left * a) knownAt = t;
     }
-    if (knownAt !== null) out.push({ dir, lo: g.lo, hi: g.hi, t: bars[i].time, end: bars[g.leaves].time, knownAt, brokenAt, sweptAt: brokenAt });
+    if (knownAt !== null) out.push({ dir, lo: g.lo, hi: g.hi, t: bars[g.from].time, end: bars[g.leaves].time, knownAt, brokenAt, sweptAt: brokenAt });
   }
   // over once a newer one inside it is known, never before
   for (const z of out) for (const y of out) if (y.dir === z.dir && y.t >= z.end && y.lo >= z.lo && y.hi <= z.hi && (z.brokenAt === null || y.knownAt < z.brokenAt)) z.brokenAt = y.knownAt;

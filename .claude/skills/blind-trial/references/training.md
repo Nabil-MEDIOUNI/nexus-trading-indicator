@@ -28,7 +28,9 @@ always both, a line of words under the candles. The same for Claude's hand and f
 whole pause above, 108.90 to 106.41. A candle that closes further the way price already goes belongs to the move. The zones he drew himself still come out the same. Every number counted
 before (his way -0.096R on 1,133, the legs) used the old zones, so his way is counted once more with the new ones: the same half "learn", the same card, nothing else changed. The bar is the
 old one: better than random by days with t 2.5 or more. It is a corrected drawing, not a new idea, and a better number alone changes nothing.
-Next: ideas and setups with him.
+Counted again: -0.099R on 1,216, random -0.033R (t -1.3), no change ([features.md](features.md)).
+**His word after it: "don't look for edge now, let's just be sure about the chart experience and claude and scripts are doing good work."** So: days watched in Chrome, what jars is mended,
+the script's drawings held against the eye. No count of money until he says so.
 
 Before that, 24 December 2026, 09:07: **the count of rounds 23 to 32 ended at 25 of 30, the mark was 27: not passed.** Apart: twice the reader (a 1H gap and a 4H turn of the night not seen), twice two prices that print the
 same, once a condition of the script the page did not say (it says it now). The mark stays: 9 of 10 the same over 30 new charts, and **the count stands at 0 of 30**. Next: rounds 33 and 34 on six new
