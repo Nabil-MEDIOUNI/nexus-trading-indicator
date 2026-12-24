@@ -113,16 +113,33 @@ def one_day(k, count):
             if last[0] >= cut or last[2:5] != want:
                 bad(f"day {k} {tf}: the open candle holds more than its minutes")
     P.send_to(r["id"], start + random.randrange(60, 1400) * 60000, "15m")
-    out = said("where") + said("read") + said("candles", "1h", "20")
-    out += said("zone", "1h", "demand", "d-1 10:00") + said("go", "+3", "--tf", "4h")
-    now = float(said("candles", "5m", "1").splitlines()[-1].split()[6])
+    out = said("where") + said("read") + said("go", "+3", "--tf", "4h")
+    # the wall: while the day is blind Claude hears no candle, and every number with decimals is a distance
+    if re.search(r"\d+\.\d+(?!\d*%)", out):
+        bad(f"day {k}: a price was said while the day was blind")
+    for tf in ("5m", "1h", "1d", "1w"):
+        no = said("candles", tf, "3")
+        if "blind" not in no or re.search(r"\d+\.\d+", no):
+            bad(f"day {k} {tf}: candles were shown while the day was blind")
+    # he is done with it: now a reading in full must still name no market, no date and no true price
+    out += said("open") + said("candles", "1h", "20")
+    zone, last = (
+        said("zone", "1h", "demand", "d-1 10:00", "d-1 12:00"),
+        said("candles", "5m", "12"),
+    )
+    out += zone
+    # a candle's line is its time, then open, high, low and close. Notes on equal prices may follow the candles
+    lines = re.findall(r"^d[+-]\d+ \w+ \d\d:\d\d +(\S+) (\S+) (\S+) (\S+)", last, re.M)
+    if not lines:
+        return bad(f"day {k}: no last candle was said: {last[-200:]}")
+    now = float(lines[-1][3])
     out += said("pos", "long", f"{now}", f"{now * 0.99:.3f}", f"{now * 1.01:.3f}")
     out += said("play", "10") + said("where") + said("score")
     out += (said("deal", "next") if k % 3 == 0 else "") + json.dumps(P.where())
     out += json.dumps(P.drawings(r["id"]))
     scan(k, out, r)
-    if "Traceback" in out or "Drawn: rect" not in out:
-        bad(f"day {k}: a command failed: {out[-200:]}")
+    if "Traceback" in out or "Drawn: rect" not in zone:
+        bad(f"day {k}: a command failed: {zone[-200:]}")
     count["said"] += len(out)
 
 

@@ -5,7 +5,7 @@
 // click, and is in no picture he copies. Nothing is saved: it is a finger on the chart, not a drawing.
 //   step   { on: [target, ...] }                       up to 6 targets, each with an optional tag of its own (tag: "" for none)
 //   target { on: "candle", t, to, part }               one candle or a run. part: body, upper wick, lower wick, high, low, open, close
-//          { on: "ema", which: fast|slow|both, t, to } { on: "break", t } { on: "swing", t, text } { on: "leg", t } { on: "inner", t }  a point of the dashed swings, the chart's own under 1H. The newest one without t
+//          { on: "ema", which: fast|slow|both, t, to } { on: "break", t, how } { on: "swing", t, text, how } { on: "leg", t } { on: "inner", t }  a point of the dashed swings, the chart's own under 1H. The newest one without t
 //          { on: "level", name } { on: "session", name, t } { on: "equal", t } { on: "volume", t, to } { on: "table", tf, col }
 //          { on: "sweep", name|p, t }                  what went past a level: from the level to the candle's end
 //          { on: "drawing", id } { on: "price", p } { on: "box", t, to, hi, lo } { on: "path", points: [{ t, p }] }
@@ -73,6 +73,19 @@
     return { kind: "box", t: Math.min(...t), to: Math.max(...t), hi: facts.high, lo: facts.low, name, facts };
   }
 
+  // how: true on a break or a swing point: the candles that made it, for the loupe (the trader, 24 Dec 2026: "learn what makes a bos and choch, learning
+  // the candles"). The turn with its neighbours, the candle that went past, and the price it had to pass. null stands for the candles left out between
+  function made(b, from, to, p, before) {
+    const i = b.findIndex((x) => x.time === from), j = b.findIndex((x) => x.time === to); if (i < 0 || j <= i) return null;
+    return { l: j - i < 10 ? b.slice(Math.max(0, i - 1), j + 1) : [...b.slice(Math.max(0, i - 1), i + 2), null, ...b.slice(j - before, j + 1)], on: [b[i], b[j]], p, t: from };
+  }
+  // a swing turn stands once a later candle is the lowest (after a high) or the highest (after a low) of the last ten
+  function turned(b, t, at, high) {
+    const i = b.findIndex((x) => x.time === t), j = b.findIndex((x) => x.time === at); if (i < 0 || j <= i || j < 9) return null;
+    const nine = b.slice(j - 9, j), k = high ? "low" : "high", p = nine.reduce((q, x) => (high ? Math.min(q, x[k]) : Math.max(q, x[k])), nine[0][k]);
+    return { l: i >= j - 10 ? b.slice(Math.max(0, j - 10), j + 1) : [b[i], null, ...b.slice(j - 9, j + 1)], on: [b[i], b[j]], p, t: nine[0].time };
+  }
+
   // what a target is on this chart: { kind: "box" | "line" | "dom", ... , name, facts } or { missing: why }. c: the chart, view: what else is there
   function find(c, g, view = {}) {
     const b = c.bars, ov = c.state.overlay, on = c.shown ? c.shown() : {}, ms = c.tfMs(), no = (why) => ({ missing: why });
@@ -121,13 +134,13 @@
     }
     if (g.on === "break") {
       const x = on.breaks && newest(ov.breaks, g.t, (q) => c.barAt(g.t) && q.t2 === c.barAt(g.t).time); if (!x) return no(on.breaks ? "Nexus shows no break there." : "The breaks are off on this chart.");
-      return { kind: "line", pts: [{ t: x.t1, p: x.y }, { t: x.t2, p: x.y }], room: x.dir === 1 ? -1 : 1, word: x.isChoch ? "ChoCH" : "BOS", name: `${x.isChoch ? "CHoCH" : "BOS"} ${x.dir === 1 ? "up" : "down"} ${px(x.y)}`, facts: { word: x.isChoch ? "CHoCH" : "BOS", dir: x.dir === 1 ? "up" : "down", price: x.y, t: x.t2 } };
+      return { kind: "line", how: g.how ? made(b, x.t1, x.t2, x.y, 2) : null, pts: [{ t: x.t1, p: x.y }, { t: x.t2, p: x.y }], room: x.dir === 1 ? -1 : 1, word: x.isChoch ? "ChoCH" : "BOS", name: `${x.isChoch ? "CHoCH" : "BOS"} ${x.dir === 1 ? "up" : "down"} ${px(x.y)}`, facts: { word: x.isChoch ? "CHoCH" : "BOS", dir: x.dir === 1 ? "up" : "down", price: x.y, t: x.t2 } };
     }
     if (g.on === "swing" || g.on === "leg") {
       if (!on.swings) return no("The swings are off on this chart.");
-      const lv = ov.swings.live, l = ov.swings.labels.map((x) => ({ t: x.t, y: x.y, text: x.text, high: x.isHigh })).concat(lv && lv.t1 != null && lv.y1 != null ? [{ t: lv.t2, y: lv.y2, text: lv.text, high: lv.isHigh, live: true }] : []);
+      const lv = ov.swings.live, l = ov.swings.labels.map((x) => ({ t: x.t, y: x.y, text: x.text, high: x.isHigh, made: x.made })).concat(lv && lv.t1 != null && lv.y1 != null ? [{ t: lv.t2, y: lv.y2, text: lv.text, high: lv.isHigh, live: true }] : []);
       const own = l.filter((x) => !g.text || x.text === g.text), x = newest(own, g.t, (q) => c.barAt(g.t) && q.t === c.barAt(g.t).time); if (!x) return no("Nexus shows no such swing point.");
-      if (g.on === "swing") return { kind: "point", t: x.t, p: x.y, up: x.high, name: `${x.text} ${px(x.y)}`, facts: { word: x.text, price: x.y, t: x.t, forming: !!x.live } };
+      if (g.on === "swing") return { kind: "point", how: g.how ? turned(b, x.t, x.made, x.high) : null, t: x.t, p: x.y, up: x.high, name: `${x.text} ${px(x.y)}`, facts: { word: x.text, price: x.y, t: x.t, forming: !!x.live } };
       const p = l[l.indexOf(x) - 1]; return p ? { kind: "line", pts: [{ t: p.t, p: p.y }, { t: x.t, p: x.y }], name: `${p.text} to ${x.text}`, facts: { from: p.y, to: x.y } } : no("That is the first swing point.");
     }
     // a turn both lines share wears the name of the solid one: the ring takes it in
@@ -135,7 +148,7 @@
     if (g.on === "inner") {
       const l = on.swings && ov.overlay && ov.overlay.length ? ov.overlay : null; if (!l) return no("The chart shows no dashed swings.");
       const x = newest(l, g.t, (q) => c.barAt(g.t) && q.t2 === c.barAt(g.t).time); if (!x) return no("The dashed line has no turn there.");
-      const high = x.y2 > x.y1, tf = { "1m": "1m", "5m": "5m", "15m": "15m" }[c.tf] || ""; return { kind: "point", bare: !named(ov, x.t2, x.y2, high), t: x.t2, p: x.y2, up: high, name: `${tf} ${x.text} ${px(x.y2)}`.trim(), facts: { word: x.text, price: x.y2, t: x.t2, forming: !!x.live } };
+      const high = x.y2 > x.y1, tf = { "1m": "1m", "5m": "5m", "15m": "15m" }[c.tf] || ""; return { kind: "point", how: g.how ? turned(b, x.t2, x.made, high) : null, bare: !named(ov, x.t2, x.y2, high), t: x.t2, p: x.y2, up: high, name: `${tf} ${x.text} ${px(x.y2)}`.trim(), facts: { word: x.text, price: x.y2, t: x.t2, forming: !!x.live } };
     }
     if (g.on === "level") {
       const x = on.levels && ov.levels.find((q) => q.text.toUpperCase() === String(g.name || "").toUpperCase()); if (!x) return no(`The chart shows no level ${g.name || ""}.`);
@@ -161,17 +174,20 @@
 
   // The loupe: the candles that matter drawn large, beside them, for the chart itself stays wide (the trader, 23 Dec 2026: "why you always have to
   // zoom in like that?"). It holds the lit candles and up to two on each side, in the chart's own colours
-  const LOUPE = { w: 176, h: 168 };
+  const LOUPE = { w: 176, how: 236, h: 168 };
   function loupe(g, r, f, c, theme) {
-    const all = c.bars, i = all.indexOf(f.l[0]), j = all.indexOf(f.l[f.l.length - 1]), l = all.slice(Math.max(0, i - 2), j + 3), hi = Math.max(...l.map((x) => x.high)), lo = Math.min(...l.map((x) => x.low)), pad = 20, tall = hi - lo || 1;
+    const all = c.bars, how = f.how, on = how ? how.on : f.l, i = how ? 0 : all.indexOf(f.l[0]), j = how ? 0 : all.indexOf(f.l[f.l.length - 1]), l = how ? how.l : all.slice(Math.max(0, i - 2), j + 3), real = l.filter(Boolean), hi = Math.max(...real.map((x) => x.high)), lo = Math.min(...real.map((x) => x.low)), pad = 20, tall = hi - lo || 1;
     const y = (p) => r.y1 + pad + ((hi - p) / tall) * (r.y2 - r.y1 - 2 * pad), step = (r.x2 - r.x1 - 20) / l.length;
     g.save(); g.fillStyle = theme.background; g.strokeStyle = MARK; g.lineWidth = 1.5; g.beginPath(); g.roundRect(r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1, 8); g.fill(); g.stroke();
     l.forEach((x, k) => {
-      const mid = r.x1 + 10 + (k + 0.5) * step, w = Math.min(22, step * 0.62), top = y(Math.max(x.open, x.close)), bot = y(Math.min(x.open, x.close)), lit = f.l.includes(x);
+      const mid = r.x1 + 10 + (k + 0.5) * step; if (!x) { g.fillStyle = theme.wick; g.globalAlpha = 0.5; for (const d of [-4, 0, 4]) { g.beginPath(); g.arc(mid + d, (r.y1 + r.y2) / 2, 1.2, 0, 7); g.fill(); } return; } // candles left out
+      const w = Math.min(22, step * 0.62), top = y(Math.max(x.open, x.close)), bot = y(Math.min(x.open, x.close)), lit = on.includes(x);
       g.globalAlpha = lit ? 1 : 0.28; g.strokeStyle = theme.wick; g.lineWidth = lit ? 1.5 : 1; g.beginPath(); g.moveTo(mid, y(x.high)); g.lineTo(mid, y(x.low)); g.stroke();
       g.fillStyle = x.close >= x.open ? theme.up : theme.down; g.fillRect(mid - w / 2, top, w, Math.max(1.5, bot - top)); g.strokeRect(mid - w / 2, top, w, Math.max(1.5, bot - top));
       if (lit && f.part) { const a = y(f.hi), z = y(f.lo); g.fillStyle = "rgba(103, 58, 183, 0.24)"; g.fillRect(mid - w / 2 - 6, Math.min(a, z) - (a === z ? 1.5 : 0), w + 12, Math.max(3, z - a)); }
     });
+    // the price that had to be passed, from the turn to the candle that passed it
+    if (how) { const a = l.findIndex((x) => x && x.time === how.t), z = l.length - 1; g.globalAlpha = 1; g.strokeStyle = MARK; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(r.x1 + 10 + (a + 0.5) * step, y(how.p)); g.lineTo(r.x1 + 10 + (z + 1) * step, y(how.p)); g.stroke(); g.setLineDash([]); }
     g.restore();
   }
 
@@ -267,7 +283,7 @@
         if (!x.s) continue; const at = x.host ? wrap(x.s) : both(x), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
         // a long line is named at its middle, a level near its newest end
         const by = x.s.pts && near.x2 - near.x1 > 160 ? (() => { const q = x.s.pts.filter((p) => p.x >= P.x1 && p.x <= P.x2), m = q[Math.floor(q.length / 2)] || x.s.pts[0]; return q.length > 2 ? { x1: m.x - 8, x2: m.x + 8, y1: m.y - 10, y2: m.y + 10 } : { ...near, x1: near.x2 - 120 }; })() : near;
-        if (!x.host && x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5), stood, leads); if (x.loupeAt) { never.push(x.loupeAt); stood = x.loupeAt; const l = leadOf(x.loupeAt, grow(at, 5)); if (l) leads.push(l); } }
+        if (!x.host && (x.f.how || (x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL))) { x.loupeAt = place(by, x.f.how ? LOUPE.how : LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5), stood, leads); if (x.loupeAt) { never.push(x.loupeAt); stood = x.loupeAt; const l = leadOf(x.loupeAt, grow(at, 5)); if (l) leads.push(l); } }
         const size = (z) => Math.ceil(g.measureText(z.said).width) + 20, pair = x.mate && x.loupeAt && x.tag && x.mate.tag ? (x.f.l[0].time < x.mate.f.l[0].time ? [x, x.mate] : [x.mate, x]) : null;
         if (pair) { // their two names stand as one block, the older one on top
           const t = place(x.loupeAt, Math.max(...pair.map(size)), 58, P, never, seen, names, () => null, null, leads);

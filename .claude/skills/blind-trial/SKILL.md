@@ -18,6 +18,11 @@ step's answer as JSON. He follows the trial on the Trials page (`/trials/<id>`),
 
 **A new session starts with `references/where-we-are.md`**: what he and Claude are doing now, how he wants it, what is open.
 
+## Think before any test
+
+No chart, script or count starts before its plan is written (the trader, 24 Dec 2026). Read `references/how-we-test.md`, answer its eight questions in
+`references/plans/<concept>.md`, and only then deal. `lab/train.py deal` refuses without it.
+
 ## Before anything
 
 1. Read `docs/lab-facts.md`, the facts of what was already tried. An idea already tried the same way is never tried

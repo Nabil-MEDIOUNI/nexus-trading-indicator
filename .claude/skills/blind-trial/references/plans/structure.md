@@ -1,0 +1,43 @@
+# Plan: structure (concept 2), written 24 December 2026
+
+1. **What he needs live:** at every close, know the two prices that matter: over this one is a BOS or CHoCH up, under that one is a BOS or CHoCH down. And see it the moment the candle closes.
+2. **The rule:** a small turn is a high above the candle after it and not under the one before it (lows the other way round). It is known one candle later. The first close past the newest unbroken turn is the break. The same way as the break before: BOS. The other way: CHoCH. A wick is none, a close exactly on it is none. An open candle's break can go again.
+3. **It failed in a month. Why?**
+   - The level was right a candle ago, a new turn had replaced it.
+   - It cried CHoCH on an open candle that closed back.
+   - It was right in hindsight and late or different live.
+   - Two highs looked equal and were not (happened, round 2).
+   - Claude and Nexus used the same word for two things: internal and swing.
+   - It was only tested on calm charts, live is not calm.
+4. **The situations.** Each up and down. Seen: played, not standing still.
+
+| # | Situation | Must happen | Seen up | Seen down |
+|---|---|---|---|---|
+| 1 | A close past the turn, the same way as before | BOS | | |
+| 2 | A close past the turn, the other way | CHoCH | | |
+| 3 | A wick past it, the close back | Nothing | | |
+| 4 | A close exactly on the price | Nothing (made up chart) | | |
+| 5 | The open candle is past it, then closes back | Shown, then gone. Never counted | | |
+| 6 | A new turn comes first | The level moves, said aloud | | |
+| 7 | The turn becomes known and is broken by one candle | Cannot happen: that candle's high is under the turn, so its close is too (tested) | none | none |
+| 8 | Two equal highs or lows | The second is the turn | | |
+| 9 | Nearly equal, the second lower | The first is the turn | | |
+| 10 | One big candle past several older turns | One break, of the newest turn | | |
+| 11 | CHoCH, then CHoCH straight back | Both, the trap named | | |
+| 12 | No unbroken turn on one side | "None yet", then the new one | | |
+| 13 | Internal one way, swing the other | Both said, never mixed | | |
+| 14 | The swing turns by a wick alone | Swing changes, no break | | |
+| 15 | A swing point stands, its tenth candle equal | It stands | | |
+| 16 | Missing candles between the turn and the break | Candles are counted, not hours | | |
+| 17 | Flat candles, no range | No turn invented | | |
+| 18 | Monday's first hours, a week the clocks change | The same as any other | | |
+| 19 | A wild day, five times the usual range | The same as any other (scripts only) | | |
+
+5. **Said before play:** the price over, the price under, the word for each. Wrong when Nexus draws another word, another price, at another candle, or draws nothing.
+6. **Who judges:** what Nexus draws at that close, and the second reading from the raw minutes.
+7. **How it can fool us:** the script and the chart share one engine, so they can be wrong together. Only the second reading and the made up charts catch that. A break that comes at once proves little: at least half of the charts must hold a wick, a moved level or an open candle first.
+8. **What he sees:** both levels with their words, play candle by candle, a wick called out, the level moving, the pause at the close, Nexus drawing the break, the candle lit.
+
+**Before the first played chart:** the show that plays (built from the replay as it is, nothing new on the platform), and the 19 situations looked up in the Study weeks by the script, so charts are picked for the open lines, never by how they end. Unused calm days are few (4 of 175 tried were calm enough): one day played through gives many breaks, so fewer days are needed.
+
+**Kept from before:** 20 charts standing still. The scripts 20, Claude 14 (one miss on nearly equal highs, five answers without up or down). They count as warm up.

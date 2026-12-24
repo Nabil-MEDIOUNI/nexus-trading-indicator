@@ -22,6 +22,15 @@ const show = (page, on) => page.evaluate((on) => ChartView.chart.light.show({ on
 const dark = (page, x, y) => page.evaluate(([x, y]) => { const c = document.querySelector(".cv-light"); if (!c) return null; const d = c.width / c.clientWidth; return c.getContext("2d").getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data[3] / 255; }, [x, y]);
 const candle = (page, back) => page.evaluate((k) => { const c = ChartView.chart, b = c.bars.at(-1 - k); return { x: c.xOf(b.time), y: c.series.priceToCoordinate((b.high + b.low) / 2), close: b.close, high: b.high, low: b.low, open: b.open, t: b.time }; }, back);
 
+test("a break shows the candles that made it in one box, whole and off the light", async ({ page }) => {
+  const seen = await page.evaluate(async () => {
+    const c = ChartView.chart, L = c.light, el = document.getElementById("cvChart"), hit = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2, out = [];
+    for (const x of c.state.overlay.breaks) { await L.show({ on: [{ on: "break", t: x.t2, how: true }] }); const T = L.tags, b = T[0] && T[0].loupe; out.push(b ? { wide: Math.round(b.x2 - b.x1), inside: b.x1 >= 0 && b.y1 >= 0 && b.x2 <= el.clientWidth && b.y2 <= el.clientHeight, off: !hit(b, T[0].lit) } : "no box"); }
+    return out;
+  });
+  expect(seen.length).toBeGreaterThan(0); for (const s of seen) expect(s).toEqual({ wide: 236, inside: true, off: true });
+});
+
 test("the desk's words and light come together, the number is the chart's, and the desk hears what stood there", async ({ page, app }) => {
   const at = await candle(page, 6); write(app, "light", { on: [{ on: "candle", t: at.t }], say: "It closed at {1.close}." });
   await expect(page.locator(".play-say")).toHaveText(`It closed at ${at.close.toFixed(2)}.`, { timeout: 5000 }); await page.waitForFunction(() => ChartView.chart.light.on);

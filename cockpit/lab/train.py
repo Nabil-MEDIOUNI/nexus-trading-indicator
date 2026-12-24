@@ -29,6 +29,7 @@ EYE = 0.25  # how far a price by eye may be off, in average candles
 TFS = ("5m", "15m", "1h", "4h", "1d")
 FORM = {
     "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "word 1": "HH|LH|HL|LL|High|Low", "price 1": PRICE, ... "word 4", "price 4"}  the last four swing points of Nexus, the newest last. Only those on the screen. On 5m and 15m the dashed swings too: "dash 1": "HH|LH|HL|LL|High|Low", "dash price 1": PRICE, ...',
+    "structure": '{"break 1": "BOS up|BOS down|CHoCH up|CHoCH down", "level 1": PRICE, "turn 1": "DD HH:MM", "shut 1": "DD HH:MM", ... "break 3", "newest": "closed|open|none", "internal": "up|down|mixed", "swing": "up|down|mixed", "swing turn": "HH|LH|HL|LL|High|Low", "swing price": PRICE, "swing at": "DD HH:MM", "swing made": "DD HH:MM", "next up": PRICE or null, "next down": PRICE or null}  the last three breaks whose turn is on the screen, the newest last, found on bare candles: the candle that made the turn and the one that closed past it, in UTC. swing: the last turn that stands, on this timeframe, and the candle that made it stand',
 }
 
 
@@ -75,9 +76,9 @@ def shape(o, h, l, c):  # noqa: E741
     return "indecision"
 
 
-def swings(day, tf, moment):
-    """The swing points of the second build (lab/concepts-check.js)."""
-    ask = [{"tf": tf, "moment": moment, "bars": bars(day, moment)}]
+def second(day, tf, moment, concept="candles"):
+    """The second build's reading (lab/concepts-check.js): the swing points, or the structure."""
+    ask = [{"concept": concept, "tf": tf, "moment": moment, "bars": bars(day, moment)}]  # fmt: skip
     return json.loads(G.ask_node(ask, os.path.join("..", "lab", "concepts-check.js")))[
         0
     ]
@@ -99,11 +100,15 @@ def raw_candles(day, tf, moment):
         "side": "flat" if c == o else "up" if c > o else "down",
         "kind": shape(o, h, l, c),
         "past": past,
-        **swings(day, tf, moment),
+        **second(day, tf, moment),
     }
 
 
-RAW = {"candles": raw_candles}
+def raw_structure(day, tf, moment):
+    return second(day, tf, moment, "structure")
+
+
+RAW = {"candles": raw_candles, "structure": raw_structure}
 
 
 # ---- what the reading looks like on the chart: the flashlight on each thing, and what the light has to say of it
@@ -130,7 +135,46 @@ def show_candles(tf, got):
         yield inner, f"The dashed line is the {tf}'s own swing: {turns}.", {k: {"word": got[f"dash {k + 1}"], "price": got[f"dash price {k + 1}"]} for k in range(len(inner))}  # fmt: skip
 
 
-SHOW = {"candles": show_candles}
+def show_structure(tf, got):
+    """What makes it, thing by thing: the swing turn and the candle that made it stand, each break with its turn and its close, the table, what is next."""
+    at, name = got["at"], G.NAMES.get(tf, tf.upper())
+    word = got.get("swing turn")
+    if word:
+        top = word in ("HH", "LH", "High")
+        side = "low is the lowest" if top else "high is the highest"
+        yield [{"on": "inner" if at["inner"] else "swing", "t": at["turn"], "how": True}], f"{name}, the last swing {'high' if top else 'low'}, {{1.word}} {{1.price}}. It stands since a later candle's {side} of ten.", {0: {"word": word, "price": got["swing price"]}}  # fmt: skip
+    for k, t in enumerate(at["breaks"], 1):
+        if t is None:  # Nexus took it off the chart, nothing to point at
+            continue
+        word, side = got[f"break {k}"].split()
+        turn, where = ("high", "over") if side == "up" else ("low", "under")
+        last = got["newest"] == "open" and k == len(at["breaks"])
+        why = f"The break before went {'the other' if word == 'CHoCH' else 'the same'} way: {word} {side}."  # fmt: skip
+        did = f"is {where} it now, but still open: nothing counts yet." if last else f"closed {where} it."  # fmt: skip
+        yield [{"on": "break", "t": t, "how": True}], f"The small {turn} {{1.price}}. A later candle {did} {why}", {0: {"word": word, "dir": side, "price": got[f"level {k}"]}}  # fmt: skip
+    row = {"5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "Daily"}[tf]
+    one, two, live = got["internal"], got["swing"], at["live"]
+    past = "over the last swing high" if live in ("HH", "High") else "under the last swing low" if live in ("LL", "Low") else None  # fmt: skip
+    # the live turn passed no swing turn: both turns name one way, or they do not and the swing stays
+    ways = {**dict.fromkeys(("HH", "High", "HL"), "up"), **dict.fromkeys(("LH", "LL", "Low"), "down")}  # fmt: skip
+    agree = live and ways[live] == ways.get(got.get("swing turn"))
+    why = f"price went {past}" if past else f"{got.get('swing turn')} and {live} both say {ways[live]}" if agree else "no swing turn passed since, so it stays"  # fmt: skip
+    yield [{"on": "table", "tf": row}], f"Internal\u00a0{one}: the way of the last break. Swing\u00a0{two}: {why}.", {0: {"internal": one, "swing": two}}  # fmt: skip
+    lit, words = [], []
+    for side, where in (("up", "over"), ("down", "under")):
+        p = got[f"next {side}"]
+        if p is None:
+            words.append(f"No new turn to break {side} yet.")
+            continue
+        word = "BOS" if one == side else "CHoCH" if one != "mixed" else "break"
+        end = at["last"] + 12 * G.TF_MIN[tf] * MIN
+        lit.append({"on": "path", "tag": f"{word} {side}", "points": [{"t": at[side], "p": p}, {"t": end, "p": p}]})  # fmt: skip
+        words.append(f"A close {where} {p:.2f}: {word} {side}.")
+    if lit:
+        yield lit, "What comes next. " + " ".join(words), {}
+
+
+SHOW = {"candles": show_candles, "structure": show_structure}
 
 
 # ---- the round
@@ -178,7 +222,36 @@ def wrong(truth, said, room=0.0):
             out.append(k)
     # a point named that is not there is wrong too: a daily has as many as its 40 candles show
     more = said if isinstance(said, dict) else {}
-    return out + [k for k in more if k.startswith(("word ", "price ", "dash ")) and k not in truth]  # fmt: skip
+    return out + [k for k in more if k.startswith(("word ", "price ", "dash ", "break ", "level ", "turn ", "shut ")) and k not in truth]  # fmt: skip
+
+
+NAMES = {"HH", "LH", "HL", "LL", "High", "Low"}
+WAYS = {"up", "down", "mixed"}
+KNOWN = {
+    "candles": {
+        "side": {"up", "down", "flat"},
+        "kind": {"strength", "shift up", "shift down", "indecision", "flat"},
+        "past": {"closed over", "closed under", "wick over", "wick under", "both wicks", "inside"},
+        "word": NAMES, "dash": NAMES,
+    },
+    "structure": {
+        "break": {"BOS up", "BOS down", "CHoCH up", "CHoCH down"},
+        "newest": {"closed", "open", "none"}, "internal": WAYS, "swing": WAYS, "swing turn": NAMES,
+    },
+}  # fmt: skip
+
+
+def unclear(concept, said):
+    """What an answer says in no word of its form. Asked before anything is shown: 24 Dec 2026 a whole round said "BOS" without
+    its way, was held against the truth and lost. It reads the answer alone, never the truth."""
+    if not isinstance(said, dict):
+        return ["an answer is one list of names and values"]
+    known, out = KNOWN[concept], []
+    for k, v in said.items():
+        words = known.get(k) or known.get(k.rstrip(" 0123456789"))
+        if words and v not in words:
+            out.append(f"{k}: {v}, it is one of {', '.join(sorted(words))}")
+    return out + [f"{k}: not said" for k in known if k in ("side", "kind", "past", "newest", "internal", "swing") and k not in said]  # fmt: skip
 
 
 def average(day, tf, moment):
@@ -190,7 +263,18 @@ def desk():
         raise SystemExit("Only on a training desk: set NEXUS_JOURNAL_DIR. Without it this is his chart.")  # fmt: skip
 
 
+PLANS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".claude", "skills", "blind-trial", "references", "plans")  # fmt: skip
+
+
+def planned(concept, root=PLANS):
+    """No chart before the thinking (the trader, 24 Dec 2026: "think deeply how to do tests"). Candles were passed before this rule."""
+    page = os.path.join(root, f"{concept}.md")
+    if concept != "candles" and not os.path.exists(page):
+        raise SystemExit(f"No plan for {concept} yet. Read references/how-we-test.md, answer its eight questions in references/plans/{concept}.md, then deal.")  # fmt: skip
+
+
 def deal(concept, n):
+    planned(concept)
     if kept("round.json") and not kept("round.json").get("done"):
         raise SystemExit("The last charts wait for their answers: answer FILE.")
     rnd = random.SystemRandom()
@@ -269,6 +353,11 @@ def answer(file, stand):
     items = r["items"]
     if len(said) != len(items):
         raise SystemExit(f"{len(items)} charts were dealt, {len(said)} answers came.")
+    bad = [f"{i}. {x}" for i, (s, a) in enumerate(zip(items, said, strict=True), 1) for x in unclear(s["concept"], a)]  # fmt: skip
+    if bad:
+        raise SystemExit(
+            "Nothing was shown. Say it whole first:\n  " + "\n  ".join(bad)
+        )
     # the eye is written down before anything answers it
     kept("round.json", {**r, "eye": said})
     out = []

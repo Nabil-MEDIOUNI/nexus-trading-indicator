@@ -147,6 +147,7 @@
         let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
         const taken = this.owner.taken ? this.owner.taken() : []; // what the positions and the selected candles cover (draw-tools.js)
         const levels = this.levelLines = this.items.filter((l) => l.level).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
+        let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of merged) {
@@ -158,6 +159,8 @@
           const w = ctx.measureText(it.text).width / hr, h = size + 2, right = it.side === "right";
           const align = right ? "left" : it.align || "center";
           let left = right ? x0 + 4 : align === "left" ? x0 : x0 - w / 2;
+          // BOS and CHoCH end before the candle that broke, which stands past the line where the word goes (24 Dec 2026: the word lay on its body)
+          if (it.until != null) { const e = this.x(it.until), n = this.x(it.t); if (e != null && n != null) left = Math.min(left, e - (this.owner.chart ? this.owner.chart.timeScale().options().barSpacing : 6) * 0.45 - 2 - w); }
           // a level's name whose place is past the right edge stands at the edge, on its line, so a level is never a line without a
           // name (22 Dec 2026: on the live chart the names of the previous 4H and daily levels were cut off)
           const edge = W / hr - w - 4, x1 = it.pinFrom != null ? this.x(it.pinFrom) : null, pinned = right && x1 != null && x1 < edge && left > edge;
@@ -171,7 +174,7 @@
           if (it.swing) {
             const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1, start = top;
             for (const way of [-1, 1]) for (let k = own + (way > 0 ? 1 : 0); own >= 0 && k >= 0 && k < bars.length; k += way) {
-              const bx = this.x(bars[k].time); if (bx == null || bx < left - 1 || bx > left + w + 1) break;
+              const bx = this.x(bars[k].time); if (bx == null || (way < 0 ? bx < left - 1 : bx > left + w + 1)) break; if (bx < left - 1 || bx > left + w + 1) continue; // the word may stand beside its own candle
               const edge = this.y(it.above ? bars[k].high : bars[k].low); if (edge != null) top = it.above ? Math.min(top, edge - 3 - h) : Math.max(top, edge + 3);
             }
             if (Math.abs(top - start) > 40) top = start; // a far longer wick: the name stays with its own point
@@ -182,6 +185,24 @@
           // line of PDL ran through the word BOS, then an LH and an HL lay on their candles). Past one or two lines, else on its other side
           const cut = (t) => levels.find((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
           if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other; }
+          // the word of a break or of equal highs steps off a swing line that runs through it: the nearest free place, never later than
+          // its candle and never on a candle. None within reach: it stays (24 Dec 2026: the word CHoCH lay on the line down to a Low)
+          if (it.offLines) {
+            if (!slants) slants = this.items.filter((l) => l.type === "line" && l.p1 !== l.p2).map((l) => ({ x1: this.xFor(l, l.t1), y1: this.y(l.p1), x2: this.xFor(l, l.t2), y2: this.y(l.p2) })).filter((l) => l.x1 != null && l.x2 != null && l.y1 != null && l.y2 != null && l.x2 > l.x1);
+            const near = slants.filter((l) => l.x2 > left - 26 && l.x1 < left + w + 2), at = (l, x) => l.y1 + (l.y2 - l.y1) * (x - l.x1) / (l.x2 - l.x1);
+            const crossed = (a, t) => near.some((l) => { const from = Math.max(l.x1, a - 1), to = Math.min(l.x2, a + w + 1); if (from >= to) return false; const y1 = at(l, from), y2 = at(l, to); return Math.max(y1, y2) > t - 1 && Math.min(y1, y2) < t + h + 1; });
+            if (crossed(left, top)) {
+              const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 26 && q.x < left + w + 1).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
+              const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t);
+              let best = null;
+              for (let dx = 0; dx <= 24; dx += 2) for (let dy = 0; dy <= 24; dy += 2) {
+                if (best && dx + dy >= best.d) break;
+                const a = left - dx, t = it.above ? top - dy : top + dy;
+                if (!crossed(a, t) && !on(a, t) && !levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a)) best = { d: dx + dy, a, t };
+              }
+              if (best) { left = best.a; top = best.t; }
+            }
+          }
           // a level's name goes past a position that covers it, its line with it. A swing's name goes over or under a letter
           // (the trader, 24 Dec 2026: "nothing overlap the other in any capacity")
           for (const b of taken) {
@@ -1121,13 +1142,13 @@
         if (on.breaks) for (const x of ov.breaks) {
           const col = x.dir === 1 ? C.bull : C.bear;
           items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: col, width: 1 });
-          items.push({ type: "label", t: x.tLabel, p: x.y, text: x.text, color: col, above: x.dir === 1, size: FONT.tiny });
+          items.push({ type: "label", t: x.tLabel, p: x.y, text: x.text, color: col, above: x.dir === 1, size: FONT.tiny, swing: true, offLines: true, until: x.t2 });
         }
         // equal highs and lows: dotted from pivot to pivot, the label in the middle
         if (on.equal) for (const x of ov.equal) {
           const hi = x.text === "EQH";
           items.push({ type: "line", t1: x.t1, p1: x.y1, t2: x.t2, p2: x.y2, color: C.equal, width: 1, dash: "dotted" });
-          items.push({ type: "label", t: x.tLabel, p: hi ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2), text: x.text, color: C.equal, above: hi, size: FONT.tiny, swing: true });
+          items.push({ type: "label", t: x.tLabel, p: hi ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2), text: x.text, color: C.equal, above: hi, size: FONT.tiny, swing: true, offLines: true });
         }
         // previous-period levels: from the candle that made the high or low, 20 candles past the last one, the label at the end
         if (on.levels) for (const x of ov.levels) {

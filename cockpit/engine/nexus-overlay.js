@@ -86,7 +86,7 @@
     const candles = chart.candles, below = chart.tfMin < 60;
     if (!below) {
       const s = structureOf(candles, st.swingLen, true);
-      const pts = s.labels.map((l) => ({ t: candles[l.idx].time, y: l.y, text: l.text, isHigh: l.isHigh }));
+      const pts = s.labels.map((l) => ({ t: candles[l.idx].time, y: l.y, text: l.text, isHigh: l.isHigh, made: candles[l.confirmedAt].time })); // made: the candle that confirmed the turn, the lowest or highest of its last `len`
       const live = s.live && { t1: candles[s.live.fromIdx].time, y1: s.live.fromPrice, t2: candles[s.live.idx].time, y2: s.live.price, text: s.live.text, isHigh: s.live.trend === 1 };
       return { labels: pts, lines: toLines(pts), live };
     }
@@ -106,7 +106,7 @@
     if (chart.tfMin >= 60) return [];
     const s = structureOf(chart.candles, st.lowerLen, true), c = chart.candles;
     const pts = s.labels.map((l) => ({ t: c[l.idx].time, y: l.y }));
-    const lines = toLines(pts).map((l, k) => ({ ...l, text: s.labels[k + 1].text }));
+    const lines = toLines(pts).map((l, k) => ({ ...l, text: s.labels[k + 1].text, made: c[s.labels[k + 1].confirmedAt].time }));
     if (s.live && s.live.fromPrice !== null) lines.push({ t1: c[s.live.fromIdx].time, y1: s.live.fromPrice, t2: c[s.live.idx].time, y2: s.live.price, live: true, text: s.live.text });
     return lines;
   }

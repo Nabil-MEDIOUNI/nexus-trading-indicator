@@ -64,6 +64,17 @@ test("a drawing is a line or a box, and a hidden one is missing", () => {
   assert.equal(see({ tool: "rect" }).kind, "box"); assert.equal(see({ tool: "path" }).kind, "line"); assert.equal(see({ tool: "horzray", points: [{ t: t(0), p: 5 }] }).kind, "line"); assert.equal(see({ tool: "rect" }).name, "4H demand");
   assert.ok(see({ tool: "rect", hidden: true }).missing); assert.ok(see({ tool: "rect", vis: { "15m": false } }).missing);
 });
+test("a break and a swing turn show the candles that made them", () => {
+  // "learn what makes a bos and choch, learning the candles" (the trader, 24 Dec 2026)
+  const f = find(c, { on: "break", how: true }).how; assert.deepEqual([f.l.map((x) => x.time), f.on.map((x) => x.time), f.p], [[t(0), t(1), t(2), t(3)], [t(1), t(3)], 100.5]);
+  assert.equal(find(c, { on: "break" }).how, null);
+  const many = Array.from({ length: 40 }, (_, i) => bar(i, 100, 101 + (i === 3 ? 9 : 0), 99 - (i === 30 ? 5 : 0), 100)), at = (i) => many[i].time, more = (ov) => ({ ...c, bars: many, barAt: (x) => [...many].reverse().find((b) => b.time <= x) || null, state: { overlay: { ...c.state.overlay, ...ov } } });
+  // a break far from its turn: the candles between are left out, and the gap is said
+  const far = find(more({ breaks: [{ t1: at(3), t2: at(30), y: 99, dir: -1, isChoch: false }] }), { on: "break", how: true }).how; assert.deepEqual(far.l.map((x) => x && x.time), [at(2), at(3), at(4), null, at(28), at(29), at(30)]);
+  // a swing high stands since a candle's low is the lowest of ten: the line is the lowest of the nine before it
+  const sw = find(more({ swings: { labels: [{ t: at(3), y: 110, text: "High", isHigh: true, made: at(30) }] } }), { on: "swing", how: true }).how;
+  assert.deepEqual([sw.on.map((x) => x.time), sw.p, sw.l.length, sw.l[1]], [[at(3), at(30)], 99, 12, null]);
+});
 test("a tag never lies on a lit thing or outside, takes the place with the fewest candles, and is left out without room", () => {
   const pane = { x1: 0, y1: 0, x2: 800, y2: 400 }, hits = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
   for (const at of [{ x1: 390, x2: 410, y1: 190, y2: 210 }, { x1: 0, x2: 10, y1: 0, y2: 10 }, { x1: 790, x2: 800, y1: 390, y2: 400 }]) { const b = place(at, 120, 26, pane, [at], []); assert.ok(b && !hits(b, at)); assert.ok(b.x1 >= 0 && b.x2 <= 800 && b.y1 >= 0 && b.y2 <= 400); }

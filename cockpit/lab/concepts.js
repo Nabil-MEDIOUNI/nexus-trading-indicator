@@ -3,7 +3,7 @@
 //   stdin { concept, tf, moment, bars: { "5m": [[t, o, h, l, c]], ... } }   -> the reading
 "use strict";
 const MIN = 60000, TF = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
-const O = require("../engine/nexus-overlay.js"), SWINGS = 4, WIDE = 190, DAILY = 40; // the candles a view shows, a blind daily 40: a point before them is on no screen, so it is not asked
+const O = require("../engine/nexus-overlay.js"), E = require("../engine/market.js"), SWINGS = 4, WIDE = 190, DAILY = 40; // the candles a view shows, a blind daily 40: a point before them is on no screen, so it is not asked
 
 // one candle by its shape. body: half of its range or more and it went one way (strength). Else a wick of half or more: one side was thrown
 // back (shift). Else nobody won (indecision). The halves are ours, teachers name no number
@@ -32,7 +32,26 @@ const candles = ({ open, b, tf }) => {
   const past = x > p[2] ? "closed over" : x < p[3] ? "closed under" : h > p[2] && l < p[3] ? "both wicks" : h > p[2] ? "wick over" : l < p[3] ? "wick under" : "inside";
   return { side: x > o ? "up" : x < o ? "down" : "flat", kind: kind(c), past, ...swings(open, tf), at: { last: c[0], before: p[0] } };
 };
-const CONCEPTS = { candles };
+// structure, and what makes it (the trader, 24 Dec 2026: "learn what makes a bos and choch, learning the candles i mean and what makes swing structure").
+// A small turn: a high above the candle after it and not under the one before it (a low the other way round). A break: the first close past the newest
+// such turn. The same way as the break before it: BOS. The other way: CHoCH. A wick past it is none. A swing turn: the furthest high since the line turned
+// up, it stands once a candle's low is the lowest of ten (a low the other way round). The table's internal is the way of the newest break. Its swing: the way of
+// the live turn when it went past the last one (a wick is enough), else the way both last turns name, else it stays. The open candle counts for Nexus, so what
+// it does can go again: `newest` says whether the last break's candle has closed. next up, next down: from closed candles, the turn a close must pass for the
+// next break, null when it is broken already and a new one has to form. Times are UTC, "day hour:minute" of the day shown
+const SAY = (x) => (x > 0 ? "up" : x < 0 ? "down" : "mixed"), stamp = (t) => new Date(t).toISOString().slice(8, 16).replace("T", " "), LAST = 3;
+const structure = ({ all, open, tf, moment }) => {
+  const c = open[tf].map(bar), step = TF[tf], from = c.at(-1).time - (tf === "1d" ? DAILY : WIDE) * step, S = O.SETTINGS;
+  const s = E.internalStructureSeries(c, S.cbLength), l = s.flatMap((e, i) => (e && e.event && c[e.pivotIdx].time >= from ? [{ word: `${e.isChoch ? "CHoCH" : "BOS"} ${SAY(e.dir)}`, p: e.level, turn: c[e.pivotIdx].time, shut: c[i].time }] : [])).slice(-LAST);
+  const w = E.swingStructureSeries(c, S.swingLen), t = w.labels.at(-1), p = E.internalStructureSeries(all[tf].map(bar), S.cbLength).pending;
+  const out = { newest: !l.length ? "none" : l.at(-1).shut + step <= moment ? "closed" : "open", internal: SAY(s.at(-1).state), swing: SAY(w.at(-1).bias), "next up": p.up, "next down": p.down };
+  l.forEach((x, k) => Object.assign(out, { [`break ${k + 1}`]: x.word, [`level ${k + 1}`]: x.p, [`turn ${k + 1}`]: stamp(x.turn), [`shut ${k + 1}`]: stamp(x.shut) }));
+  if (t && c[t.idx].time >= from) Object.assign(out, { "swing turn": t.text, "swing price": t.price, "swing at": stamp(c[t.idx].time), "swing made": stamp(c[t.confirmedAt].time) });
+  const drawn = O.overlay({ tfMin: step / MIN, candles: c, h1: (open["1h"] || []).map(bar), h4: [], d: [], w: [] }).breaks.map((x) => x.t2);
+  return { ...out, at: { breaks: l.map((x) => (drawn.includes(x.shut) ? x.shut : null)), up: p.upAt, down: p.downAt, turn: out["swing turn"] ? c[t.idx].time : null, live: w.live && w.live.text, inner: step < TF["1h"], last: c.at(-1).time } };
+};
+const bar = ([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 });
+const CONCEPTS = { candles, structure };
 const read = ({ concept, tf, moment, bars }) => {
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.filter((c) => c[0] + TF[k] <= moment)]));
   return CONCEPTS[concept]({ all, open: bars, b: all[tf], tf, moment });

@@ -76,6 +76,49 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual([0, 0]);
   });
 
+  test("BOS and CHoCH stand clear of every candle, the one that broke too", async ({ page }) => {
+    // 24 Dec 2026: on a short break the word lay on the body of the candle that closed past the line, and could not be read
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, w = c.chart.timeScale().width(), two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const own = c.layer.items.find((x) => x.type === "label" && /^(BOS|ChoCH)$/.test(x.text)); if (!own) return "Nexus draws no break here"; let tried = 0, on = 0;
+      for (const up of [true, false]) for (let i = 1; i < b.length - 6; i++) {
+        const x = c.xOf(b[i].time); if (x < 60 || x > w - 80) continue; const p = up ? b[i].high : b[i].low;
+        const j = b.findIndex((q, k) => k > i + 1 && (up ? q.close > p : q.close < p)); if (j < 0 || j > i + 6) continue;
+        const near = b.slice(Math.max(0, i - 6), j + 1); if (near.some((q) => (up ? c.yOfPrice(p) - c.yOfPrice(q.high) : c.yOfPrice(q.low) - c.yOfPrice(p)) > 30)) continue; // a far longer wick: the word stays at its line
+        c.layer.set([{ ...own, t: b[Math.floor((i + j) / 2)].time, until: b[j].time, p, above: up }]); await two(); tried++;
+        const l = c.layer.labelLayout[0]; if (b.some((q) => { const at = c.xOf(q.time); return at > l.left && at < l.right && c.yOfPrice(q.high) < l.bottom && c.yOfPrice(q.low) > l.top; })) on++;
+        if (tried > 40) break;
+      }
+      return { enough: tried > 10, on };
+    });
+    expect(r).toEqual({ enough: true, on: 0 });
+  });
+
+  test("the word of a break steps off a swing line that runs through it", async ({ page }) => {
+    // 24 Dec 2026: the swing line down to a Low ran through the word CHoCH on the 4H
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const own = c.layer.items.find((x) => x.type === "label" && /^(BOS|ChoCH)$/.test(x.text)); if (!own) return "Nexus draws no break here";
+      const w = c.chart.timeScale().width(); let tried = 0, on = 0;
+      for (let i = 1; i < b.length - 12 && tried < 40; i += 3) {
+        const x = c.xOf(b[i].time); if (x < 90 || x > w - 120) continue;
+        const word = { ...own, t: b[i + 3].time, until: b[i + 6].time, p: b[i].low, above: false };
+        c.layer.set([word]); await two(); const l = c.layer.labelLayout[0]; if (!l) continue;
+        // a line through the middle of the word, falling as the line to a Low does
+        const y = (l.top + l.bottom) / 2, k = b[i - 1].time, m = b[i + 8].time, ax = c.xOf(k), bx = c.xOf(m), mid = (l.left + l.right) / 2;
+        const p0 = b[i].low, p1 = b[i].low * 0.99, per = (p1 - p0) / (c.yOfPrice(p1) - c.yOfPrice(p0)), at = (yy) => p0 + (yy - c.yOfPrice(p0)) * per;
+        const line = { type: "line", t1: k, p1: at(y - (mid - ax)), t2: m, p2: at(y + (bx - mid)), color: "#000", width: 1 };
+        c.layer.set([line, word]); await two(); tried++;
+        const n = c.layer.labelLayout[0], y1 = c.yOfPrice(line.p1), y2 = c.yOfPrice(line.p2), yOn = (xx) => y1 + (y2 - y1) * (xx - ax) / (bx - ax);
+        if (yOn(n.right) > n.top && yOn(n.left) < n.bottom) on++;
+      }
+      return { enough: tried > 10, on };
+    });
+    expect(r.enough).toBe(true); expect(r.on).toBeLessThanOrEqual(2); // no free place beside a crowd of candles: it stays with its line
+  });
+
   test("the volume lies behind the candles and Nexus's names", async ({ page }) => {
     // 24 Dec 2026: painted over them it paled the name of a low that stood on a tall bar
     await openChart(page); expect(await page.evaluate(() => ChartView.chart.chart.panes()[0].getSeries()[0].seriesType())).toBe("Histogram");

@@ -1,13 +1,15 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 19:13.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 21:34.
 
 ## The training (his words 190, all of it holds)
 
 **Concept 1 is passed (24 December, 19:09): candles, highs and lows on every timeframe.** 108 charts from 15:03 on. The last 20 (charts 89 to 108):
 20 right by eye, 20 by the script, no drawing fault. Checks at its end: 300 random moments of the script against the raw minutes with 0 different,
 504 wrong answers put in on purpose with 504 caught, his own trades read as before (4 of 6).
-**Concept 2 waits for his go** (209, 210: "don't start until say so"): structure, internal and swing, BOS, CHoCH.
+**Concept 2, structure: he gave the go at 20:35 on 24 December.** 20 charts standing still: the scripts 20, Claude 14. He stopped it at 21:29 (219, 220):
+nothing was played, no plan was written. Now: [how-we-test.md](how-we-test.md) and [plans/structure.md](plans/structure.md). Next: build the show that
+plays, one played chart in front of him, then the 19 situations. It goes on when he says so.
 
 What concept 1 taught:
 - Nexus gives the names. Under 1H the solid line is the 1H's swing, the dashed one the chart's own, both by Nexus's names (198, 205 to 207).

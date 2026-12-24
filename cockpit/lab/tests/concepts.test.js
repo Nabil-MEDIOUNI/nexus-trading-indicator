@@ -48,3 +48,21 @@ test("no repaint: a point once named keeps its word and price, minute by minute"
   }
   assert.ok(named >= 6, `only ${named} points were named`);
 });
+
+// ---- concept 2, structure
+const { structure } = require("../concepts-check.js"), bare = ({ at, ...r }) => r;
+const day5 = (rows, moment) => ({ concept: "structure", tf: "1h", moment, bars: { "5m": [], "15m": [], "4h": [], "1d": [], "1h": rows.map(([o, h, l, c], i) => [T0 + i * 60 * MIN, o, h, l, c]) } });
+test("structure: the breaks, both ways and the next turns are the second build's, on every timeframe and in the middle of a candle", () => {
+  const seen = new Set(); let none = 0;
+  for (const tf of ["5m", "15m", "1h", "4h"]) for (let seed = 0; seed < 12; seed++) { const q = { ...ask(tf, 20011 + seed * 397, seed), concept: "structure" }, a = bare(read(q)); assert.deepEqual(a, structure(q), `${tf} ${seed}`); for (const k of [1, 2, 3, 4]) seen.add(a[`break ${k}`]); seen.add(a.newest); if (a["next up"] == null || a["next down"] == null) none++; }
+  for (const w of ["BOS up", "BOS down", "CHoCH up", "CHoCH down", "closed", "open"]) assert.ok(seen.has(w), w); assert.ok(none > 0);
+});
+// up over 102 (a break), a low at 101.5, then the last candle as asked
+const MADE = [[100, 101, 99, 100.5], [100.5, 102, 100, 101], [101, 101.5, 100.2, 101.2], [101.2, 103, 101, 102.8], [102.8, 104, 102, 103], [103, 103.2, 101.5, 102.5], [102.5, 103.5, 102, 103]];
+test("a wick under the turn is no break, a close is: a CHoCH, and it counts only once its candle closed", () => {
+  const end = T0 + 8 * 60 * MIN, wick = bare(read(day5([...MADE, [103, 103.1, 101, 102]], end))), shut = bare(read(day5([...MADE, [103, 103.1, 101, 101.4]], end))), open = bare(read(day5([...MADE, [103, 103.1, 101, 101.4]], end - 7 * MIN)));
+  assert.equal(wick.internal, "up"); assert.equal(wick["next down"], 101.5); assert.equal(wick["break 2"], undefined);
+  assert.deepEqual([shut.internal, shut["break 2"], shut["level 2"], shut.newest, shut["next down"]], ["down", "CHoCH down", 101.5, "closed", null]);
+  assert.deepEqual([open["break 2"], open.newest, open["next down"]], ["CHoCH down", "open", 101.5]);
+  for (const [row, t] of [[[103, 103.1, 101, 102], end], [[103, 103.1, 101, 101.4], end], [[103, 103.1, 101, 101.4], end - 7 * MIN], [[103, 103.1, 101, 101.5], end]]) { const q = day5([...MADE, row], t), { swing: a, ...x } = bare(read(q)), { swing: b, ...y } = structure(q); assert.deepEqual(x, y); } // eight candles have no swing yet
+});
