@@ -192,3 +192,19 @@ ends are left out here, which can hurt or flatter it (see the repaired count bel
   So alone it is a first brick, no system.
 - **Before the weeks are opened:** a second program written from these lines alone by someone who has not seen the first gives the same trades. Twenty
   signals looked at by eye. A stranger reads the card and names what could be wrong. Changes after that make a new card.
+
+## His clean setup of 21 December: the change of character of the 4H or the daily (`cockpit/lab/character.js`)
+
+Written on 24 December 2026 before any count. It was coded once in the old lab, stopped half way, and never counted.
+
+His words: "the price 4 hours makes a clean change of character. Then if you go down to the lower time frames, you'll see the price
+started to range, consolidate in the same place. Then you see a reversal on the lower time frames. That means the 4 hour is about to
+retrace. So we can trade that retracement to where the change of character happened, or to fair value gap, or to the 0.5", "you can also
+trade the continuation", "What's important is waiting for the confirmation. Then if nothing shows, he skips it."
+
+- Four ways: back (the way back) and on (the continuation), on the 4H with the 15m and on the daily with the 1H. The code's head says each rule.
+- **The bar, for each of the four:** on the first half of the Study weeks at least 100 trades, above 0R a trade, better than random entries by
+  t 2.5 (counted by days, eight looks), and better than the same trade without waiting for the confirmation. What passes is read once on the second half: above
+  0R and better than random by t 1.65. Only then the gate for the Check weeks.
+- **Killed by** missing any of these. No version is changed after its number is seen.
+- Who loses to it, if it works: whoever chases the 4H move at its end, and on the way back whoever takes the return for a reversal.
