@@ -8,7 +8,8 @@ Four layers, one after the other as a reading goes:
   entry   the one box where price is awaited after the confirmation
   trade   the order: entry, stop, target
 
-Places stay. Of the other three one stands at a time: a new one takes the place of the one before. A drawing shows on the
+Places stay. A and B stay too until price has taken one of them or new ones are drawn (the trader, 24 Dec 2026: "you can keep them until
+confirmation no?"). Of the entry and the trade one stands at a time. A drawing shows on the
 timeframe it was read on and on the lower ones, where it has a size, never as a sliver on a higher one."""
 
 LAYERS = ("places", "ways", "entry", "trade")
@@ -27,8 +28,10 @@ def higher(tf):
 
 
 def leave(layer):
-    """The layers a new one takes away. A way goes from place to place: with new places the old way is over too."""
-    return {layer, "ways"} if layer == "places" else {"ways", "entry", "trade"}
+    """The layers a new one takes away. New ways are a new idea, so the entry and the trade of the one before go."""
+    if layer == "places":
+        return {layer}
+    return {"ways", "entry", "trade"} if layer == "ways" else {"entry", "trade"}
 
 
 def box(d):

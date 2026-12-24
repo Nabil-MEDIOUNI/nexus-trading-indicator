@@ -106,7 +106,7 @@ What ends each, to say beside the drawing: a 15m close past the far edge ends A 
 
 While `turn` is no, A only waits: name it "A. waits for the turn". When it is yes, "A. the place holds". With B `null` say in words what ends A. When `turn` is yes and A is `null`, say "turned, but pays under 1R" or "turned, no clean way", on the chart itself when B is drawn alone (B's name: "B. only if it breaks").
 
-Drawn: the place and the two targets as `places`, then `ways` from swing to swing, a leg, a smaller way back, a leg to the target's near edge, only for a way that counts. On the 1H or the 15m, on the 4H when a target lies far. The first legs of A and B part at once, never both the same way. Draw only after `say`: `show` checks how it looks, never whether it is right.
+Drawn: the place and the two targets as `places`, then `ways` from swing to swing, a leg, a smaller way back, a leg to the target's near edge. Both are always drawn (his word, 24 December), one that does not count says so in its name. On the 1H or the 15m, on the 4H when a target lies far. The first legs of A and B part at once, never both the same way. Draw only after `say`: `show` checks how it looks, never whether it is right.
 `show '{"ways": [["A", "the place holds", [6, PRICE], [10, PRICE], [22, PRICE]], ["B", "the place breaks", [6, PRICE], [10, PRICE], [22, PRICE]]]}'` (candles ahead, price). It refuses what would be hard to read and says why.
 
 ## Results

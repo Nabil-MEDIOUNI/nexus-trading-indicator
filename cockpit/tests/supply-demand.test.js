@@ -130,3 +130,39 @@ test("a zone price made later, back inside an older one, takes its place, a smal
   assert.equal(Z.nearest(b, 88.5).supply.hi, 108);
   assert.ok(all.every((z) => !("end" in z)));
 });
+
+test("near: one box a side with room between them, a magnet behind, never a box across price, both ways always there (300 made up charts)", () => {
+  // the trader, 24 Dec 2026: "having demand/supply zones this close ain't so practical", "is there a bug now you only draw A without B?"
+  let seed = 23; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const up = (b, n) => { const o = []; for (let i = 0; i + n <= b.length; i += n) { const g = b.slice(i, i + n); o.push({ time: g[0].time, open: g[0].open, high: Math.max(...g.map((x) => x.high)), low: Math.min(...g.map((x) => x.low)), close: g.at(-1).close }); } return o; };
+  const mean = (b) => { const l = b.slice(-14); return l.reduce((a, x) => a + x.high - x.low, 0) / l.length; };
+  let boxes = 0, small = 0, magnets = 0, open = 0, stands = 0;
+  for (let run = 0; run < 300; run++) {
+    const b = []; let p = 100;
+    for (let i = 0; i < 1600; i++) { const o = p, c = o + (rnd() - 0.5) * (rnd() < 0.12 ? 4 : 0.9); b.push({ time: i * H, open: o, high: Math.max(o, c) + rnd() * 0.3, low: Math.min(o, c) - rnd() * 0.3, close: c }); p = c; }
+    const by = { "1h": b, "4h": up(b, 4), "1d": up(b, 24), "1w": up(b, 168) }, h4 = mean(by["4h"]), d1 = mean(by["1d"]), n = Z.near(by, p, { h4, d1 });
+    for (const [side, dir] of [["supply", -1], ["demand", 1]]) {
+      const { box, magnet } = n[side]; if (!box) { assert.equal(magnet, null); continue; }
+      boxes++; assert.equal(box.dir, dir); assert.ok(box.lo < box.hi && box.hi - box.lo <= 1.25 * h4 + 1e-9, `run ${run}: a box too tall to act on`);
+      assert.ok(dir === 1 ? box.hi < p : box.lo > p, "a box lies on its side of price"); if (box.from !== box.tf) small++;
+      if (magnet) { magnets++; assert.notEqual(magnet.tf, "1h"); const inIt = magnet.lo <= box.lo && magnet.hi >= box.hi; assert.ok(inIt || magnet.lo > box.hi || magnet.hi < box.lo, "the box lies in its magnet or clear of it"); }
+    }
+    const { supply: s, demand: d, goals: g } = n; if (s.box && d.box) assert.ok(s.box.lo - d.box.hi >= h4 - 1e-9, `run ${run}: no room between the boxes`);
+    assert.ok(g.A.p > p && g.B.p < p, `run ${run}: A goes up and B goes down, always both`);
+    if (g.A.open) open++; else assert.equal(g.A.p, s.box.lo); if (g.B.open) open++; else assert.equal(g.B.p, d.box.hi);
+    if (n.here) { stands++; assert.ok(n.here.lo <= p && n.here.hi >= p); assert.equal(n.here.far, 0); } assert.deepEqual(JSON.parse(JSON.stringify(n)), n, "the page gets every number");
+  }
+  assert.ok(boxes > 200 && small > 10 && magnets > 50 && open > 10 && stands > 10, JSON.stringify({ boxes, small, magnets, open, stands }));
+});
+
+test("a run is no pause: two falling candles under his supply make none of their own (the trader, 24 Dec 2026)", () => {
+  // the 4H of the day he corrected: open, high, low, close. His supply is the whole pause, 108.902 to 106.409
+  const rows = [[105.95, 105.95, 104.27, 105.68], [105.61, 107.94, 105.27, 107.55], [107.57, 108.65, 106.73, 107.05], [107.06, 107.49, 106.41, 107.15], [107.16, 108.28, 106.69, 108.19], [108.19, 108.9, 107.32, 108.08], [108.08, 108.3, 107.01, 107.11], [107.1, 107.33, 106.43, 107.07], [107.08, 108.08, 106.59, 107.28],
+    [107.27, 107.7, 104.92, 106.33], [106.33, 106.71, 104.31, 105.1], [105.13, 105.29, 103.7, 104.22], [104.24, 104.93, 102.98, 103.75], [103.75, 104.09, 103.12, 103.17], [103.17, 104.66, 103.15, 103.94], [103.94, 104.26, 100.79, 102.96], [103.02, 103.93, 100.49, 102.68], [102.66, 103.45, 99.42, 99.82]];
+  const calm = Array.from({ length: 16 }, () => [105.9, 106.6, 104.9, 105.95]), b = [...calm, ...rows].map(([open, high, low, close], i) => ({ time: i * 4 * H, open, high, low, close }));
+  const sup = Z.open(b, 99.82).filter((z) => z.dir === -1);
+  assert.ok(sup.some((z) => z.lo === 106.41 && z.hi === 108.9), JSON.stringify(sup));
+  assert.ok(!sup.some((z) => z.lo === 104.31), "the two falling candles");
+  // a real pause on the way down still counts: 103.17 then a green candle, and price goes on
+  const g = Z.around(b, -1, b[calm.length + 14].time); assert.ok(g, "drop, pause, drop"); assert.equal(g.t, b[calm.length + 13].time);
+});

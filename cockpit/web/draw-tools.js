@@ -445,13 +445,46 @@ const DrawTools = (function () {
     // the drawings kept with a day changed elsewhere (the skill, another page): taken in without disturbing his hand. What he
     // is drawing, dragging or setting goes on, and the list comes in when he lets go
     let waiting = null;
-    function sync(l) {
+    function sync(l, show) {
       if (busyHand()) { waiting = l; return false; }
       waiting = null;
-      const id = selected && selected.id, over = hoverD && hoverD.id;
-      list = dress(l); selected = list.find((d) => d.id === id) || null; hoverD = list.find((d) => d.id === over) || null;
+      const id = selected && selected.id, over = hoverD && hoverD.id, was = list;
+      list = dress(l); if (show) stage(was); selected = list.find((d) => d.id === id) || null; hoverD = list.find((d) => d.id === over) || null;
       redraw(); if (!ui.menu.contains(document.activeElement)) paintMenu();
       return true;
+    }
+    // Claude's drawings come one after the other, drawn from their first point on as a hand does, and the ones that are over fade (the
+    // trader, 24 Dec 2026: "the audience need to understand what's going on as if we are watching a youtube video tutorial"). Only the
+    // painting takes time: the list holds them at once, and his own never wait
+    const coming = new Map(); let going = [], film = 0;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)"), FADE = 600;
+    const TURN = { rect: 0, horzray: 1, path: 2, long: 3, short: 3 }; // the places, then the lines, the ways, the trade
+    function stage(was) {
+      const had = new Set(was.map((d) => d.id)), has = new Set(list.map((d) => d.id)), now = performance.now();
+      for (const id of coming.keys()) if (!has.has(id)) coming.delete(id);
+      if (calm.matches || document.hidden) { coming.clear(); going = []; return; }
+      going = going.filter((x) => !has.has(x.d.id)).concat(was.filter((d) => byClaude(d) && !has.has(d.id) && !coming.has(d.id) && shownNow(d)).map((d) => ({ d, t0: now })));
+      const fresh = list.filter((d) => byClaude(d) && !had.has(d.id) && shownNow(d)).sort((a, b) => (TURN[a.tool] ?? 1) - (TURN[b.tool] ?? 1));
+      const long = (d) => (d.tool === "path" ? 900 : 450), whole = fresh.reduce((a, d) => a + long(d), 0), part = Math.min(1, 3200 / (whole || 1)); // never more than about 3 seconds for a full picture
+      let t0 = now + (going.length ? 250 : 0); for (const d of fresh) { coming.set(d.id, { t0, ms: long(d) * part }); t0 += long(d) * part; }
+      roll();
+    }
+    function roll() {
+      if (film || (!coming.size && !going.length)) return;
+      film = requestAnimationFrame(() => {
+        film = 0; const now = performance.now();
+        for (const [id, m] of coming) if (now >= m.t0 + m.ms) coming.delete(id);
+        going = going.filter((x) => now < x.t0 + FADE);
+        redrawSoon(); roll();
+      });
+    }
+    // how much of a drawing on its way in is painted: from its left end to there. false: its turn has not come
+    function partOf(ctx, size, d) {
+      const m = coming.get(d.id); if (!m) return true;
+      const k = Math.min(1, (performance.now() - m.t0) / m.ms); if (k <= 0) return false;
+      const xs = pixelsOf(d).map((q) => q.x).filter((x) => x != null), a = Math.max(0, Math.min(...xs)), b = Math.min(size.width, d.style.extendRight || d.tool === "horzray" ? size.width : Math.max(...xs));
+      if (!(b > a)) { ctx.globalAlpha = k; return true; }
+      ctx.beginPath(); ctx.rect(0, 0, a + (b - a) * (1 - (1 - k) ** 2) + 1, size.height); ctx.clip(); return true;
     }
     const handsFree = () => { if (waiting && !busyHand()) { waiting = null; if (ui.memory && ui.memory.load) sync(ui.memory.load(coin)); } };
 
@@ -632,7 +665,8 @@ const DrawTools = (function () {
       if (pane === "main" && selected && !drag) placeSoon(); // the chart moved or rescaled: the bar finds its place again
       inPane(pane, () => {
         if (stroke && stroke.tf !== nc.tf) dropHand(); // the timeframe changed under a stroke: it ends here, nothing of it is kept
-        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); if (erasing && erasing.gone.has(d.id)) ctx.globalAlpha = 0.25; drawOne(ctx, size, d, !!selected && d.id === selected.id); ctx.restore(); }
+        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); if (erasing && erasing.gone.has(d.id)) ctx.globalAlpha = 0.25; if (still || partOf(ctx, size, d)) drawOne(ctx, size, d, !!selected && d.id === selected.id); ctx.restore(); }
+        if (!still) for (const { d, t0 } of going) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - (performance.now() - t0) / FADE); drawOne(ctx, size, d, false); ctx.restore(); }
         if (tool === "select" && !draft && mouse && pane === "main" && nc.bars.length) hoverCandle(ctx);
         if (draft && paneOf(draft) === pane) drawOne(ctx, size, draft, true);
         if (writing && writing.fresh && paneOf(writing.d) === pane) drawOne(ctx, size, writing.d, false);
@@ -648,7 +682,7 @@ const DrawTools = (function () {
     // the one its line in the text has
     const byClaude = (d) => /^skill-/.test(d.id) || d.by === "claude";
     function tagOne(ctx, size, d) {
-      if (!byClaude(d)) return;
+      if (!byClaude(d) || (coming.has(d.id) && !still)) return;
       const q = d.tool === "select" ? spanOf(d) : null, P = q ? [{ x: q.x1, y: q.y1 - 21 }] : pixelsOf(d).filter((v) => v.x != null && v.y != null); if (!P.length) return;
       if (!inSight(d, size, q ? [{ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 }] : P)) return; // it left the chart, and its mark with it
       const at = P.reduce((a, v) => (v.y < a.y ? v : a)), y = Math.max(2, Math.min(size.height - 18, at.y - (d.tool === "number" ? 40 : 21))); let x = Math.max(2, Math.min(size.width - 40, at.x + (q ? 24 : 5)));
@@ -1839,7 +1873,7 @@ const DrawTools = (function () {
     function setList(l) { endWriting(true); letGo(); list = dress(l); redraw(); paintMenu(); }
     function setMemory(m, c) { endWriting(true); flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
-    return { get inPicture() { return picturing; }, known, laterCount, pictured, putClaude, lengthOf, write, rename, zone, keepAsMine, clearClaude, named, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
+    return { get showing() { return coming.size > 0 || going.length > 0; }, get inPicture() { return picturing; }, known, laterCount, pictured, putClaude, lengthOf, write, rename, zone, keepAsMine, clearClaude, named, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
       nameOf: (d) => nameAt.get(d) || null, // where its name stood at the last paint
       at(x, y) { const r = el.getBoundingClientRect(), h = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? hit({ x: x - r.left, y: y - r.top }) : null; return h ? h.d : null; }, shownNow, chipBox: (d) => formOf(d).chip, get loaded() { return loaded; }, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }

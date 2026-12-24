@@ -32,6 +32,7 @@ import os
 import random
 import re
 import threading
+import time
 import urllib.parse
 
 import blind_days
@@ -40,6 +41,7 @@ import drawing_changes
 import clock
 import history_split
 import readable_days
+from reviews_files import replace_file
 import shared
 import simulator_rounds
 from http_utils import HttpError
@@ -329,12 +331,17 @@ def _write(path, data):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)
-    os.replace(tmp, path)
+    replace_file(tmp, path)  # a command may be reading the file at this moment
 
 
-def drawings(day_id):
+def drawings(day_id, see=False):
+    """see: a page on his screen asks. The commands wait for such a page to show what they did (await_page)."""
     day_id = _known(day_id)
+    if see:
+        seen_page(day_id)
     return {
+        "stamp": stamp(day_id),
+        "say": _read(os.path.join(_dir(), "say.json"), {}),
         "skill": _read(_file(day_id, "skill"), {}).get("drawings", []),
         "mine": drawing_changes.own_ids(
             _read(_file(day_id, "mine"), {}).get("drawings", [])
@@ -446,6 +453,74 @@ def set_where(body, page=False):
         if not (page and late(day_id, moment)):
             _write(os.path.join(_dir(), "where.json"), w)
     return w
+
+
+# ---- the page as the audience's (the trader, 24 Dec 2026: "the audience need to understand what's going on as if we are watching a
+# youtube video tutorial"): a command ends once the page has shown it, so nothing on the chart is ever hurried past
+FRESH = 6000  # ms: a page on the screen asks every second, one that was closed or lies behind another does not
+_PAGE = {"at": 0}
+
+
+def say(day_id, text):
+    """The one line under the candles: what happens and why. An empty one takes it away."""
+    text = " ".join(str(text or "").split())[:160]
+    _write(
+        os.path.join(_dir(), "say.json"),
+        {"at": clock.now_ms(), "id": _known(day_id), "text": text},
+    )
+
+
+def stamp(day_id):
+    """When something for the page changed last: the drawings, the way there, the words."""
+    d = _dir()
+    files = (_file(day_id, "skill"), os.path.join(d, "go.json"), os.path.join(d, "say.json"))  # fmt: skip
+    return max(_read(f, {}).get("at", 0) for f in files)
+
+
+def page():
+    return _read(os.path.join(_dir(), "page.json"), {})
+
+
+def seen_page(day_id, shown=None):
+    """A page is on the screen, and what it has shown. Written every 2 seconds at the most while nothing new was shown."""
+    now = clock.now_ms()
+    with _LOCK:
+        if shown is None and 0 <= now - _PAGE["at"] < 2000:
+            return
+        _PAGE["at"] = now
+        was = page()
+        kept = was.get("shown", 0) if was.get("id") == day_id else 0
+        _write(
+            os.path.join(_dir(), "page.json"),
+            {"at": now, "id": day_id, "shown": max(kept, shown or 0)},
+        )
+
+
+def set_seen(body):
+    """The page has shown everything up to this stamp (web/day-playground.js run)."""
+    body = body if isinstance(body, dict) else {}
+    at = body.get("at")
+    if not isinstance(at, int) or isinstance(at, bool):
+        raise HttpError(400, "bad_request", "What was shown: its time.")
+    seen_page(_known(body.get("id")), at)
+    return {"ok": True}
+
+
+def watched():
+    return 0 <= clock.now_ms() - page().get("at", 0) < FRESH
+
+
+def await_page(day_id, limit=30.0):
+    """Wait until the page on his screen has shown what the commands did. True once it has, or when no page is open."""
+    end, want = time.monotonic() + limit, stamp(day_id)
+    while watched():
+        p = page()
+        if p.get("id") == day_id and p.get("shown", 0) >= want:
+            return True
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    return True
 
 
 def where():

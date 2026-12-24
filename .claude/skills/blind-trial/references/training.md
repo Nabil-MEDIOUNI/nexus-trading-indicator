@@ -19,7 +19,18 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-24 December 2026, 09:07: **the count of rounds 23 to 32 ended at 25 of 30, the mark was 27: not passed.** Apart: twice the reader (a 1H gap and a 4H turn of the night not seen), twice two prices that print the
+24 December 2026, morning: **the rounds stop here by his word** ("we can stop the rounds and let's discuss ideas/setups after improving the experience of
+trading in charts"). Rounds 33 and 34 were read to the end: 1 of 3 and 2 of 3 the same as the script, so 3 of 6. What differed: a turn at a tie of exactly two candles, a 1H gap the
+reader did not see, and another place behind the same sell (stop 104.18 against 103.15). The count is not passed, and no edge is found.
+Now: the chart as a tutorial. It plays instead of jumping, a zone comes only once the chart is on its own timeframe, one box a side with the bigger zone behind it as an outline, A and B
+always both, a line of words under the candles. The same for Claude's hand and for the script alone (`script --show`). How a script earns trust, and where he stays: [automation.md](automation.md).
+**A run is no pause** (24 December, his correction of a 4H supply): two candles falling under his supply had been drawn as a supply of their own, 107.70 to 104.31. The right one was the
+whole pause above, 108.90 to 106.41. A candle that closes further the way price already goes belongs to the move. The zones he drew himself still come out the same. Every number counted
+before (his way -0.096R on 1,133, the legs) used the old zones, so his way is counted once more with the new ones: the same half "learn", the same card, nothing else changed. The bar is the
+old one: better than random by days with t 2.5 or more. It is a corrected drawing, not a new idea, and a better number alone changes nothing.
+Next: ideas and setups with him.
+
+Before that, 24 December 2026, 09:07: **the count of rounds 23 to 32 ended at 25 of 30, the mark was 27: not passed.** Apart: twice the reader (a 1H gap and a 4H turn of the night not seen), twice two prices that print the
 same, once a condition of the script the page did not say (it says it now). The mark stays: 9 of 10 the same over 30 new charts, and **the count stands at 0 of 30**. Next: rounds 33 and 34 on six new
 charts (desk 1 and desk 2). A changed rule sets the count back to 0, a sentence made clearer does not. All five backbone steps have passed. Money: no edge (-0.096R on 1,133, random -0.015R), every idea
 of the night closed (`features.md`). The readers' own 15 filled trades of rounds 23 to 32 sum to -2.09R. What a count can see is known now: `cockpit/lab/plant_count.py`, run it before each new bar.

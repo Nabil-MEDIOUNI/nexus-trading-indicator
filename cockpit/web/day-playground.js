@@ -17,6 +17,7 @@
   const api = (path) => `/api/playground/${path}?id=${encodeURIComponent(ID)}`;
   const post = (path, body) => fetch(`/api/playground/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   let mine = [], skill = [], skillSeen = "", now = null, whereTimer = 0;
+  let moving = false, want = null, reading = false; // the page on its way to what Claude showed last
   const json = (d) => JSON.stringify(d);
   const own = (list) => list.filter((d) => !String(d.id).startsWith("skill-")).map(({ at, ...d }) => d); // whole, with its pane (the RSI) and the timeframes it shows on
   // His drawings of the day (draw-tools.js, box): a save sends only what changed and the desk merges it, so two pages on one
@@ -38,12 +39,12 @@
   // how each of Claude's drawings lies on the chart, so one he moves or restyles is known and kept (23 Dec 2026: it was lost)
   const laid = new Map(), isSkill = (d) => String(d.id).startsWith("skill-"), look = (d) => json([d.points, d.style, d.template || null, !!d.locked, !!d.hidden]);
   let painted = "", onChart = new Set(); // onChart: what the chart holds. A drawing it has not taken in yet was not deleted by him
-  function paintDrawings(force) {
+  function paintDrawings(force, show = moving) {
     const tools = typeof ChartView !== "undefined" && ChartView.tools; if (!tools) return;
     const list = visible(), key = list.map((d) => d.id).join(",");
     if (!force && key === painted) return;
     painted = key; // never takes the drawing in his hand away
-    if (tools.sync(copies())) { onChart = new Set(list.map((d) => d.id)); laid.clear(); for (const d of tools.list) if (isSkill(d)) laid.set(d.id, look(d)); }
+    if (tools.sync(copies(), show)) { onChart = new Set(list.map((d) => d.id)); laid.clear(); for (const d of tools.list) if (isSkill(d)) laid.set(d.id, look(d)); }
   }
   const memory = {
     load: () => { const l = copies(); onChart = new Set(l.map((d) => d.id)); return l; },
@@ -69,61 +70,123 @@
   root.addEventListener("beforeunload", box.leave); root.addEventListener("pagehide", box.leave); // at pagehide alone a change is lost now and then (draw-tools.js)
   // where he is, said within a second, while the day plays too (the skill reads it: tools/playground.py where). It waited for
   // the replay to rest before: a day played and left was never known
+  let going = false; // on the way to a moment Claude named. A drawing that only comes in is no way: his own moment is still told to the desk
   function onReplay(s) {
     if (!s || !s.on || !Number.isFinite(s.moment)) return;
+    if (!going && s.moment !== now) unsay();
     now = s.moment; paintDrawings();
     // every day ends 26 weeks after its start (server/blind_days.py RIGHT): the replay stops there, not at the present
     const rp = ChartView.chart && ChartView.chart.replay, end = dayMs + 26 * 7 * 86400000; if (rp && rp.limit !== end) rp.setLimit(end);
-    if (whereTimer) return; // the one on its way says the moment of when it goes
-    whereTimer = setTimeout(() => { whereTimer = 0; post("where", { id: ID, moment: now, tf: (ChartView.view || {}).tf }).catch(() => { /* the next step says it */ }); }, 700);
+    if (whereTimer || going) return; // the one on its way says the moment of when it goes. On the way to Claude's moment the desk knows it already
+    whereTimer = setTimeout(() => { whereTimer = 0; if (!going) post("where", { id: ID, moment: now, tf: (ChartView.view || {}).tf }).catch(() => { /* the next step says it */ }); }, 700);
   }
-  root.NexusPlay = { id: ID, start: dayMs, memory, onReplay, get now() { return now; }, get loaded() { return box.loaded; }, get skill() { return skill.slice(); }, get mine() { return mine.slice(); } };
+  root.NexusPlay = { id: ID, start: dayMs, memory, onReplay, get now() { return now; }, get loaded() { return box.loaded; }, get skill() { return skill.slice(); }, get mine() { return mine.slice(); }, get still() { return !moving && !want && !reading; } };
 
-  // Claude moves the chart by a command (tools/playground.py go, fit): the page goes to that day, timeframe and moment, and
-  // shows the stretch asked. One asked before this page opened is not followed: he went where he is himself
+  // Claude moves the chart by a command (tools/playground.py go, fit), or a script does: the page goes to that day, timeframe and
+  // moment, and shows the stretch asked. One asked before this page opened is not followed: he went where he is himself.
+  // It is watched like a lesson on video (the trader, 24 Dec 2026: "the chart is lashing anf lagging ... the audience need to understand
+  // what's going on"): the replay plays there, the view moves once, a timeframe fades over, the drawings come one by one, and one
+  // line says what happens. Always the newest state is gone to, one after the other, so a fast row of commands never piles up
   let followed = Date.now();
   // a day this page went to for Claude still gets the stretch asked, once its chart is in (23 Dec 2026: the candles lay at the left)
   const GO = "nexusPlayGo"; try { const was = sessionStorage.getItem(GO); if (was) { sessionStorage.removeItem(GO); const [id, at] = was.split(" "); if (id === ID) followed = Number(at) - 1; } } catch (e) { /* no storage: the page's own view */ }
-  async function follow(go) {
-    if (!go || !(go.at > followed) || typeof ChartView === "undefined" || !ChartView.chart) return;
+  const opened = followed; // what was said before is over
+  const calm = root.matchMedia("(prefers-reduced-motion: reduce)"), pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  let hand = 0; // when he last touched the page: from then on it is his, and nothing of Claude's moves his view
+  for (const type of ["pointerdown", "wheel", "keydown"]) document.addEventListener(type, (e) => { if (e.isTrusted) hand = performance.now(); }, { capture: true, passive: true });
+  const SOON = 3000; // candles: further on than that the page goes there at once
+  // the time a play takes: a candle about 0.3 seconds, a day of 15m about 7, days of a trade 10 at the most
+  const timeOf = (n) => (n <= 12 ? Math.max(1, n) * 300 : Math.min(10000, 3600 + (n - 12) * 40));
+
+  // the one line of what happens and why, under the candles
+  let words = null, wordsTimer = 0;
+  function unsay() { clearTimeout(wordsTimer); if (words) words.classList.remove("on"); }
+  function sayIt(text) {
+    if (!text) { unsay(); return; }
+    if (!words) { words = document.createElement("div"); words.className = "play-say"; words.setAttribute("role", "status"); $("cvChart").appendChild(words); }
+    if (words.classList.contains("on") && words.textContent === say(text)) return;
+    const was = words.classList.contains("on"); words.classList.remove("on"); clearTimeout(wordsTimer);
+    wordsTimer = setTimeout(() => { words.textContent = say(text); words.classList.add("on"); }, was && !calm.matches ? 180 : 20);
+  }
+
+  // the view asked: the last candles fill it, the newest at about 70 percent of the width, so the Nexus table hides none
+  // (23 Dec 2026: a price scale he had moved kept the zones out of sight). A map: Claude's zones and paths near price stand in the view
+  // too, the nearest first, as long as the candles keep about half of its height. A far zone waits out of sight until price comes nearer
+  // (the trader, 23 Dec 2026, of candles pressed flat by a zone 25 percent away: "how aweful the chart would look like"). A double
+  // click on the price scale fits the candles again
+  function viewOf(c, go, list) {
+    const v = c.lastView(go.fit, 0.4), end = c.bars.at(-1); if (!v || !go.zones) return { ...v, auto: true };
+    let lo = Infinity, hi = -Infinity; for (const b of c.bars) if (b.time >= end.time - go.fit) { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); }
+    const most = (hi - lo) * 1.6, tf = go.tf, held = (d) => (d.vis || {})[tf] !== false && ((d.zone || d.way) && !(d.at > go.moment) || (["long", "short"].includes(d.tool) && d.at <= go.moment && d.at > go.moment - go.fit));
+    const grown = (d) => { const p = d.points.slice(0, 3).map((q) => q.p); return [Math.min(lo, ...p), Math.max(hi, ...p)]; };
+    let left = list.filter(held);
+    while (left.length) {
+      left.sort((a, b) => { const [x, y] = grown(a), [u, w] = grown(b); return (y - x) - (w - u); });
+      const [a, b] = grown(left.shift()); if (b - a > most) break; lo = a; hi = b;
+    }
+    const tall = hi - lo; return tall > 0 ? { ...v, lo: lo - tall * 0.09, hi: hi + tall * 0.05 } : { ...v, auto: true }; // the words stand under the candles
+  }
+
+  async function follow(go, list) {
     followed = go.at;
     if (go.id !== ID) { try { sessionStorage.setItem(GO, `${go.id} ${go.at}`); } catch (e) { /* the page's own view */ } box.leave(); location.assign(go.href.replace("/5m?", `/${go.tf || "5m"}?`).replace(/&t=-?\d+/, `&t=${Math.round((go.moment - parseInt((/[?&]d=([0-9a-z]+)/.exec(go.href) || [])[1] || "", 36) * 60000) / 60000)}`)); return; }
-    const c = ChartView.chart, tf = go.tf && $("cvTfs").querySelector(`[data-tf="${go.tf}"]`);
+    const c = ChartView.chart, t0 = performance.now(), his = () => hand > t0, quick = calm.matches || document.hidden;
+    const tf = go.tf && ChartView.view.tf !== go.tf && $("cvTfs").querySelector(`[data-tf="${go.tf}"]`), here = `${ChartView.view.coin}|${go.tf || ChartView.view.tf}`;
     if (c.replay.state().playing) c.replay.pause();
-    if (tf && ChartView.view.tf !== go.tf) { tf.click(); for (let i = 0; i < 80 && c.state.ready !== `${ChartView.view.coin}|${go.tf}`; i++) await new Promise((ok) => setTimeout(ok, 100)); }
-    if (c.moment() !== go.moment) await c.replay.startAt(go.moment);
-    // the last candles asked fill the view, their whole height too, the newest at about 70 percent of the width, so the Nexus table hides none
-    // (23 Dec 2026: a price scale he had moved kept the zones out of sight)
-    if (go.fit) { c.chart.priceScale("right").applyOptions({ autoScale: true }); c.showLast(go.fit, 0.4); }
-    // a map: Claude's zones and paths near price stand in the view too, the nearest first, as long as the candles keep about
-    // half of its height. A far zone waits out of sight until price comes nearer (the trader, 23 Dec 2026, of candles pressed flat by a
-    // zone 25 percent away: "how aweful the chart would look like"). A double click on the price scale fits the candles again
-    if (go.fit && go.zones) {
-      await new Promise((ok) => setTimeout(ok, 120)); // the drawings that came with this are in
-      const end = c.bars.at(-1); if (!end) return;
-      let lo = Infinity, hi = -Infinity; for (const b of c.bars) if (b.time >= end.time - go.fit) { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); }
-      const most = (hi - lo) * 1.6, held = (d) => (d.zone || d.way) && !(d.at > go.moment) || (["long", "short"].includes(d.tool) && d.at <= go.moment && d.at > go.moment - go.fit);
-      const grown = (d) => { const p = d.points.slice(0, 3).map((q) => q.p); return [Math.min(lo, ...p), Math.max(hi, ...p)]; };
-      let left = skill.filter(held);
-      while (left.length) {
-        left.sort((a, b) => { const [x, y] = grown(a), [u, v] = grown(b); return (y - x) - (v - u); });
-        const [a, b] = grown(left.shift()); if (b - a > most) break; lo = a; hi = b;
+    const step = tf ? 0 : c.tfMs(), n = step ? (go.moment - c.moment()) / step : 0, plays = (k) => k > 0 && k <= SOON && !quick;
+    let lift = null;
+    if (tf) {
+      lift = c.curtain(); tf.click();
+      for (let i = 0; i < 160 && c.state.ready !== here; i++) await pause(50);
+      if (c.state.ready !== here) { lift(); return; } // the candles did not come: the chart says so itself
+    }
+    const ahead = (go.moment - c.moment()) / c.tfMs();
+    if (go.moment !== c.moment() && !plays(tf ? ahead : n)) {
+      if (!lift && !quick) lift = c.curtain();
+      await c.replay.startAt(go.moment, go.fit ? undefined : c.replayView() || undefined);
+    }
+    if (lift) { if (go.fit) await c.camera.to(viewOf(c, { ...go, zones: go.zones && go.moment === c.moment() }, list), 0); lift(); }
+    if (go.moment > c.moment()) {
+      const there = await c.replay.glideTo(go.moment, timeOf(ahead));
+      if (!there && !his()) await c.replay.startAt(go.moment, c.replayView() || undefined);
+    }
+    if (go.fit && !his()) await c.camera.to(viewOf(c, go, list), quick ? 0 : 450);
+  }
+
+  // what the desk holds now, shown: the way there first, then the drawings with their words, then the desk hears that it stands
+  async function run() {
+    if (moving) return;
+    moving = true;
+    try {
+      while (want) {
+        const j = want; want = null; const list = j.skill || [], seen = json(list);
+        try {
+          if (j.go && j.go.at > followed && typeof ChartView !== "undefined" && ChartView.chart) { going = true; try { await follow(j.go, list); } finally { going = false; } }
+          if (!sending && seen !== skillSeen) { skillSeen = seen; skill = list; paintDrawings(true, true); }
+          if (j.say && j.say.id === ID && j.say.at > opened) sayIt(j.say.text);
+          const tools = ChartView.tools; for (let i = 0; i < 80 && tools && tools.showing && !document.hidden; i++) await pause(50);
+        } catch (e) { /* the next look goes on from what the chart shows */ }
+        post("seen", { id: ID, at: j.stamp || 0 }).catch(() => { /* the next one says it */ });
       }
-      const pad = (hi - lo) * 0.05, scale = c.series.priceScale();
-      if (hi > lo) { scale.applyOptions({ autoScale: false }); scale.setVisibleRange({ from: lo - pad, to: hi + pad }); }
+    } finally {
+      moving = false;
+      const c = typeof ChartView !== "undefined" && ChartView.chart; if (c && c.replay.on) { const s = c.replay.state(); if (s.moment !== now) onReplay(s); else if (hand > 0) onReplay(s); }
     }
   }
+  let last = "", busyUntil = 0;
   async function readSkill() {
+    if (sending || reading) return;
+    reading = true;
     try {
-      if (sending) return;
-      const r = await fetch(api("drawings"), { cache: "no-store" }); if (!r.ok || sending) return;
-      const j = await r.json(), seen = JSON.stringify(j.skill || []);
-      follow(j.go);
-      if (!box.loaded) { mine = box.load(j.mine || []); skillSeen = seen; skill = j.skill || []; paintDrawings(true); return; }
-      if (seen !== skillSeen) { skillSeen = seen; skill = j.skill || []; paintDrawings(true); }
-      box.take(j.mine || []); // another page changed his drawings of this day: taken in when no change of this page is on its way
-    } catch (e) { /* the next look tries again */ }
+      const r = await fetch(api("drawings") + (document.hidden ? "" : "&see=1"), { cache: "no-store" }); if (!r.ok || sending) return;
+      const j = await r.json(), key = json([j.skill, j.go, j.say]);
+      if (!box.loaded) { mine = box.load(j.mine || []); skillSeen = json(j.skill || []); skill = j.skill || []; paintDrawings(true, false); }
+      else box.take(j.mine || []); // another page changed his drawings of this day: taken in when no change of this page is on its way
+      if (key !== last || skillSeen === "") { last = key; busyUntil = Date.now() + 60000; want = j; run(); }
+    } catch (e) { /* the next look tries again */ } finally { reading = false; }
   }
+  // a look every second, three a second for a minute after Claude showed something
+  function poll() { readSkill().finally(() => setTimeout(poll, Date.now() < busyUntil && !document.hidden ? 300 : 1000)); }
 
   // ---- the controls, in the replay bar after the clock
   const svg = (d) => `<svg viewBox="0 0 20 20" aria-hidden="true">${d}</svg>`;
@@ -172,7 +235,7 @@
         ChartView.setBlindClock(true);
         ChartView.setReplayOrigin(dayMs + HOUR);
         onReplay(c.replay.state());
-        readSkill(); setInterval(readSkill, 1000);
+        poll();
       } else if (++tries > 120) clearInterval(timer);
     }, 250);
   }

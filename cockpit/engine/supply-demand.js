@@ -7,7 +7,9 @@
 //               pause: it leaves. The far edge is the furthest wick of them all, the one that came in and the one that leaves
 //               too. The near edge is the furthest near wick of the pause alone, never the long body that came in or left.
 //               When price turns at once, or came in the way it leaves, the candle that came in is part of the pause. A run
-//               that never paused leaves no base.
+//               that never paused leaves no base: a candle that closes further on the way price already goes is the run itself,
+//               not a pause (the trader, 24 Dec 2026: two falling candles under a supply were drawn as a supply of their own).
+//               The last candle of the run is the one that came in.
 //   The move    within 3 candles after the base a candle closes at least 1 ATR(14) beyond the near edge, and the move left a
 //               gap (three candles whose first and third wicks do not meet). ATR is the one known at the base.
 //   Known       at the close of the candle that completes both. Before that the zone does not exist.
@@ -22,15 +24,16 @@
   else root.NexusZones = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const DEFAULTS = Object.freeze({ reach: 3, atrs: 1 });
-  // the base that starts at the candle i, or null: { lo, hi, leaves }, leaves the index of the candle that closes out of it
+  // the base that starts at the candle i, or null: { lo, hi, from, leaves }, from the candle that came in, leaves the index of the candle that closes out of it
   function baseOf(bars, i, dir, shut = (k) => k < bars.length) {
     const a = bars[i], p = bars[i - 1]; if (!p || (a.close <= p.high && a.close >= p.low)) return null; // it did not come in with force
     const up = dir === 1, near = (b) => (up ? b.high : b.low), out = (b) => (up ? b.low : b.high), past = (x, y) => (up ? x > y : x < y), more = (x, y) => (past(x, y) ? x : y), less = (x, y) => (past(x, y) ? y : x);
-    const turned = up ? a.close < a.open : a.close > a.open; let edge = near(a), far = out(a), paused = false;
+    const turned = up ? a.close < a.open : a.close > a.open; let edge = near(a), far = out(a), paused = false, from = i;
     for (let k = i + 1; shut(k); k++) {
       const c = bars[k];
-      if (past(c.close, edge)) { if (!turned && !paused) return null; far = less(far, out(c)); return { lo: up ? far : edge, hi: up ? edge : far, leaves: k }; }
+      if (past(c.close, edge)) { if (!turned && !paused) return null; far = less(far, out(c)); return { lo: up ? far : edge, hi: up ? edge : far, leaves: k, from }; }
       if (past(far, c.close)) return null; // price went on through the far edge
+      if (!turned && !paused && past(c.close, bars[k - 1].close)) { from = k; edge = near(c); far = out(c); continue; } // still running
       edge = turned && !paused ? near(c) : more(edge, near(c)); far = less(far, out(c)); paused = true;
     }
     return null;
@@ -55,7 +58,7 @@
         if (far && gap) { at = k; break; }
       }
       if (at < 0) continue;
-      const z = { dir, lo, hi, t: bars[i].time, knownAt: bars[at].time + tfMs, touchedAt: null, brokenAt: null };
+      const z = { dir, lo, hi, t: bars[g.from].time, knownAt: bars[at].time + tfMs, touchedAt: null, brokenAt: null };
       for (let k = at + 1; k < n; k++) {
         const c = bars[k];
         if (z.touchedAt === null && (dir === 1 ? c.low <= z.hi : c.high >= z.lo)) z.touchedAt = c.time;
@@ -73,7 +76,7 @@
   // the zone that holds the candle open at t, for a drawing: the first base it lies in, whatever the strength of the move
   function around(bars, dir, t) {
     const j = bars.findIndex((b) => b.time === t); if (j < 0) return null;
-    for (let i = 1; i <= j; i++) { const g = baseOf(bars, i, dir); if (g && g.leaves > j) return { lo: g.lo, hi: g.hi, t: bars[i].time, n: g.leaves - i + 1 }; }
+    for (let i = 1; i <= j; i++) { const g = baseOf(bars, i, dir); if (g && g.leaves > j && g.from <= j) return { lo: g.lo, hi: g.hi, t: bars[g.from].time, n: g.leaves - g.from + 1 }; }
     return null;
   }
   // the closest demand and the closest supply to price now (his word, 23 Dec 2026: "what's relevant to the current price, i don't
@@ -94,7 +97,7 @@
         if (up ? c.high >= g.hi + a : c.low <= g.lo - a) went = true;
       }
       if (broken || !went) continue;
-      out.push({ dir, lo: g.lo, hi: g.hi, t: bars[i].time, end: bars[g.leaves].time, n: g.leaves - i + 1, tested, far: up ? price - g.hi : g.lo - price });
+      out.push({ dir, lo: g.lo, hi: g.hi, t: bars[g.from].time, end: bars[g.leaves].time, n: g.leaves - g.from + 1, tested, far: up ? price - g.hi : g.lo - price });
     }
     // it starts at the latest turn, not at older candles in the same place (agreed 23 Dec 2026): one that price made later, back
     // inside an older one, takes its place. A 4H supply of 17 candles and 19 percent had hidden the clean one inside it. A
@@ -136,5 +139,45 @@
     }
     return out;
   }
-  return { zones, standing, baseOf, around, open, nearest, layers, DEFAULTS };
+  // the picture near price, as he asked for it on 24 Dec 2026: "having demand/supply zones this close ain't so practical ... taking
+  // decisions about what zones to rely on, the closest ones, higher timeframes still are the magnet tho, we just need to be more
+  // realistic and refined". Only what is drawn: no trade is decided by it.
+  //   Reach     a zone further off than REACH average days is history, it is not drawn
+  //   Box       the closest zone of each side, the 1H, the 4H or higher. One taller than TALL average 4H candles is no edge to act on:
+  //             the closest 1H or 4H zone inside it stands for it. With none inside, its own near part, HALF of an average candle deep
+  //   Room      supply and demand need ROOM average 4H candles between them, or price has nowhere to go. Of two too close the one
+  //             tested more often goes, then the lower timeframe, then the further, and the next one of its side takes its place
+  //   Magnet    the next zone of the 4H or higher behind each box, or the tall one the box lies in: where price is drawn to
+  //   Ways      always both. A up to the supply's near edge, B down to the demand's. Without a zone in reach to the furthest price
+  //             of the last days on that side, or one average day away (`open`), and it is said so
+  //   Here      the 4H zone or higher price stands in now, or null: no side to go to, but what is around
+  //   near(by, price, { h4, d1 }) -> { supply: { box, magnet }, demand: { box, magnet }, here, goals: { A, B } }, h4 and d1 the average
+  //   candles. goals: { p, tf, side, open }
+  const REACH = 2.5, TALL = 1.25, HALF = 0.5, ROOM = 1;
+  function near(by, price, { h4, d1 }) {
+    const all = STEPS.flatMap((tf) => open(by[tf] || [], price).map((z) => ({ ...z, tf, from: tf }))).filter((z) => z.far <= REACH * d1), big = (z) => z.tf !== "1h", rank = (z) => STEPS.indexOf(z.tf);
+    const inside = (a, b) => a.lo >= b.lo && a.hi <= b.hi, meet = (a, b) => a.lo <= b.hi && a.hi >= b.lo;
+    const boxOf = (z) => {
+      if (z.hi - z.lo <= TALL * h4) return z;
+      const l = all.filter((x) => x !== z && x.dir === z.dir && rank(x) >= 2 && inside(x, z) && x.hi - x.lo <= TALL * h4).sort((a, b) => a.far - b.far || rank(a) - rank(b));
+      return l.length ? { ...l[0], from: rank(l[0]) < rank(z) ? l[0].tf : z.tf, whole: z } : { ...z, lo: z.dir === 1 ? z.hi - HALF * h4 : z.lo, hi: z.dir === 1 ? z.hi : z.lo + HALF * h4, whole: z };
+    };
+    const list = (dir) => all.filter((z) => z.dir === dir).sort((a, b) => a.far - b.far || rank(a) - rank(b)).map(boxOf);
+    let sup = list(-1), dem = list(1);
+    while (sup.length && dem.length && sup[0].lo - dem[0].hi < ROOM * h4) {
+      const [a, b] = [sup[0], dem[0]], drop = a.tested - b.tested || STEPS.indexOf(a.from) - STEPS.indexOf(b.from) || a.far - b.far;
+      // the last one of a side stays only when the other side has another: one of the two always goes
+      if (drop > 0) sup = sup.slice(1); else dem = dem.slice(1);
+    }
+    const side = (l) => {
+      const box = l[0] || null; if (!box) return { box: null, magnet: null };
+      const magnet = (box.whole && big(box.whole) ? box.whole : null) || l.map((z) => z.whole || z).find((z) => big(z) && !meet(z, box)) || null, { whole: _, ...edge } = box; return { box: edge, magnet };
+    };
+    const supply = side(sup), demand = side(dem), days = (by["4h"] || []).slice(-30), top = Math.max(price, ...days.map((b) => b.high)), low = Math.min(price, ...days.map((b) => b.low));
+    const up = supply.box && !(demand.box && meet(supply.box, demand.box)) ? { p: supply.box.lo, tf: supply.box.from, open: false } : { p: top - price >= h4 && top - price <= REACH * d1 ? top : price + d1, tf: null, open: true };
+    const down = demand.box ? { p: demand.box.hi, tf: demand.box.from, open: false } : { p: price - low >= h4 && price - low <= REACH * d1 ? low : price - d1, tf: null, open: true };
+    const here = STEPS.slice(0, 3).toReversed().flatMap((tf) => open(by[tf] || [], -Infinity).concat(open(by[tf] || [], Infinity)).map((z) => ({ ...z, tf, from: tf, side: z.dir === 1 ? "demand" : "supply", far: 0 }))).find((z) => z.lo <= price && z.hi >= price) || null;
+    return { supply, demand, here, goals: { A: up, B: down } };
+  }
+  return { zones, standing, baseOf, around, open, nearest, layers, near, DEFAULTS };
 });

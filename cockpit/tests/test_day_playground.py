@@ -480,13 +480,16 @@ class ClaudesCommands(base.ServerCase):
         way = next(d for d in self.skill() if d["layer"] == "ways")
         self.assertNotIn("15m", way["vis"])
         self.assertIs(way["vis"]["5m"], False)
+        # "you delete elements fast especially the A/B like you can keep them until confirmation no?" (24 Dec 2026)
+        open_ways = [("ways", "A. up first"), ("ways", "B. down first")]
+        ids = [d["id"] for d in self.skill() if d["layer"] == "ways"]
         show(places=places)
-        self.assertEqual(layers(), both, "a way was read from the places before")
-        show(ways=ways)
+        self.assertEqual(layers(), [*both, *open_ways], "new places take no way")
         show(entry=[101, 100, "gap, half"])
-        self.assertEqual(layers(), [("entry", "gap, half"), *both], "the ways have done their work")  # fmt: skip
+        self.assertEqual(layers(), [("entry", "gap, half"), *both, *open_ways])
+        self.assertEqual([d["id"] for d in self.skill() if d["layer"] == "ways"], ids)
         show(trade=["long", 100, 98, 105])
-        self.assertEqual(layers(), [*both, ("trade", "")])
+        self.assertEqual(layers(), [*both, ("trade", ""), open_ways[0]], "the way price took stays")  # fmt: skip
         before = self.skill()
         for bad, why in (
             ({"places": [*places, ["demand", "4h", "02:00", 94, 92]]}, "lie on each other"),
@@ -503,7 +506,7 @@ class ClaudesCommands(base.ServerCase):
                 show(**bad)
         self.assertEqual(self.skill(), before, "a refused picture changes nothing")
         show(places=[])
-        self.assertEqual(layers(), [("trade", "")])
+        self.assertEqual(layers(), [("trade", ""), open_ways[0]])
 
     def test_a_way_stays_in_the_view_and_moves_as_price_does(self):
         clean = self.t.clean
@@ -774,30 +777,28 @@ class ClaudesCommands(base.ServerCase):
             if h in shape:
                 m[1:5] = shape[h]
         self.said("near", "1h")
-        out = self.said("map")
+        self.said("map")
         got, now = self.skill(), self.NOW
         zones, ways = (
             [d for d in got if d.get("zone")],
             [d for d in got if d.get("way")],
         )
-        self.assertTrue(zones, out)
-        edges = sorted(
-            [min(q["p"] for q in d["points"]), max(q["p"] for q in d["points"])]
-            for d in zones
-        )
-        for a, b in zip(edges, edges[1:]):
-            self.assertLess(a[1], b[0], "two zones lie on each other")
+        self.assertTrue(zones)
+        # "is there a bug now you only draw A without B?" (24 Dec 2026): always both, one up, one down, half of the leg back
+        self.assertEqual([d["way"] for d in ways], ["A", "B"])
+        edges = [p["p"] for d in zones for p in d["points"]]
         for d in ways:
-            self.assertEqual(
-                (d["tool"], d["seen"], d["points"][0]["t"]), ("path", now, now)
-            )
-            self.assertIn(
-                d["points"][1]["p"],
-                [e for x in edges for e in x],
-                "a path ends at a zone's edge",
-            )
-        # one path a clean side, and a word on each side that has none
-        self.assertEqual(len(ways) + out.count("No clean"), 2)
+            self.assertEqual((d["tool"], d["seen"], d["points"][0]["t"]), ("path", now, now))  # fmt: skip
+            a, b, c, e = (q["p"] for q in d["points"])
+            self.assertTrue(e in edges or "open air" in d["style"]["text"])
+            self.assertAlmostEqual(c, (a + b) / 2, 6)
+            self.assertEqual(e > a, d["way"] == "A")
+        first = zones[0]
+        first["style"]["text"] = "1. 4H supply in the 1H"  # a name of before
+        day_playground.save_skill(self.ID, [*zones, *ways])
+        out = self.said("map")
+        self.assertNotIn("in the 1H", str([d["style"]["text"] for d in self.skill()]))
+        self.assertEqual({d["id"] for d in zones}, {d["id"] for d in self.skill() if d.get("zone")}, "a zone that stands is not drawn anew")  # fmt: skip
         # the wall: no price is said, and a second map takes the place of the first
         self.assertNotRegex(out, r"\b(9|10)\d\.\d\d\b")
         self.said("map", "--tf", "1h")
@@ -823,9 +824,13 @@ class ClaudesCommands(base.ServerCase):
         order = {"entry": price, "stop": price * 1.031, "target": price * 0.981}
         order["r"] = 1.2
         at = {"zones": zones, "way": "hold", "dir": -1, "level": price, "from": now}
+        box = lambda z: {"box": {**z, "tested": 0, "far": 1}, "magnet": None}  # noqa: E731
+        near = {"supply": box(zones["supply"][1]), "demand": box(zones["demand"][0]), "here": None, "m15": price * 0.002, "h4": price * 0.01,
+                "goals": {"A": {"p": price * 1.08, "tf": "4h", "open": False}, "B": {"p": price * 0.98, "tf": "4h", "open": False}}}  # fmt: skip
+        at["near"] = near
         steps = [
-            {"t": now, "kind": "map", "zones": zones, "price": price},
-            {"t": t1, "kind": "reach", "side": "supply", "zone": zones["supply"][0], "zones": zones, "price": price * 1.02,
+            {"t": now, "kind": "map", "zones": zones, "near": near, "price": price},
+            {"t": t1, "kind": "reach", "side": "supply", "zone": zones["supply"][0], "zones": zones, "near": near, "price": price * 1.02,
              "goals": {"A": zones["demand"][0], "B": zones["supply"][1]}},
             {**at, "t": t2, "kind": "skip", "why": "under 1R", "r": 0.5},
             {**at, "t": t3, "kind": "order", "order": order, "behind": {**zones["supply"][0], "side": "supply"}},
@@ -851,12 +856,10 @@ class ClaudesCommands(base.ServerCase):
             # the trade over, the read goes on after it: a zone reached on the way is still said, once
             self.said("play", "1")
             t4 = T.reading()["said"] + 15 * 60000
-            steps.append({**steps[1], "t": t4, "goals": {"A": None, "B": None}})
+            steps.append({**steps[1], "t": t4})
             out = self.said("watch", "--pace", "0")
             self.assertIn("price came into the supply", out)
-            # "a/b should only be drawn when we have clean zones to target"
-            self.assertIn("No clean zone to target: no B", out)
-            self.assertFalse([d for d in self.skill() if d.get("way")])
+            self.assertEqual([d["way"] for d in self.skill() if d.get("way")], ["A", "B"])  # fmt: skip
             self.assertGreaterEqual(T.here()["moment"], t4)
             self.assertIn("nothing to do", self.said("watch", "--pace", "0"))
         ask, script = asked[0]
@@ -865,12 +868,76 @@ class ClaudesCommands(base.ServerCase):
         got = self.skill()
         short = next(d for d in got if d["tool"] == "short")
         self.assertEqual([q["p"] for q in short["points"][:3]], [order[k] for k in ("entry", "stop", "target")])  # fmt: skip
-        self.assertEqual(sum(bool(d.get("zone")) for d in got), 3, "the zone behind the stop is there already")  # fmt: skip
+        self.assertEqual(sum(bool(d.get("zone")) for d in got), 2, "one box a side, the picture of the last zone reached")  # fmt: skip
         self.assertNotRegex(out, r"\b(9|10)\d\.\d\d\b")
         with open(T.reads_path(), encoding="utf-8") as f:
             notes = [json.loads(x) for x in f]
         self.assertEqual([(n["way"], n["kind"]) for n in notes], [("reach", "reach"), ("hold", "skip"), ("hold", "order"), ("reach", "reach")])  # fmt: skip
         self.assertEqual([z["lo"] for z in notes[0]["zones"]], [2.0, 8.0, -3.0], "percent from the price, never a price")  # fmt: skip
+
+    def test_nothing_is_drawn_before_the_chart_is_on_its_own_timeframe(self):
+        """24 Dec 2026: "drawn only when you moved to that specific timeframe, and not see 1h drawn when we're still on daily first"."""
+        now, T, P = self.NOW, self.t, day_playground
+        self.addCleanup(lambda: os.path.exists(T.reading_path()) and os.remove(T.reading_path()))  # fmt: skip
+
+        def z(tf, side, lo, from_=None, far=1):
+            return {"tf": tf, "from": from_ or tf, "t": now - 48 * HOUR, "lo": lo, "hi": lo + 1,
+                    "dir": 1 if side == "demand" else -1, "side": side, "tested": 0, "far": far}  # fmt: skip
+
+        near = {"supply": {"box": z("1h", "supply", 104, "1d"), "magnet": z("1w", "supply", 106)},
+                "demand": {"box": z("4h", "demand", 95), "magnet": z("1w", "demand", 80)},
+                "here": z("1d", "demand", 99.5, far=0), "m15": 0.3, "h4": 1,
+                "goals": {"A": {"p": 104, "tf": "1d", "open": False}, "B": {"p": 96, "tf": "4h", "open": False}}}  # fmt: skip
+        steps = [{"t": now, "kind": "map", "zones": {}, "near": near, "price": 100}]
+        seen, real = [], P.save_skill
+
+        def save(day, items):
+            seen.append((T.here().get("tf"), {(d.get("zone") or d.get("magnet"))["tf"] for d in items if d.get("zone") or d.get("magnet")}, any(d.get("way") for d in items)))  # fmt: skip
+            return real(day, items)
+
+        patch = unittest.mock.patch.object
+        with patch(T, "read_steps", lambda *a: steps), patch(P, "watched", lambda: True), patch(P, "await_page", lambda *a, **k: True), \
+             patch(T.time, "sleep", lambda s: None), patch(P, "save_skill", save):  # fmt: skip
+            self.said("map", "--walk", "0.01")
+        rank = ["1w", "1d", "4h", "1h", "15m"]
+        for tf, drawn, ways in seen:
+            for x in drawn:
+                self.assertLessEqual(rank.index(x), rank.index(tf) if tf in rank else 9, f"a {x} zone came while the chart stood on {tf}")  # fmt: skip
+            self.assertTrue(tf == "15m" or not ways, "A and B come on the 15m")
+        self.assertEqual([tf for tf, drawn, _ in seen if drawn][:4], ["1w", "1d", "4h", "1h"])  # fmt: skip
+        self.assertEqual(seen[-1][::2], ("15m", True))
+        texts = [d["style"].get("text") for d in self.skill()]
+        self.assertIn("Daily demand, price is in it", texts)
+        self.assertEqual(
+            sum(bool(d.get("magnet")) for d in self.skill()), 2, "one outline a side"
+        )
+        self.assertIn("A. up, Daily supply", texts)
+
+    def test_a_way_price_took_to_its_end_is_said_and_the_picture_is_read_anew(self):
+        """24 Dec 2026: "keep them until confirmation", then a new A and B from there, never the old ones on candles of later."""
+        T, now = self.t, self.NOW
+        w = T.here()
+        until = now + 6 * HOUR
+        rows = blind_days.candles(self.ID, "15m", now, until, until=until)["candles"]
+        at = next(i for i in range(3, len(rows)) if rows[i][2] > max(c[2] for c in rows[:i]))  # fmt: skip
+        goal, first = rows[at][2], rows[at][0] + 15 * 60000
+
+        def way(name, p):
+            pts = [{"t": now, "p": rows[0][1]}, {"t": now + HOUR, "p": p}]
+            return {**T.made("path", pts, now, f"{name}. up, 4H supply"), "way": name}
+
+        T.keep(w, [way("A", goal), way("B", 1)])
+        asked = []
+
+        def new_map(w, walk):
+            asked.append((T.here()["moment"], [d["way"] for d in T.on_day(w)]))
+            T.keep(w, [])
+
+        with unittest.mock.patch.object(T, "script_map", new_map), contextlib.redirect_stdout(io.StringIO()) as out:  # fmt: skip
+            T.play_on(w, until)
+        self.assertEqual(asked, [(first, ["A"])], "it stops at that candle's close, the way taken still stands")  # fmt: skip
+        self.assertIn("came to the end of A", out.getvalue())
+        self.assertEqual(T.here()["moment"], until)
 
     def test_the_reader_itself_answers_the_command(self):
         self.said("map")

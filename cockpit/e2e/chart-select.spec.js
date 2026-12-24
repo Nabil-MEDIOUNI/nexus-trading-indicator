@@ -198,7 +198,7 @@ test.describe("a day of the playground", () => {
     const nine = Date.parse("2024-03-05T08:00Z"), dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true }); await open(page, app);
     const b = await page.evaluate(() => ChartView.chart.bars.at(-10)), zone = (id, side, hi, lo) => ({ id, tool: "rect", points: [{ t: nine - 3600000, p: hi }, { t: nine + 45000000, p: lo }], style: { text: `5m ${side}` }, zone: { tf: "5m", side }, template: null, at: nine, locked: true });
     fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [zone("skill-1", "demand", b.low * 0.999, b.low * 0.997), zone("skill-2", "supply", b.high * 1.003, b.high * 1.001)] }));
-    await expect.poll(async () => (await list(page)).length).toBe(2);
+    await expect.poll(async () => (await list(page)).length).toBe(2); await page.waitForFunction(() => !ChartView.tools.showing); // drawn to their end
     await page.evaluate(() => { window.__said = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { window.__said.push({ s: String(s), x, y, w: this.measureText(s).width }); return f.call(this, s, x, y); }; });
     const [mx, my] = await middle(page); await page.mouse.move(mx, my); await page.mouse.move(mx - 60, my + 30); await page.waitForTimeout(200); // a move of the mouse paints the chart anew
     const seen = await page.evaluate(() => { const at = (s) => window.__said.filter((q) => q.s === s).slice(-2), chart = ChartView.chart; return { last: chart.xFree(chart.bars.at(-1).time, true), marks: at("C"), names: ["5m demand", "5m supply"].map((s) => at(s).at(-1)) }; });

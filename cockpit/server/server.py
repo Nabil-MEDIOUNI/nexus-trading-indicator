@@ -568,7 +568,9 @@ class AppHandler(
                     day_playground.day(q.get("go") or "random", q.get("id")),
                 )
             elif parsed.path == "/api/playground/drawings":
-                self._json(200, day_playground.drawings(q.get("id")))
+                self._json(
+                    200, day_playground.drawings(q.get("id"), q.get("see") == "1")
+                )
             elif parsed.path == "/api/playground/where":
                 self._json(200, day_playground.where())
             else:
@@ -881,6 +883,9 @@ class AppHandler(
             return self._json(
                 200, day_playground.set_where(self.read_json_body(), page=True)
             )
+        if parsed.path == "/api/playground/seen":  # what the page has shown
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, day_playground.set_seen(self.read_json_body()))
         if (
             parsed.path == "/api/playground/drawings"
         ):  # his own drawings of the day (day_playground.py)

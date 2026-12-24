@@ -649,7 +649,7 @@
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
     // open then is built from the chart's own candles), so the chart shows exactly what each drawing knew at that moment.
-    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false, limit: null, start: null, frame: null, dir: 0 }; // dir: the play's way, 1 forward, -1 backward, 0 paused // start: the first moment the replay may go back to (setStart, the lab's bridge: the day's 00:00)
+    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false, limit: null, start: null, frame: null, dir: 0, glide: null }; // dir: the play's way, 1 forward, -1 backward, 0 paused // start: the first moment the replay may go back to (setStart, the lab's bridge: the day's 00:00)
     // the replay's edge: the present, or a Simulator day's moment (setLimit): never a candle past it
     const edge = () => (rp.limit != null ? Math.min(rp.limit, Date.now()) : Date.now());
     // the next candles of the chart's timeframe and of its higher timeframes, when the replay nears the end of what it holds: a
@@ -760,7 +760,8 @@
       enter();
       place(lastClosed(rp.all, moment), moment, partial, fresh);
     }
-    function replayShow(full) {
+    // more: other candles follow in the same step. The drawings are made once, at the last one (24 Dec 2026)
+    function replayShow(full, more) {
       const cut = rp.all.slice(0, rp.i + 1);
       if (rp.partial) cut.push(rp.partial);
       if (full) setBars(cut, false);
@@ -769,6 +770,7 @@
         if (prev && c.time > prev.time && c.time !== openAfter(prev.time, 1)) setFuture(openAfter(c.time, -1)); // skipped slots
         state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); series.update(lw(c)); if (shown().volume) volume.update(volOf(c)); followNew();
       }
+      if (more) return;
       state.ctx = cutCtx(); render();
       if (opts.onReplay) opts.onReplay(self.replay.state());
     }
@@ -813,7 +815,8 @@
       },
       // startAt(moment): everything that had happened by that moment, the candle forming then included
       // (the forming candle is fetched first, then everything is drawn once)
-      async startAt(moment) {
+      // view: { width, gap }, the view it had before (self.replayView)
+      async startAt(moment, view) {
         // 2026-11-18: a replay asked while a load is on the way waits for its candles. It took the candles of the coin before,
         // still on the chart, and the new coin's came in under it (another coin's prices in the replay, then "Cannot update
         // oldest data" at the next step)
@@ -832,17 +835,50 @@
         open = Math.max(open, CandleClient.openAt(state.tf, moment));
         const partial = moment > open ? await CandleClient.formingAt(state.coin, state.tf, open, moment).catch(() => null) : null;
         if (seq !== state.seq || tok !== rp.tok) return false; // a newer load or placement came first
-        startHere(moment, partial);
+        startHere(moment, partial, view);
+        return true;
+      },
+      // glideTo(moment, ms): the replay plays on to a later moment in that time, slow at both ends, as in a video (the trader, 24 Dec
+      // 2026: "the chart is lashing anf lagging there's no smooth experience for the audience"). The moment itself is reached exactly, its
+      // forming candle too, with no redraw of the whole chart. True once there, false when he pressed something, or another load came
+      async glideTo(moment, ms) {
+        if (rp.limit != null) moment = Math.min(moment, rp.limit);
+        if (!rp.on || rp.moment == null || !(moment > rp.moment) || state.ready !== `${state.coin}|${state.tf}`) return false;
+        self.replay.pause();
+        const from = rp.moment, seq = state.seq; let t0 = performance.now(), waits = 0;
+        const next = (k) => (k < rp.all.length ? closeOf(rp.all[k].time) : Infinity);
+        const there = await new Promise((done) => {
+          rp.glide = done; rp.dir = 1;
+          rp.timer = setInterval(() => {
+            if (seq !== state.seq || !rp.on) { self.replay.pause(); return; }
+            const now = performance.now(), k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1, goal = k >= 1 ? moment : from + (moment - from) * easeOf(k);
+            // the candles up to there are not in yet: the clock waits for them, 6 seconds at the most
+            if (rp.i >= rp.all.length - 1 && !rp.noMore && closeOf(closeOf(rp.all[rp.i].time)) <= goal && waits < 6000) { extendReplay(); waits += 16; t0 += 16; return; }
+            let n = 0; while (next(rp.i + 1 + n) <= goal) n++;
+            if (n) { const was = rp.partial; self.replay.step(n); if (was) slotBack(); self.camera.hold(); }
+            if (k >= 1 && next(rp.i + 1) > moment) { rp.glide = null; self.replay.pause(); done(true); }
+          }, 16);
+          if (opts.onReplay) opts.onReplay(self.replay.state());
+        });
+        if (!there) return false;
+        if (rp.moment < moment) {
+          const tok = ++rp.tok, open = Math.max(closeOf(rp.all[rp.i].time), CandleClient.openAt(state.tf, moment));
+          const p = moment > open ? await CandleClient.formingAt(state.coin, state.tf, open, moment).catch(() => null) : null;
+          if (seq !== state.seq || tok !== rp.tok || !rp.on) return false;
+          const same = p && rp.partial && rp.partial.time === p.time; rp.moment = moment;
+          if (p) { if (rp.partial) state.bars.pop(); rp.partial = p; replayShow(false); if (same) slotBack(); self.camera.hold(); }
+          else if (opts.onReplay) opts.onReplay(self.replay.state());
+        }
         return true;
       },
       step(n = 1) { rp.moved = true;
         if (!rp.on) return;
         if (rp.dir < 0) self.replay.pause(); // a step forward ends the backward play
         if (rp.all.length - 1 - rp.i < 100) extendReplay(); // fetched ahead; a step at the very end waits for it, Play keeps going
-        const ms = TF_MS[state.tf], closedBy = (k) => closeOf(rp.all[k].time) <= edge(); // never past the present, or the day's moment
-        for (let k = 0; k < n && rp.i < rp.all.length - 1 && closedBy(rp.i + 1); k++) {
+        const closedBy = (k) => closeOf(rp.all[k].time) <= edge(), goes = () => rp.i < rp.all.length - 1 && closedBy(rp.i + 1); // never past the present, or the day's moment
+        for (let k = 0; k < n && goes(); k++) {
           if (rp.partial) { rp.partial = null; state.bars.pop(); } // the forming candle gives way to the full one (the same time)
-          rp.i++; rp.moment = closeOf(rp.all[rp.i].time); replayShow(false);
+          rp.i++; rp.moment = closeOf(rp.all[rp.i].time); replayShow(false, k < n - 1 && goes());
         }
         if (rp.i >= rp.all.length - 1 ? rp.noMore : !closedBy(rp.i + 1)) tail();
       },
@@ -869,7 +905,7 @@
         if (rp.timer && rp.dir < 0 && stepBack() === "start") self.replay.pause();
       },
       stepBack,
-      pause() { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
+      pause() { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; const g = rp.glide; rp.glide = null; if (g) g(false); if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
       // setLimit(moment): a Simulator day's edge, moved forward as the day moves on the server (null: the present). The candles
       // up to it are fetched at once: the promise is settled when they are in, so a step right after shows the next candle
       setLimit(moment) {
@@ -1287,6 +1323,53 @@
       chart.timeScale().setVisibleLogicalRange({ from: mid - W / 2, to: mid + W / 2 });
     };
     // the price scale stretched until these prices are on it. Prices in view already move nothing
+    // ---- the view moved as a camera does: from where it stands to where it is asked, once, slow at both ends (the trader, 24 Dec 2026).
+    // to: { from, to } in candles of the chart, { lo, hi } in prices or auto. His hand on the chart ends it where it is
+    const easeOf = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2);
+    // a forming candle gave way to the full one, or grew: no new slot, so the view goes back the one it was moved on
+    const slotBack = () => { const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(); if (r) ts.setVisibleLogicalRange({ from: r.from - 1, to: r.to - 1 }); };
+    const cam = { raf: 0, done: null };
+    const camEnd = (whole) => { cancelAnimationFrame(cam.raf); const d = cam.done; cam.done = null; if (d) d(whole); };
+    for (const type of ["wheel", "pointerdown", "touchstart"]) el.addEventListener(type, () => camEnd(false), { capture: true, passive: true });
+    self.camera = {
+      get moving() { return !!cam.done; },
+      to(goal, ms = 450) {
+        camEnd(false);
+        const ts = chart.timeScale(), ps = chart.priceScale("right"), r = ts.getVisibleLogicalRange(), v = ps.getVisibleRange(), o = base(), seq = state.seq;
+        if (!r || !state.bars.length) return Promise.resolve(false);
+        const a = { from: r.from - o, to: r.to - o }, priced = goal.lo != null && goal.hi > goal.lo;
+        if (goal.auto) ps.applyOptions({ autoScale: true }); else if (priced) ps.applyOptions({ autoScale: false });
+        const at = (k) => {
+          const e = easeOf(k), mix = (x, y) => x + (y - x) * e, b = base();
+          if (goal.to != null) ts.setVisibleLogicalRange({ from: b + mix(a.from, goal.from), to: b + mix(a.to, goal.to) });
+          if (priced) ps.setVisibleRange(v ? { from: mix(v.from, goal.lo), to: mix(v.to, goal.hi) } : { from: goal.lo, to: goal.hi });
+        };
+        const still = (goal.to == null || Math.abs(a.from - goal.from) + Math.abs(a.to - goal.to) < 0.5) && (!priced || (v && Math.abs(v.from - goal.lo) + Math.abs(v.to - goal.hi) < (goal.hi - goal.lo) * 0.004));
+        if (still || !(ms > 0) || document.hidden) { at(1); return Promise.resolve(true); }
+        return new Promise((done) => {
+          cam.done = done; let t0 = null;
+          const frame = (now) => { if (seq !== state.seq || !state.bars.length) { camEnd(false); return; } if (t0 == null) t0 = now; const k = Math.min(1, (now - t0) / ms); at(k); if (k < 1) cam.raf = requestAnimationFrame(frame); else camEnd(true); };
+          cam.raf = requestAnimationFrame(frame);
+        });
+      },
+      // while the replay plays on a price scale that is set, the newest candle stays in sight: the view goes after it a little a candle
+      hold() {
+        const ps = chart.priceScale("right"); if (ps.options().autoScale) return;
+        const v = ps.getVisibleRange(), c = state.bars[state.bars.length - 1]; if (!v || !c) return;
+        const tall = v.to - v.from, room = tall * 0.1, over = c.high + room - v.to, under = v.from - (c.low - room);
+        const by = over > 0 && over >= under ? over : under > 0 ? -under : 0; if (!by) return;
+        const go = Math.abs(by) > tall * 0.15 ? by : by * 0.35; ps.setVisibleRange({ from: v.from + go, to: v.to + go });
+      },
+    };
+    // the view that shows the last `ms` of the candles, the newest at the place its room leaves (showLast's own)
+    self.lastView = (ms, room = 0) => { const b = state.bars; if (!b.length) return null; const t0 = b[b.length - 1].time - ms; let i = 0; while (i < b.length - 1 && b[i].time < t0) i++; return { from: i - 0.5, to: b.length + 3 + room * (b.length - i) }; };
+    // a picture of the chart laid over it while something loads under it. lift(): it fades, and what is under it stands there
+    self.curtain = () => {
+      const pic = self.shot(); if (!pic) return () => {};
+      const c = document.createElement("div"); c.className = "cv-curtain"; c.setAttribute("aria-hidden", "true"); Object.assign(pic.style, { width: el.clientWidth + "px", height: el.clientHeight + "px" }); c.appendChild(pic); el.appendChild(c);
+      const gone = () => c.remove(), late = setTimeout(gone, 9000); // never a chart left under a picture
+      return () => requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(late); c.classList.add("up"); setTimeout(gone, 260); }));
+    };
     self.showPrices = (prices) => {
       const h = chart.panes()[0].getHeight(), ys = prices.map((p) => series.priceToCoordinate(p)); if (ys.every((y) => y != null && y > 12 && y < h - 12)) return;
       const ps = chart.priceScale("right"), v = ps.getVisibleRange(); if (!v) return;
@@ -1298,10 +1381,8 @@
     self.showLast = (ms, room = 0) => {
       const b = state.bars; if (!b.length) return;
       if (ms == null) { fitCandles(); return; }
-      const t0 = b[b.length - 1].time - ms;
-      let i = 0; while (i < b.length - 1 && b[i].time < t0) i++;
-      const o = base();
-      chart.timeScale().setVisibleLogicalRange({ from: o + i - 0.5, to: o + b.length + 3 + room * (b.length - i) }); // the first candle whole
+      const o = base(), v = self.lastView(ms, room);
+      chart.timeScale().setVisibleLogicalRange({ from: o + v.from, to: o + v.to }); // the first candle whole
     };
     // what the view holds of the candles: the first one in it, the first and the last there are, whether the last is in view
     self.viewSpan = () => {

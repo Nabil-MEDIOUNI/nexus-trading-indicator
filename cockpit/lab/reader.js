@@ -39,7 +39,7 @@ function atrs(bars) {
 }
 const closedBy = (bars, ms, t) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = (lo + hi) >> 1; if (bars[m].time + ms <= t) lo = m + 1; else hi = m; } return lo; };
 
-function next({ bars, from, also }) {
+function next({ bars, from, also, near }) {
   const low = bars["15m"], h4 = bars["4h"], a15 = atrs(low), a4 = atrs(h4), a1 = atrs(bars["1d"]), out = [];
   const chochs = (b, tf) => { const m = new Map(); for (const e of M.events(b, tf, ["internal"])) if (e.kind === "choch") m.set(e.knownAt, e); return m; };
   const turns = chochs(h4, "4h"), small = chochs(low, "15m");
@@ -48,6 +48,8 @@ function next({ bars, from, also }) {
   const biasAt = (t) => Object.fromEntries(Object.entries(breaks).map(([tf, l]) => [tf, (l.findLast((e) => e.knownAt <= t) || { dir: 0 }).dir]));
   const mapAt = (t, price) => Z.layers(Object.fromEntries(["1w", "1d", "4h", "1h"].map((tf) => [tf, bars[tf].slice(0, closedBy(bars[tf], TF[tf], t))])), price);
   let i = closedBy(low, TF["15m"], from); if (!i) return out;
+  // asked for with `near`: the refined picture beside each step (engine/supply-demand.js near), for the drawing only
+  const seen = (t, price) => { const cut = Object.fromEntries(["1w", "1d", "4h", "1h"].map((tf) => [tf, bars[tf].slice(0, closedBy(bars[tf], TF[tf], t))])), last = (a, tf) => a[Math.max(0, cut[tf].length - 1)]; return { ...Z.near(cut, price, { h4: last(a4, "4h"), d1: last(a1, "1d") }), h4: last(a4, "4h"), m15: a15[closedBy(low, TF["15m"], t) - 1] }; };
   const hours = also === "return" ? M.events(bars["1h"], "1h", ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").sort((a, b) => a.knownAt - b.knownAt) : null, used = new Set();
   let map = mapAt(from, low[i - 1].close), at = null;
   const big = (z) => z.from !== "1h";
@@ -106,6 +108,7 @@ function next({ bars, from, also }) {
       const o = order("return", d, { level: d === 1 ? z.hi : z.lo, from: z.t }, t, i, d === 1 ? z.lo : z.hi, { ...z, tf: "1h" }); if (o.kind === "order") { used.add(z.t); out.push(o); }
     }
   }
+  if (near) for (const e of out) e.near = seen(e.t, low[closedBy(low, TF["15m"], e.t) - 1].close);
   return out;
 }
 

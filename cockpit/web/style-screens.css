@@ -924,6 +924,15 @@ dialog.review-dlg .status-btns { flex-wrap: wrap; gap: 8px 12px; }
 .lab-panel .lab-answer .btn { flex: 1; justify-content: center; }
 .lab-panel .lab-why-label { display: block; margin-bottom: 4px; color: var(--ink2); font-size: var(--text-xs); }
 /* the day playground: every control in the replay bar, the chart alone on the screen (day-playground.js, 21 Dec 2026) */
+/* the day playground as a lesson (24 Dec 2026): what happens and why, under the candles as a film's words stand, and the picture
+   that covers the chart while another timeframe loads under it. It fades, it never flashes */
+.cv-curtain { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; background: #fff; opacity: 1; transition: opacity 220ms ease; }
+.cv-curtain.up { opacity: 0; }
+.cv-curtain > canvas { position: absolute; left: 0; top: 0; }
+.play-say { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: max-content; max-width: min(640px, calc(100% - 96px)); padding: 8px 16px; border-radius: 8px; background: rgba(19, 23, 34, 0.88); color: #fff; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+.play-say.on { opacity: 1; }
+@media (max-width: 767px) { .play-say { font-size: 14px; padding: 8px 12px; max-width: calc(100% - 88px); } }
+@media (prefers-reduced-motion: reduce) { .cv-curtain, .play-say { transition: none; } }
 .rp-bar .play-sep { width: 1px; height: 20px; margin: 0 4px; background: #e0e3eb; }
 .rp-bar #playLeave { margin-left: 8px; display: inline-flex; align-items: center; gap: 6px; }
 @container (max-width: 700px) { .rp-bar #playLeave { margin-left: 0; padding: 0 6px; } .rp-bar .play-word { display: none; } }

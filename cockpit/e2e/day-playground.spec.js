@@ -114,7 +114,7 @@ test("no alert on a blind day, a real one that fires names nothing, and the repl
 });
 
 // Claude's command (tools/playground.py go): the page follows it, its timeframe, its moment and the candles in view
-test("the page goes where Claude's command says, within two seconds, and a command of before is not followed", async ({ page, app }) => {
+test("the page goes where Claude's command says, and a command of before is not followed", async ({ page, app }) => {
   const go = (o) => fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, href: DAY, ...o }));
   go({ moment: NINE, tf: "1h", at: Date.now() - 60000 });
   await page.goto(app.url + DAY);
@@ -122,7 +122,8 @@ test("the page goes where Claude's command says, within two seconds, and a comma
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00"); // that one was before he opened the day
   await page.evaluate(() => ChartView.chart.chart.priceScale("right").setVisibleRange({ from: 1, to: 2 })); expect(await page.evaluate(() => ChartView.chart.priceAuto())).toBe(false); // he moved the price scale
   go({ moment: NINE, tf: "15m", fit: 40 * 900000 });
-  await expect(page.locator("#rpTime")).toHaveText("Tue 09:00", { timeout: 3000 });
+  await expect(page.locator("#rpTime")).toHaveText("Tue 09:00", { timeout: 12000 }); // it plays there (24 Dec 2026)
+  await page.waitForFunction(() => NexusPlay.still);
   await expect(page.locator('#cvTfs [data-tf="15m"]')).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => page.evaluate(() => { const v = ChartView.chart.viewSpan(), r = ChartView.chart.chart.timeScale().getVisibleLogicalRange(); return v && Math.round(r.to - r.from); })).toBeLessThan(62);
   const part = await page.evaluate(() => { const c = ChartView.chart; return c.xOf(c.bars.at(-1).time) / c.chart.timeScale().width(); });
@@ -133,7 +134,85 @@ test("the page goes where Claude's command says, within two seconds, and a comma
   // another day: the page opens it at that moment
   seedBlind(app, { id: "bbbbbbbbbb" });
   go({ id: "bbbbbbbbbb", moment: NINE, tf: "1h", href: blindUrl(60, "5m", { id: "bbbbbbbbbb" }) });
-  await expect(page).toHaveURL(/\/chart\/BLIND\/1h\?play=1&b=bbbbbbbbbb&d=gypic&t=540/, { timeout: 4000 });
+  await expect(page).toHaveURL(/\/chart\/BLIND\/1h\?play=1&b=bbbbbbbbbb&d=gypic&t=540/, { timeout: 8000 });
+});
+
+// "the chart is lashing and lagging, there's no smooth experience ... as if we are watching a youtube video tutorial" (24 Dec 2026)
+const told = (app) => {
+  const dir = path.join(app.dir, "playground"); fs.mkdirSync(path.join(dir, "drawings"), { recursive: true });
+  return {
+    go: (o) => fs.writeFileSync(path.join(dir, "go.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, href: DAY, ...o })),
+    say: (text) => fs.writeFileSync(path.join(dir, "say.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, text })),
+    draw: (drawings) => fs.writeFileSync(path.join(dir, "drawings", `${BLIND_ID}.skill.json`), JSON.stringify({ at: Date.now(), drawings })),
+    seen: () => { try { return JSON.parse(fs.readFileSync(path.join(dir, "page.json"), "utf8")); } catch (e) { return {}; } },
+  };
+};
+const opened = async (page, app) => { await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5); };
+// every painted frame: the timeframe, the moment, the candles on the chart, whether the old picture lies over it
+const watch = (page) => page.evaluate(() => {
+  window.__frames = []; const c = () => ChartView.chart;
+  (function look() { __frames.push({ tf: c().state.tf, m: c().moment(), n: c().bars.length, over: !!document.querySelector(".cv-curtain"), at: performance.now() }); requestAnimationFrame(look); })();
+});
+const box = (id, now, lo, hi, more = {}) => ({ id, tool: "rect", at: now, seen: now, locked: true, template: null, layer: "places", style: { text: `1H ${id}` }, points: [{ t: now - 3600000, p: hi }, { t: now + 3600000, p: lo }], ...more });
+
+test("Claude moves on: every candle between is played, none is jumped, and it never goes back on the way", async ({ page, app }) => {
+  const t = told(app); await opened(page, app); await watch(page);
+  t.go({ moment: NINE, tf: "5m", fit: 100 * 300000 });
+  await expect(page.locator("#rpTime")).toHaveText("Tue 09:00", { timeout: 15000 }); await page.waitForFunction(() => NexusPlay.still);
+  const ms = (await page.evaluate(() => __frames.map((f) => f.m))).filter((m, i, l) => !i || m !== l[i - 1]);
+  expect(ms.length).toBeGreaterThan(20); for (let i = 1; i < ms.length; i++) expect(ms[i]).toBeGreaterThan(ms[i - 1]);
+});
+
+test("another timeframe: the picture of before stays until the new one is whole, never an empty chart", async ({ page, app }) => {
+  const t = told(app); await opened(page, app); const now = await page.evaluate(() => ChartView.chart.moment()); await watch(page);
+  for (const tf of ["1h", "4h", "15m"]) {
+    t.go({ moment: now, tf, fit: 60 * { "1h": 3600000, "4h": 14400000, "15m": 900000 }[tf] });
+    await page.waitForFunction((x) => ChartView.chart.state.ready === `BLIND|${x}` && NexusPlay.still && !document.querySelector(".cv-curtain"), tf, { timeout: 8000 });
+  }
+  const bare = await page.evaluate(() => __frames.filter((f) => f.n < 5 && !f.over).length);
+  expect(bare).toBe(0);
+});
+
+test("commands one after the other, faster than the page can play: it ends at the newest one, and says it is there", async ({ page, app }) => {
+  const t = told(app); await opened(page, app); const from = await page.evaluate(() => ChartView.chart.moment());
+  for (const [h, tf] of [[1, "15m"], [2, "1h"], [3, "15m"], [4, "15m"]]) { t.go({ moment: from + h * 3600000, tf }); await page.waitForTimeout(150); }
+  t.say("We are at five."); const at = Date.now();
+  await expect(page.locator("#rpTime")).toHaveText("Tue 05:00", { timeout: 15000 });
+  await expect(page.locator('#cvTfs [data-tf="15m"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".play-say")).toHaveText("We are at five."); await expect(page.locator(".play-say")).toHaveClass(/\bon\b/);
+  await expect.poll(() => t.seen().shown || 0, { timeout: 5000 }).toBeGreaterThan(at - 1000); // the command waits for this
+});
+
+test("the words stand under the candles, and go when he moves the replay himself", async ({ page, app }) => {
+  const t = told(app); await opened(page, app); await page.waitForTimeout(50);
+  t.say("The 4H supply is near."); const words = page.locator(".play-say"); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(150);
+    const [a, b] = await Promise.all([words.boundingBox(), page.locator("#cvChart").boundingBox()]);
+    expect(a.x, `at ${width}`).toBeGreaterThanOrEqual(b.x); expect(a.x + a.width, `at ${width}`).toBeLessThanOrEqual(b.x + b.width + 1); expect(a.y + a.height, `at ${width}`).toBeLessThanOrEqual(b.y + b.height + 1);
+  }
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.keyboard.press("Shift+ArrowRight"); await expect(words).not.toHaveClass(/\bon\b/);
+});
+
+test("his own hand wins: a step of his while Claude's move plays stops it there, and it stays", async ({ page, app }) => {
+  const t = told(app); await opened(page, app);
+  t.go({ moment: NINE, tf: "5m" }); await page.waitForFunction(() => ChartView.chart.replay.state().playing || !NexusPlay.still, null, { timeout: 4000 }); await page.waitForTimeout(300);
+  await page.keyboard.press("Shift+ArrowLeft"); await page.waitForTimeout(400);
+  const there = await page.evaluate(() => ChartView.chart.moment()); expect(there).toBeLessThan(NINE);
+  await page.waitForTimeout(2500); expect(await page.evaluate(() => ChartView.chart.moment())).toBe(there);
+});
+
+test("new drawings come one after the other, and calm motion shows all at once", async ({ page, app }) => {
+  const t = told(app); await opened(page, app);
+  const at = await page.evaluate(() => { const c = ChartView.chart; return { now: c.moment(), p: c.bars.at(-1).close }; });
+  const first = box("skill-one", at.now, at.p * 1.001, at.p * 1.002); t.draw([first]);
+  await page.waitForFunction(() => ChartView.tools.list.some((d) => d.id === "skill-one") && !ChartView.tools.showing, null, { timeout: 5000 });
+  t.draw([first, box("skill-two", at.now, at.p * 0.998, at.p * 0.999), box("skill-three", at.now, at.p * 0.995, at.p * 0.996)]);
+  await page.waitForFunction(() => ChartView.tools.showing, null, { timeout: 5000 });
+  await page.waitForFunction(() => !ChartView.tools.showing && ChartView.tools.list.length === 3, null, { timeout: 5000 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  t.draw([first]); await page.waitForFunction(() => ChartView.tools.list.length === 1, null, { timeout: 4000 }); expect(await page.evaluate(() => !!ChartView.tools.showing)).toBe(false);
 });
 
 // "have all supply and demand" (23 Dec 2026): the far zones of a map lay out of sight and were brought in by hand
@@ -175,6 +254,7 @@ test("the names of A and B stand beside their last leg, off the target's edge, t
   const dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [way("A", "the place holds", at.high), way("B", "the place breaks", at.low)] }));
   await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((d) => d.way).length), { timeout: 5000 }).toBe(2);
+  await page.waitForFunction(() => NexusPlay.still && !ChartView.tools.showing); // the last one is drawn to its end
   await page.evaluate(() => { window.__said = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { window.__said.push({ s: String(s), x, y, w: this.measureText(s).width }); return f.call(this, s, x, y); }; });
   const chart = await page.locator("#cvChart").boundingBox(); await page.mouse.move(chart.x + 200, chart.y + 300); await page.mouse.move(chart.x + 240, chart.y + 320); await page.waitForTimeout(200);
   if (process.env.NEXUS_SHOTS) await page.screenshot({ path: `${process.env.NEXUS_SHOTS}/two-ways.png` });
