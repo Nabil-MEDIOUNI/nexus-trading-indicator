@@ -848,12 +848,31 @@ def cmd_candles(a):
     for c, x in zip(rows, size):
         last = f"{x:.3f}" if c[0] + ms <= w["moment"] else "open"
         print(f"{clock(c[0], w['start'])}  {' '.join(map(px, c[1:5]))}  {last}")
+    for c, b, word, way in ties([c for c in rows if c[0] + ms <= w["moment"]], px):
+        print(
+            f"Printed the same: the close of {clock(c[0], w['start'])} is {way} the {word} of {clock(b[0], w['start'])}, {px(c[4])}."
+        )
     # a market without a trade repeats its last candle here, and a reader took it for a new one (23 Dec 2026)
     late = w["moment"] - rows[-1][0] - TF_MIN[a.tf] * MIN
     if late >= TF_MIN[a.tf] * MIN:
         print(
             f"No candles since {clock(rows[-1][0] + TF_MIN[a.tf] * MIN, w['start'])}: nothing traded, or the exchange was silent."
         )
+
+
+def ties(rows, px):
+    """The closes that print the same as a high or low before them that no close went past yet: [(close's row, row, "high" or "low",
+    over, under or equal)]. Two decimals hide which side it is, and a zone or a turn can rest on it (round 27, 24 Dec 2026)."""
+    out = []
+    for i, c in enumerate(rows):
+        most, least = float("-inf"), float("inf")  # the closes between the two
+        for b in reversed(rows[max(0, i - 48) : i]):
+            for word, p, first in (("high", b[2], most <= b[2]), ("low", b[3], least >= b[3])):  # fmt: skip
+                if first and px(p) == px(c[4]):
+                    way = "over" if c[4] > p else "under" if c[4] < p else "equal to"
+                    out.append((c, b, word, way))
+            most, least = max(most, b[4]), min(least, b[4])
+    return out
 
 
 def bounces_passed(rows, c):

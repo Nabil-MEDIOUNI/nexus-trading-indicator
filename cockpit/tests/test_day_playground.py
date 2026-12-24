@@ -1080,6 +1080,18 @@ class ClaudesCommands(base.ServerCase):
         self.assertEqual(self.t.bounces_passed(rows, c), ([100.21], []))
         self.assertEqual(self.t.bounces_passed(rows, [3, 100.16, 100.24, 100.15, 100.24]), ([], []))  # fmt: skip
 
+    def test_a_close_that_prints_like_an_older_low_says_which_side_it_is(self):
+        """Round 27: 99.07 under a low of 99.07. A 4H zone and the 4H trend rested on it, and the reader could not see it."""
+        px = lambda p: f"{p:.2f}"  # noqa: E731
+        low = [0, 99.3, 100.2, 99.071, 99.7]
+        said = lambda close: [(b[0], word, way) for _, b, word, way in self.t.ties([low, [1, 99.7, 100, 99, close]], px)]  # noqa: E731  # fmt: skip
+        self.assertEqual(said(99.068), [(0, "low", "under")])
+        self.assertEqual(said(99.074), [(0, "low", "over")])
+        self.assertEqual(said(99.071), [(0, "low", "equal to")])
+        self.assertEqual(said(99.06), [], "the two decimals say it")
+        gone = [[0, 99.3, 100.2, 99.071, 99.7], [1, 99.7, 100, 98, 98.5], [2, 98.5, 100, 98, 99.068]]  # fmt: skip
+        self.assertEqual(self.t.ties(gone, px), [], "a close went past that low before")
+
     def test_a_place_price_goes_through_is_a_stop(self):
         self.open_day()
         self.said("show", json.dumps({"places": [["supply", "1h", "08:00", 125, 118]]}), "--tf", "15m")  # fmt: skip
