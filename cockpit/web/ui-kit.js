@@ -13,6 +13,7 @@ const GLUE = [
   new RegExp(`\\b(\\d{1,2}) (?=${MON}\\b)`, "g"), // 3 Dec
   new RegExp(`\\b(${MON}) (?=\\d{1,2}:\\d\\d|\\d{4}\\b)`, "g"), // Dec 18:02, December 2026
   /\b(\d+) (?=(?:second|minute|hour|day|week|month|year)s?\b)/g, // 5 hours
+  /\b(HH|LH|HL|LL|High|Low|PDH|PDL|PWH|PWL|P4HH|P4HL) (?=\d)/g, // Low 100.30, a name of the chart and its price
 ];
 function keepTogether(s) { return GLUE.reduce((t, re) => t.replace(re, "$1\u00a0"), s); }
 // the browsers' own words for a server that is away (22 Dec 2026: "Not saved: Failed to fetch" told him nothing he can use)

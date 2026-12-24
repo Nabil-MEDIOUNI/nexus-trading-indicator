@@ -90,6 +90,8 @@ test("plainText: the browser's words for a server that is away become a sentence
 test("plainText: a date and its time, a day and its month, a number and its unit of time never part at a line's end", () => {
   // 2026-12-09, the status panel: "until Thu" on one line and "00:39" on the next
   const nb = (t) => plainText(t).replace(/\u00a0/g, "~");
+  // a name of the chart and its price (the training, 24 Dec 2026: a line ended with "Low", its 100.30 stood on the next)
+  assert.equal(nb("The 15m's own swing: Low 100.30, LH 101.73, High 104.15. PDH 9.5."), "The 15m's own swing: Low~100.30, LH~101.73, High~104.15. PDH~9.5.");
   assert.strictEqual(nb("about 5 hours left, until Thu 00:39."), "about 5~hours left, until Thu~00:39.");
   assert.strictEqual(nb("checked file by file today 21:58, Today 09:00"), "checked file by file today~21:58, Today~09:00"); // 2026-12-11, 390 px
   assert.strictEqual(nb("Away 2 days and 3 hours, from Fri 18:02 to 21:10."), "Away 2~days and 3~hours, from Fri~18:02 to 21:10.");
