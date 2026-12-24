@@ -2,7 +2,7 @@
 // of each definition are in the blind-trial skill, references/backbone.md. The key says what that page says, nothing else.
 //   bend: the limits in average candles held that much harder or softer (1), to see whether a question sits on one
 //   flat: every zone measured with today's average candle, not with the one it formed in
-//   stdin { concept, tf, moment, bend, flat, bars: { "15m": [[t, o, h, l, c]], "1h", "4h", "1d" } }   -> { key, unit } , unit an average candle
+//   stdin { concept, tf, moment, bend, flat, bars: { "15m": [[t, o, h, l, c]], "1h", "4h", "1d" } }   -> { key, unit }, unit an average candle, for topdown units too: those of the 4H and the 1H
 "use strict";
 const M = require("../engine/market.js"), O = require("../engine/nexus-overlay.js"), C = require("./card.js"), W = require("./his-way.js");
 const MIN = 60000, TF = { "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
@@ -41,12 +41,12 @@ const zone = ({ b, tf, moment, bend, flat }, first = false) => {
   return { demand: say(best(all.filter((z) => z.dir === 1 && z.lo <= price), (z) => z.hi)), supply: say(best(all.filter((z) => z.dir === -1 && z.hi >= price), (z) => -z.lo)) };
 };
 // the daily and the 4H together, then where price stands and the two places it can go to: a 4H zone stays whole, a 1H zone counts only
-// where no 4H zone stands, and a place to go to lies wholly over or under price
+// where no 4H zone stands, and a place to go to lies wholly over or under price and touches none price stands in: that is the same place
 const topdown = ({ all, moment, bend, flat }) => {
   const daily = lastBreak({ b: all["1d"] }), four = lastBreak({ b: all["4h"] }), price = all["15m"].at(-1).close;
   const h4 = standing(all["4h"], "4h", moment, bend, flat), h1 = standing(all["1h"], "1h", moment, bend, flat).filter((z) => !h4.some((y) => y.lo <= z.hi && y.hi >= z.lo)), places = [...h4, ...h1];
-  const say = (z) => z && { tf: z.tf, high: z.hi, low: z.lo }, inside = new Set(places.filter((z) => z.lo <= price && z.hi >= price).map((z) => z.dir));
-  const above = best(places.filter((z) => z.dir === -1 && z.lo > price), (z) => -z.lo), below = best(places.filter((z) => z.dir === 1 && z.hi < price), (z) => z.hi);
+  const say = (z) => z && { tf: z.tf, high: z.hi, low: z.lo }, here = places.filter((z) => z.lo <= price && z.hi >= price), inside = new Set(here.map((z) => z.dir)), apart = (z) => !here.some((y) => y.lo <= z.hi && y.hi >= z.lo);
+  const above = best(places.filter((z) => z.dir === -1 && z.lo > price && apart(z)), (z) => -z.lo), below = best(places.filter((z) => z.dir === 1 && z.hi < price && apart(z)), (z) => z.hi);
   return { daily: daily && daily.dir, four: four && four.dir, bias: daily && four && daily.dir === four.dir ? daily.dir : "split", inside: inside.size === 2 ? "both" : inside.has(1) ? "demand" : inside.has(-1) ? "supply" : "none", above: say(above), below: say(below) };
 };
 // yesterday's high and low (the chart's daily candle) and what the hours of today did with them
@@ -71,7 +71,7 @@ const CONCEPTS = { candle, extremes, break: lastBreak, gap, zone, draw: (q) => z
 function key({ concept, tf, moment, bend = 1, flat = false, bars }) {
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close })).filter((c) => c.time + TF[k] <= moment)]));
   const b = all[tf], unit = C.atrs(b).at(-1);
-  return { key: CONCEPTS[concept]({ all, b, tf, moment, unit, bend, flat }), unit };
+  return { key: CONCEPTS[concept]({ all, b, tf, moment, unit, bend, flat }), unit, ...(concept === "topdown" && { units: { "4h": C.atrs(all["4h"]).at(-1), "1h": C.atrs(all["1h"]).at(-1) } }) };
 }
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => process.stdout.write(JSON.stringify(key(JSON.parse(s))))); }
 module.exports = { key, CONCEPTS };

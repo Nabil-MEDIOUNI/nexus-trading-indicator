@@ -156,6 +156,9 @@ Everything else it prints (a split bias, price inside a place, the hour) is look
 | Looked at only: split, the 4H's way | 5,591 | 50.1% | 50.7% | minus 0.6 | minus 0.7 |
 | Looked at only: price inside a demand, up | 3,502 | 49.0% | 52.3% | minus 3.3 | minus 2.6 |
 
+Counted once more at 01:37, after the places were mended (a target that touches the place price stands in is no target): the answer stays no. The bias 51.5% against 53.1% by distance on 5,647 moments,
+t minus 1.5, its halves plus 0.3 and minus 2.9, since 2022 minus 0.4. The table above is the first run.
+
 So the last break of the daily and the 4H together do not tell where price goes first, and standing in a demand does not either. A good top down reading is needed to know the places. By itself it is
 no reason for a trade. What is left to find is an event at a place that changes the odds. The sweep and the close back are not among the open ones: they were counted many times (the section "A or B at a level" here, and the sweep rows of
 TRIED.md) and changed nothing. Before any event is asked this way, look it up there first, and write its bar before the run.

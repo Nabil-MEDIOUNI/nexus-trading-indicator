@@ -104,7 +104,7 @@ test("yesterday's high and low and what the hours of today did with them", () =>
 });
 
 test("top down: the two directions, and places wholly over and under price that nothing nearer or higher covers", () => {
-  let one = 0, inside = 0;
+  let one = 0, inside = 0, stood = 0;
   for (const q of asks) {
     const { key: k } = key({ ...q, tf: "15m" }, "topdown"), price = closed(q, "15m").at(-1).close, dir = (tf) => key({ ...q, tf }, "break").key.dir;
     assert.equal(k.daily, dir("1d")); assert.equal(k.four, dir("4h")); assert.equal(k.bias, k.daily === k.four ? k.daily : "split");
@@ -115,6 +115,9 @@ test("top down: the two directions, and places wholly over and under price that 
       if (z && z.tf === "1h" && four) { one++; assert.ok(z.low > four.high || z.high < four.low, "a 1H zone never on a 4H one"); }
     }
     inside += k.inside !== "none";
+    for (const w of Object.values(key({ ...q, tf: "4h" }, "zone").key)) if (w && w.low <= price && w.high >= price) {
+      stood++; for (const z of [k.above, k.below]) if (z) assert.ok(z.low > w.high || z.high < w.low, "a place to go to never touches the one price stands in");
+    }
   }
-  assert.ok(one > 2 && inside > 2, `${one} ${inside}`);
+  assert.ok(one > 2 && inside > 2 && stood > 2, `${one} ${inside} ${stood}`);
 });

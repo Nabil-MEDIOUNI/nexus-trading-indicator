@@ -125,7 +125,7 @@ BEND = 1.25  # how clear of a limit in average candles a question must stand
 
 
 def settled(s):
-    """The average candle when the question has one plain answer, else None: the printed numbers give the key too, and no limit is near."""
+    """The key when the question has one plain answer, else None: the printed numbers give the key too, and no limit is near."""
     k = key_of(s)
     if s["concept"] == "draw" and (
         not any(k["key"].values()) or not apart(k["key"], k["unit"])
@@ -135,7 +135,7 @@ def settled(s):
         return None
     others = [key_of(s, True), key_of(s, bend=BEND), key_of(s, bend=1 / BEND), key_of(s, flat=True)]  # fmt: skip
     if all(all(right(k["key"], o["key"], k["unit"], END)[0].values()) for o in others):
-        return k["unit"]
+        return k
     return None
 
 
@@ -155,8 +155,8 @@ def ask(concept):
         step = G.TF_MIN[tf] * G.MIN
         at = start + rnd.randrange(8 * 60, 22 * 60) * G.MIN
         s |= {"concept": concept, "tf": tf, "moment": at // step * step, "eye": None}
-        unit = settled(s)
-        if unit:
+        k = settled(s)
+        if k:
             break
     else:
         _state({"id": None})
@@ -166,9 +166,8 @@ def ask(concept):
     G.P.save_skill(s["id"], old)
     G.P.send_to(s["id"], s["moment"], tf, G.WIDE * step)
     _state(s)
-    print(
-        f"{concept}, on the {tf}, at {G.clock(s['moment'], start)} An average candle here is {unit:.2f}."
-    )
+    sizes = {tf: k["unit"], **k.get("units", {})}
+    print(f"{concept}, on the {tf}, at {G.clock(s['moment'], start)} An average candle: {', '.join(f'{u:.2f} on the {f}' for f, u in sizes.items())}.")  # fmt: skip
     if len(s["asked"]) == 1:
         print("A new day. The page you have open follows by itself. Only when none is open yet: " + s["href"])  # fmt: skip
     print(FORM[concept])

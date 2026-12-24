@@ -28,7 +28,7 @@ Both are kept, so we know how far the eye can be trusted.
 `python cockpit/lab/drill.py ask CONCEPT` moves your desk to a random moment and asks. Look at the chart. `eye JSON` is your answer from the picture alone.
 Only then `python cockpit/tools/playground.py candles TF N`, and `say JSON`. It says right or wrong and shows the key. After a miss, say in one line what you saw and what was there.
 A day asks a concept once on each timeframe, then another comes. Open the address once only: the page follows. A moment where the printed numbers cannot settle the answer is never asked.
-**Over and under are strict: an equal price is neither.** **Only closed candles count.** The newest candle `candles` prints is closed: every question stands at a close. Never use `read`, `near`, `map`, `zone`, `script` or `watch` in a
+**Over and under are strict: an equal price is neither.** **Only closed candles count.** On the timeframe of the question the newest candle `candles` prints is closed. In `topdown` the last line of 1d, 4h and 1h may still be open: when its time plus its length lies after the moment, leave it out. Never use `read`, `near`, `map`, `zone`, `script` or `watch` in a
 drill: they hold the answer.
 
 ## The words
@@ -88,7 +88,9 @@ starts it is running, though its box comes with its first closed candle. `last`:
 1. `daily` and `four`: the way the newest break of that timeframe went (**break**). `bias`: that way when both agree, else split.
 2. The places: every 4H zone that stands (**zone**: rules 1 to 5), whole. And every 1H zone that stands, but only where it touches no standing 4H zone, demand or supply: the higher timeframe gives the place.
 3. `inside`: price stands inside a demand, a supply, both or none of those places, edges included.
-4. `above`: the supply with the lowest near edge that lies wholly over price. `below`: the demand with the highest near edge wholly under it. Those two are the clean places for A and B. `null` when none is left.
+4. `above`: the supply with the lowest near edge that lies wholly over price. `below`: the demand with the highest near edge wholly under it. Those two are the clean places for A and B. One that touches a place price stands in is left out: it is the same place, no target. `null` when none is left.
+Each timeframe has its own average candle: `ask` prints the 4H's and the 1H's, for the half candle and for the 2.5 of a zone's height. Take 200 candles of the 4H and of the 1H: the right place can be weeks old.
+Before you settle on a 1H place, go through every 1H close since its leaving candle once more: is there a newer, smaller one inside it or nearer? Three of the first four misses were that or an edge already passed.
 
 ## Results
 
@@ -109,6 +111,7 @@ starts it is running, though its box comes with its first closed candle. `last`:
 | 24 Dec, 01:25 | session | 7 | 19 of 20 | 20 of 20 | **Passed**. By eye a BOS line taken for a box's edge |
 | 24 Dec, 01:25 | ema | 7 | 20 of 20 | 20 of 20 | **Passed**, but price between the two never came up |
 | 24 Dec, 01:33 | draw | 8 | | 19 of 20 | **Passed**. A tiny newer supply inside the drawn one not seen (1H). No C mark on a candle in any picture |
+| 24 Dec, 01:37 | topdown | 9 | 0 of 10 | 6 of 10 | Not passed. Daily, 4H and bias right 10 of 10. Three slips on small 1H zones, one on the 4H's average candle, which `ask` did not print. In 4 of 10 a target touched the place price stood in: left out from now on |
 
 **Step 2, drawing, is passed**: 15m 9, 1H 7, 4H 4 questions.
 
