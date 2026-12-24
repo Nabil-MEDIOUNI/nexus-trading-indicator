@@ -55,15 +55,18 @@ Look at every three in a row from the newest back, both ways up and down: the fi
    When the candle that came in ran the other way (a demand: it fell), price may also leave at once, with no pause. When it ran the same way (a demand: it rose), a pause must follow.
 3. The near edge (a demand: the top) is the highest high of the pause. The high of the candle that came in counts too when it rose, or when there was no pause. When it fell and a pause followed, its high does
    not count: never the long body. The far edge is the furthest far wick of all: the one that came in, the pause, the one that leaves. A supply is the same upside down.
-   When several candles could be the one that came in before the same leaving candle, take the earliest that gives a zone no taller than rule 4 allows.
-   Check every close against both edges as they stand by then: each wick of the pause moves them.
+   When several candles could be the one that came in before the same leaving candle, take the earliest that gives a zone no taller than rule 4 allows, whether or not price has gone far enough yet.
+   Check every close against both edges as they stand by then: each wick of the pause moves them. The far edge starts at the far wick of the candle that came in, so the very next close can already end it.
 4. It counts once price went half an average candle (`ask` says how big) away from the near edge. The leaving
    candle's own wick counts, and the newest closed candle may be the one that leaves. A zone taller than 2.5 average candles is none.
-5. It is over when a wick goes through its far edge, or when a newer one lies wholly inside it.
+5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it. Once over, it stays over.
 Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price, both from the last 200 closed candles.
 Many a miss was a nearer one not seen: go back from the newest candle, and ask at each strong close which pause it left. Price may stand inside. `null` when there is none.
 
-**draw.** The same two zones, drawn as places with `show` (`-h` has the form), and nothing else. The check reads the drawing on the chart: side, timeframe, both edges.
+**draw.** The same two zones, drawn as places on the question's timeframe, and nothing else:
+`python cockpit/tools/playground.py show '{"places": [["demand", "1h", "d-1 Mon 14:00", HIGH, LOW], ["supply", "1h", "d-2 Fri 09:00", HIGH, LOW]]}'`. The time is the open of the candle that came in, as `candles` prints it. One that does not exist is left out.
+Then look at the picture before you say drawn: each box starts at its candle, its edges lie on the wicks they were read from, both names can be read, nothing of an older question is left, the candles stay
+readable. What the picture shows wrong is mended first. `say drawn` checks side, timeframe, first candle and both edges. A question comes only where the two do not lie on each other.
 
 **levels.** `pdh` and `pdl`: the high and low of the chart's daily candle before today's. That candle turns at 01:00 Berlin in winter and 02:00 in summer. `state`, from the 1H candles closed since the turn:
 not reached, closed back (a wick was past it, the last closed hour is not), closed past (the last closed hour closed past it).
@@ -85,6 +88,7 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 | 24 Dec, 00:58 | gap | 3 | 19 of 20 | 20 of 20 | **Passed** |
 | 24 Dec, 00:58 | extremes | 3 | 20 of 20 | 20 of 20 | **Passed**, the eye helped by numbers of the same day |
 | 24 Dec, 00:58 | break | 3 | 16 of 20 | 17 of 20 | Not passed: 2 small swings not seen, 1 on words that allowed two answers |
+| 24 Dec, 01:05 | zone | 4 | 13 of 20 | 19 of 20 | **Passed**. One close past the far edge not seen (1H) |
 
 ## Slips
 

@@ -29,10 +29,10 @@ const gap = ({ b, unit, bend }) => {
   return null;
 };
 // the nearest demand and supply by his rule that no wick went through (his-way.js pauses)
-const zone = ({ b: all200, tf, moment, unit, bend, flat }) => {
+const zone = ({ b: all200, tf, moment, unit, bend, flat }, first = false) => {
   const b = all200.slice(-SEEN), atr = flat ? b.map(() => unit) : C.atrs(all200).slice(-SEEN);
   const price = b.at(-1).close, all = W.pauses(b, TF[tf], 0.5 * bend, 2.5 / bend, atr).filter((z) => z.knownAt <= moment && (z.brokenAt === null || z.brokenAt > moment));
-  const best = (l, worth) => l.reduce((a, z) => (a && worth(a) >= worth(z) ? a : z), null), say = (z) => z && { high: z.hi, low: z.lo };
+  const best = (l, worth) => l.reduce((a, z) => (a && worth(a) >= worth(z) ? a : z), null), say = (z) => z && { high: z.hi, low: z.lo, ...(first && { first: String(z.t) }) };
   return { demand: say(best(all.filter((z) => z.dir === 1 && z.lo <= price), (z) => z.hi)), supply: say(best(all.filter((z) => z.dir === -1 && z.hi >= price), (z) => -z.lo)) };
 };
 // yesterday's high and low (the chart's daily candle) and what the hours of today did with them
@@ -50,7 +50,7 @@ const ema = ({ b }) => {
   const e = M.emaChannelSeries(b, O.SETTINGS.emaSlow, O.SETTINGS.emaFast).at(-1), c = b.at(-1).close, over = [e.fast, e.slow].filter((x) => c > x).length;
   return { fast: e.fast > e.slow ? "over" : "under", price: ["under both", "between", "over both"][over] };
 };
-const CONCEPTS = { candle, extremes, break: lastBreak, gap, zone, draw: zone, levels, session, ema };
+const CONCEPTS = { candle, extremes, break: lastBreak, gap, zone, draw: (q) => zone(q, true), levels, session, ema };
 
 function key({ concept, tf, moment, bend = 1, flat = false, bars }) {
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close })).filter((c) => c.time + TF[k] <= moment)]));

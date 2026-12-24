@@ -44,6 +44,13 @@ class Grade(unittest.TestCase):
     def test_a_price_rounds_as_candles_prints_it(self):
         self.assertEqual([D.printed(p) for p in (99.3449, 7.12349)], [99.34, 7.123])
 
+    def test_zones_that_lie_on_each_other_are_no_drawing_question(self):
+        z = lambda hi, lo: {"high": hi, "low": lo}  # noqa: E731
+        self.assertTrue(D.apart({"demand": z(10, 9), "supply": z(12, 11)}, 1))
+        self.assertTrue(D.apart({"demand": None, "supply": z(12, 11)}, 1))
+        self.assertFalse(D.apart({"demand": z(10, 9), "supply": z(11, 10)}, 1.2))
+        self.assertFalse(D.apart({"demand": z(11.5, 9), "supply": z(12, 11)}, 1))
+
 
 if __name__ == "__main__":
     unittest.main()

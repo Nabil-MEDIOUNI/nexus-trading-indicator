@@ -111,12 +111,25 @@ def key_of(s, as_printed=False, bend=1, flat=False):
     return json.loads(G.ask_node(ask, os.path.join("..", "lab", "drill.js")))
 
 
+def apart(key, unit):
+    """Whether a demand and a supply can both be drawn: never one on the other, their names a candle apart (tools/clean_drawings.py)."""
+    a, b = key["demand"], key["supply"]
+    if not (a and b):
+        return True
+    names = abs(a["high"] + a["low"] - b["high"] - b["low"]) / 2
+    return min(a["high"], b["high"]) <= max(a["low"], b["low"]) and names >= unit
+
+
 BEND = 1.25  # how clear of a limit in average candles a question must stand
 
 
 def settled(s):
     """The average candle when the question has one plain answer, else None: the printed numbers give the key too, and no limit is near."""
     k = key_of(s)
+    if s["concept"] == "draw" and (
+        not any(k["key"].values()) or not apart(k["key"], k["unit"])
+    ):
+        return None
     if k["key"] is None and key_of(s, bend=1 / BEND)["key"] is not None:
         return None
     others = [key_of(s, True), key_of(s, bend=BEND), key_of(s, bend=1 / BEND), key_of(s, flat=True)]  # fmt: skip
@@ -188,7 +201,8 @@ def drawn(s, key, unit):
                 wrong.append(f"two {side}s are drawn")
             if d["zone"]["tf"] != s["tf"]:
                 wrong.append(f"the {side} says {d['zone']['tf']}, the question {s['tf']}")  # fmt: skip
-            got[side] = {"high": ps[1], "low": ps[0]}
+            first = min(p["t"] for p in d["points"])
+            got[side] = {"high": ps[1], "low": ps[0], "first": str(int(first))}
     parts, off = right(key, got, unit, END)
     return got, parts | {w: False for w in wrong}, off
 
@@ -213,9 +227,10 @@ def say(text):
     with open(_path("drills.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
     _state({**s, "open": False})
-    short = json.dumps(key, default=str) if key is None else json.dumps(key, default=str, ensure_ascii=False)  # fmt: skip
+    start = G.blind_days.start(G.blind_days.one(s["id"]))
+    told = {side: z and {**z, "first": G.clock(int(z["first"]), start)} for side, z in key.items()} if s["concept"] == "draw" else key  # fmt: skip
     print("Right." if row["right"] else f"Wrong: {', '.join(row['wrong'])}.")
-    print(f"The key: {short}")
+    print(f"The key: {json.dumps(told, ensure_ascii=False)}")
     if s["eye"]:
         print(f"By eye: {'right' if row['eye_right'] else 'wrong in ' + ', '.join(row['eye_wrong'])}.")  # fmt: skip
 
