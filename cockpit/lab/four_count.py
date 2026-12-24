@@ -1,7 +1,8 @@
 """The 4H break (lab/four-hour.js) counted so that a week's end does not flatter or hurt it (the critic of 24 Dec 2026: Study weeks are
 scattered, more than half have none after them, and a trade that runs for days was cut there).
 
-  python cockpit/lab/four_count.py [--n=1] [--r=1,2,3]        n: candles on each side of the swing. r: the targets
+  python cockpit/lab/four_count.py [--n=1] [--r=1,2,3] [--out=FILE]     n: candles on each side of the swing. r: the targets.
+  The trades go to FILE as JSON lines, as lab/agree.js reads them
 
 Only weeks followed by another Study week give entries, so every trade has at least a week to end. One still open then counts at its last
 price, and the share is printed. Beside each stand four random entries: the same market, side and distances, at random hours of
@@ -69,7 +70,7 @@ def market(ask):
                 got = result(w, t, d, p, {"entry": p, "stop": stop, "target": p + r * (p - stop), "r": r})  # fmt: skip
                 if got[0] is not None:
                     by.append(got[0])
-            out.append({"r": r, "coin": coin, "t": o["t"], "end": end, "R": R, "still": still, "random": statistics.fmean(by) if by else None, "daily": o["facts"]["daily"], "half": rc.half(o["week"])})  # fmt: skip
+            out.append({"r": r, "coin": coin, "t": o["t"], "dir": d, "end": end, "R": R, "still": still, "random": statistics.fmean(by) if by else None, "daily": o["facts"]["daily"], "half": rc.half(o["week"])})  # fmt: skip
     return out
 
 
@@ -106,6 +107,9 @@ def main():
     print(f"{len(followed(study))} of {len(study)} Study weeks have another right after them.")  # fmt: skip
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         rows = [x for got in pool.map(market, [(c, use, targets) for c in rc.COINS]) for x in got]  # fmt: skip
+    if "out" in flags:
+        with open(flags["out"], "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(x) + "\n" for x in rows)
     for r in targets:
         at = [x for x in rows if x["r"] == r]
         daily = [x for x in at if x["daily"]]

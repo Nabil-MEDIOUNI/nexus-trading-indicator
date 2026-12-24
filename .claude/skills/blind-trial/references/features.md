@@ -284,3 +284,14 @@ Who loses: whoever fades one coin against the whole market. Close to it and dead
 The strongest clue of this night, and no edge: without its ten best trades it makes +0.01R, the five best of its 140 weeks earn more than the whole, and 2020
 (-0.30R) and 2025 (-0.22R) lost. Weeks shuffled by a coin give a t this large 2 times in 100, and it was the fifth idea tried tonight. A next version needs a reason of
 its own, written first, not a lower bar.
+
+## The 4H break when the whole market moves with it
+
+Written on 24 December 2026 before any count. The reason: a break that five or more of the seven markets make together is new money for the whole market, and
+goes on. A coin that breaks alone is one trader's push, and is faded. Who loses: whoever sells the first break of a market wide move.
+
+- The trades are those of `four_count.py`, unchanged: entry at the 4H close, stop behind the last 4H swing, 2R, one candle a side. No daily EMA asked, so nothing is
+  chosen twice. The 4H arrows of the seven at that close, the breaking market's own among them, five or more its way, against fewer.
+- **The bar**, first half: 100 trades or more, better than its random entries by t 2.5 by whole weeks, and above the breaks made with fewer by t 1.65. Then once on
+  the second half: better than random by t 1.65, and above 0R since 2022.
+- **Killed by** missing any of these. Both halves were read before for the break alone, so even a pass is only a reason to write a card, never a proof.
