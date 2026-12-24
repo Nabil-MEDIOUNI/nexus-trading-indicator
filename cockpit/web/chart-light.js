@@ -297,23 +297,31 @@
       const s = stand(), g = canvas(); if (s !== sig) { sig = s; settle(); }
       g.fillStyle = `rgba(19, 23, 34, ${veil})`; g.fillRect(0, 0, el.clientWidth, el.clientHeight); g.save();
       let whole = true; const table = rectOf(document.getElementById("cvTable"));
+      const within = (x) => { g.restore(); g.save(); if (x.f.kind !== "dom" && x.f.kind !== "price") { g.beginPath(); g.rect(0, 0, P.x2, P.y2); if (table) g.rect(table.x1, table.y1, table.x2 - table.x1, table.y2 - table.y1); g.clip("evenodd"); } };
+      const marks = []; // the frames and the marker lines come after every light: the light of one candle washed out the frame of the one beside it (24 Dec 2026)
       lit.forEach((x, i) => {
-        g.restore(); g.save(); if (x.f.kind !== "dom" && x.f.kind !== "price") { g.beginPath(); g.rect(0, 0, P.x2, P.y2); if (table) g.rect(table.x1, table.y1, table.x2 - table.x1, table.y2 - table.y1); g.clip("evenodd"); }
+        within(x);
         if (!x.s) return; const at = wrap(x.s), start = x.s.pts ? x.s.pts[0] : { x: (at.x1 + at.x2) / 2, y: (at.y1 + at.y2) / 2 }, a = age - i * GAP, k = ease(clamp(a / TRAVEL, 0, 1)), open = ease(clamp((a - TRAVEL) / (x.s.pts ? OPEN * 1.5 : OPEN), 0, 1)); if (open < 1) whole = false; if (a < 0) return;
         const home = from || { x: P.x2 / 2, y: P.y2 / 2 };
         if (open <= 0) { const q = { x: mix(home.x, start.x, k), y: mix(home.y, start.y, k) }; hole(g, (m) => { g.beginPath(); g.arc(q.x, q.y, 16 + m, 0, 7); g.fill(); }, 1); return; }
         const own = nameBox(x.f); if (own && open >= 1) hole(g, (m) => rounded(g, own, m), 1);
         if (x.s.pts) {
           const run = until(x.s.pts, open), fat = x.s.fat ? Math.min(60, Math.max(...x.s.fat) + 14) : 16; hole(g, (m) => stroke(g, run, fat + 2 * m), 1);
+          marks.push([x, () => {
           if (!x.s.fat) { g.save(); g.strokeStyle = "rgba(103, 58, 183, 0.45)"; const e = x.s.ends; stroke(g, run.map((q) => ({ x: e ? clamp(q.x, e[0], e[1]) : q.x, y: q.y - (x.f.room || 0) * 5 })), 3); g.restore(); } // the line itself, as with a marker pen: two lines close by are told apart
           if (open < 1) { const h = run[run.length - 1]; g.save(); g.fillStyle = MARK; g.globalAlpha = 0.9; g.beginPath(); g.arc(h.x, h.y, 4, 0, 7); g.fill(); g.restore(); }
+          }]);
         } else {
           const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2, air = x.f.kind === "dom" ? -1 : 5 /* the table's rows touch, their frames do not cross */, hw = mix(12, Math.max(air < 0 ? 0 : 10, (at.x2 - at.x1) / 2 + air), open), hh = mix(12, Math.max(air < 0 ? 0 : 9, (at.y2 - at.y1) / 2 + air), open), b = apart(x, { x1: cx - hw, x2: cx + hw, y1: cy - hh, y2: cy + hh }); x.frame = b; hole(g, (m) => rounded(g, b, m), 1);
           // one ring that opens and goes: here it is. Then a thin frame stays
+          const ring = clamp((a - TRAVEL - OPEN * 0.6) / 620, 0, 1); if (ring > 0 && ring < 1) whole = false;
+          marks.push([x, () => {
           g.save(); g.strokeStyle = MARK; g.lineWidth = 1.5; g.globalAlpha = open; g.beginPath(); g.roundRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1, 5); g.stroke();
-          const ring = clamp((a - TRAVEL - OPEN * 0.6) / 620, 0, 1); if (ring > 0 && ring < 1) { whole = false; const m = 26 * ease(ring); g.globalAlpha = 0.7 * (1 - ring); g.beginPath(); g.roundRect(b.x1 - m, b.y1 - m, 2 * (hw + m), 2 * (hh + m), 5 + m); g.stroke(); } g.restore();
+          if (ring > 0 && ring < 1) { const m = 26 * ease(ring); g.globalAlpha = 0.7 * (1 - ring); g.beginPath(); g.roundRect(b.x1 - m, b.y1 - m, 2 * (hw + m), 2 * (hh + m), 5 + m); g.stroke(); } g.restore();
+          }]);
         }
       });
+      for (const [x, draw] of marks) { within(x); draw(); }
       g.restore();
       // the tags last, over the dark, each once its light is open
       lit.forEach((x, i) => {

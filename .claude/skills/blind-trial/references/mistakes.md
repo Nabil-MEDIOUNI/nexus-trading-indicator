@@ -96,3 +96,4 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 61 | A candle that closed 0.11 over the one before, written down as inside | 1 (24 Dec) | Say the close and the other candle's high and low side by side before the word | by eye |
 | 62 | Two magnified boxes for two neighbour candles showed the same candles, one hid the chart, its pointer ran through candles | 1 (24 Dec) | Does any box or pointer lie on a candle while there is free room? | `e2e/chart-light.spec.js` (one box, Before on top), 24 Dec |
 | 63 | On a daily the pointer ran through the next candle's body, and the frames of two neighbours cut into each other | 2 (24 Dec) | On wide candles: do two frames touch, does a pointer cross a body? | `e2e/chart-light.spec.js` (wide candles), 24 Dec |
+| 64 | The light of one candle washed out the frame of the candle beside it | many (seen 24 Dec) | Does every lit thing wear its whole frame? | `e2e/chart-light.spec.js` (washes out), 24 Dec |

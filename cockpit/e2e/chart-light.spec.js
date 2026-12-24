@@ -110,6 +110,17 @@ test("two candles side by side share one magnified box, the older one is named B
 });
 
 // the training, 24 Dec 2026: on a daily the frames of two neighbours cut into each other, and a pointer ran through the next candle's body
+test("the light of one candle never washes out the frame of the one beside it", async ({ page }) => {
+  for (const on of [[{ on: "candle", back: 2 }, { on: "candle", back: 1 }], [{ on: "candle", back: 1 }, { on: "candle", back: 2 }]]) {
+    await show(page, on); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => { // how strong the frame's own colour stands on the middle of its foot
+      const cv = document.querySelector(".cv-light"), d = devicePixelRatio || 1, g = cv.getContext("2d"), L = ChartView.chart.light.tags.map((t) => t.lit);
+      return L.map((b) => { const p = g.getImageData(Math.round(((b.x1 + b.x2) / 2) * d) - 1, Math.round((b.y2 + 5) * d) - 3, 3, 7).data; let most = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - 103) < 30 && Math.abs(p[i + 1] - 58) < 30 && Math.abs(p[i + 2] - 183) < 30) most = Math.max(most, p[i + 3]); return most; });
+    });
+    expect(Math.min(...r), JSON.stringify(r)).toBeGreaterThan(150);
+  }
+});
+
 test("on wide candles two neighbours' frames never touch, the older is named Before, no pointer runs through a candle", async ({ page }) => {
   await page.evaluate(() => { const c = ChartView.chart, n = c.bars.length; c.chart.timeScale().setVisibleLogicalRange({ from: n - 32, to: n + 12 }); }); await page.waitForTimeout(400);
   for (let back = 1; back < 9; back++) {
