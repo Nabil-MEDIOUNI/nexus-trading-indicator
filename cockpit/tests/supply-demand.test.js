@@ -167,6 +167,16 @@ test("a run is no pause: two falling candles under his supply make none of their
   const g = Z.around(b, -1, b[calm.length + 14].time); assert.ok(g, "drop, pause, drop"); assert.equal(g.t, b[calm.length + 13].time);
 });
 
+// 24 Dec 2026: a long out of the 4H demand of 97.15 to 99.89, and the picture showed the daily one of 92.40 to 99.55 in its place
+test("a 4H zone price stands in is the zone of the picture, whole, up to 2.5 average candles", () => {
+  const H = 14400000, D = 86400000, c = (t, o, h, l, x) => ({ time: t, open: o, high: h, low: l, close: x }), h4 = [], T = Date.UTC(2020, 0, 6);
+  for (let i = 0; i < 30; i++) h4.push(c(T + i * H, 93, 93.6, 92.4, 93));
+  h4.push(c(T + 30 * H, 93, 98.6, 92.9, 98.5)); for (let i = 31; i < 36; i++) h4.push(c(T + i * H, 98.5, 99.89, 97.15, 98.6));
+  h4.push(c(T + 36 * H, 98.6, 103, 98.5, 102.9), c(T + 37 * H, 102.9, 104, 102, 103), c(T + 38 * H, 103, 103.2, 99.8, 99.88));
+  const seen = Z.zones ? Z.near({ "1w": [], "1d": [], "4h": h4, "1h": [] }, 99.88, { h4: 1.3, d1: 4 }) : null;
+  assert.ok(seen.held && seen.held.side === "demand", JSON.stringify(seen.held)); assert.equal(seen.held.hi, 99.89); assert.ok(seen.held.hi - seen.held.lo > 1.25 * 1.3);
+});
+
 test("held: the zone price came to stays, the way through it goes to the next one behind it, the other way leaves room (the trader, 24 Dec 2026)", () => {
   // "you keep stalling idk what you wait for": the picture was drawn anew every quarter of an hour, each time to another sliver of the same place
   let seed = 41; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);

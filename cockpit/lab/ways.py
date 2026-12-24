@@ -38,6 +38,10 @@ def faults(near, price, rows, draw=playground.way_legs):
         if not held["touched"] and last[3] <= held["hi"] and last[2] >= held["lo"]:
             out.append("the last candle is in the zone, the words say not in it yet")
     boxes = playground.picture_of(near)
+    # the 4H zone price stands in is on the chart, whole (24 Dec 2026: the zone of a trade made way for a bigger daily one)
+    here = near.get("here")
+    if here and here["tf"] == "4h" and here["hi"] - here["lo"] <= 2.5 * h4 and not any((z["lo"], z["hi"]) == (here["lo"], here["hi"]) for _, z, _ in boxes):  # fmt: skip
+        out.append("price stands in a 4H zone that is not drawn")
     for i, (side, z, mark) in enumerate(boxes):
         if not z["lo"] < z["hi"]:
             out.append("a zone without height")

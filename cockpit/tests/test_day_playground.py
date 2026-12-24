@@ -1448,6 +1448,21 @@ class HisZones(unittest.TestCase):
         # without a zone: half of the first leg back
         self.assertEqual([p for _, p in legs(100, 110)], [100, 106.2, 103.1, 110])
 
+    def test_words_of_before_go_when_the_replay_moves(self):
+        playground = tool()
+        seen = []
+        with (
+            unittest.mock.patch.object(playground.P, "say", side_effect=lambda i, t: seen.append(t)),
+            unittest.mock.patch.object(playground.P, "send_to", side_effect=lambda *a, **k: seen.append("moves") or {}),
+            unittest.mock.patch.object(playground.P, "await_page", return_value=True),
+            unittest.mock.patch.object(playground.P, "watched", return_value=False),
+        ):  # fmt: skip
+            playground.play_to({"id": "x", "moment": 0}, 900000)
+        self.assertEqual(seen, ["", "moves"])
+        start = 1704668400000  # a Monday, 00:00 Berlin
+        self.assertEqual(playground.said_at(start + 465 * 60000, start), "07:45")
+        self.assertEqual(playground.said_at(start - 60000, start), "Sun 23:59")
+
     def test_an_outline_across_a_box_goes(self):
         playground = tool()
         got = playground.picture_of(self.near())

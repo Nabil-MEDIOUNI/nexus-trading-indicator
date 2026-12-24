@@ -125,6 +125,12 @@ def clock(ms, start):
     return f"d{n:+d} {when.strftime('%a %H:%M')}"
 
 
+def said_at(ms, start):
+    """The same for his eyes: "07:45", with the weekday when it is another day."""
+    day, week, hour = clock(ms, start).split()
+    return hour if day == "d+0" else f"{week} {hour}"
+
+
 def _at(day, hour, minute):
     return int(
         datetime.datetime(
@@ -1411,7 +1417,10 @@ def tell_zones(w, near, price, pause=0, full=False):
             and near["here"]["tf"] in of
             and any(z is near["here"] for _, z in got)
         ):
-            what += f", and price stands in the {near['here']['side']}"
+            z = near[
+                "here"
+            ]  # by its whole name and edges: a weekly one is told on a school day's daily, where its box is not seen
+            what += f", and price stands in a big {NAMES.get(z['tf'], z['tf'].upper()).lower() if z['tf'] != '4h' else '4H'} {z['side']}, {z['lo']:.2f} to {z['hi']:.2f}"  # fmt: skip
         tell(w, f"{name}: {what}.")
         time.sleep(pause if P.watched() else 0)
 
@@ -1972,7 +1981,7 @@ def draw_story(w, e, bars):
     line([{"t": low[0], "p": low[3 if down else 2]}, e["point"], {"t": now, "p": bars[tf][-1][4]}], color=GLOW, width=10)  # fmt: skip
     tell(w, f"The V: in fast, out fast. Its point is {e['point']['p']:.2f}." if e["facts"]["leg"] >= 2 else f"The turn: its point is {e['point']['p']:.2f}.")  # fmt: skip
     line([{"t": e["choch"]["from"], "p": e["choch"]["level"]}, {"t": e["choch"]["t"], "p": e["choch"]["level"]}], color=GLOW, width=10)  # fmt: skip
-    tell(w, f"{tf} CHoCH {'down' if down else 'up'} at {clock(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
+    tell(w, f"{tf} CHoCH {'down' if down else 'up'} at {said_at(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
     if e["missing"]:
         print(f"Not ready: {', '.join(LACKS[x] for x in e['missing'])}.")
         tell(w, f"No {side} yet: {', '.join(LACKS[x] for x in e['missing'])}.")
@@ -1994,7 +2003,7 @@ def draw_story(w, e, bars):
         tell(w, f"No {side}: {no_order(e)}.")
     elif e["t"] != now:
         print(f"It was ready at {clock(e['t'], start)}: entry {o['entry']:.2f}, stop {o['stop']:.2f}, target {o['target']:.2f}, {o['r']:.2f}R.")  # fmt: skip
-        tell(w, f"The {side} was ready at {clock(e['t'], start)}, {o['r']:.1f}R.")
+        tell(w, f"The {side} was ready at {said_at(e['t'], start)}, {o['r']:.1f}R.")
     else:
         got = []
         put_pos(w, side, o["entry"], o["stop"], o["target"], got)
@@ -2336,6 +2345,7 @@ def cmd_watch(a):
 def play_to(w, to, pace=0):
     """He watches: the page plays there candle by candle. Without a page nobody waits."""
     if w["moment"] < to:
+        P.say(w["id"], "")  # what was said is of the moment before (24 Dec 2026)
         # 30 hours of 15m candles, the zones near price with them: he sees candles, not lines
         w.update(P.send_to(w["id"], to, "15m", WIDE * 15 * MIN, zones=True))
         shown(w)
@@ -2601,7 +2611,11 @@ def cmd_play(a):
             else "No trade: " + res.get("why", "")
         )
     to = min(-(-end // step) * step, max(out["last"], end))
-    P.send_to(w["id"], to, tf)
+    if script:  # the end told on the 15m, wide, the whole trade and its zones in it
+        many = max(wide(w, "15m"), (to - t) // (15 * MIN) + 60)
+        P.send_to(w["id"], to, "15m", many * 15 * MIN, zones=True)
+    else:
+        P.send_to(w["id"], to, tf)
     shown(w)
     ended = {"off": "Not filled by 22:00: the order is taken off.", "gone": "Price reached the target without us: no trade."}  # fmt: skip
     if kind in ("stop", "target"):

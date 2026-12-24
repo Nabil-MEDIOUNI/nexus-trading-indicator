@@ -178,7 +178,8 @@
   //             of the last days on that side, or one average day away (`open`), and it is said so
   //   Held      the zone price came to, stands in, or stands half an average 4H candle from, when it is small enough to act on: the question there is whether it holds or
   //             breaks. It stays, and the way through it goes to the next zone behind it (24 Dec 2026: with price at a zone the picture
-  //             was drawn anew every quarter of an hour, each time to a new sliver of the same place)
+  //             was drawn anew every quarter of an hour, each time to a new sliver of the same place). A 4H zone is acted on whole up to
+  //             BASE, as it is drawn: under TALL alone the zone of a trade made way for a bigger daily one (24 Dec 2026, 96 of 624 charts)
   //   Here      the tall 4H zone or higher price stands in now, or null: no side to go to, but what is around
   //   near(by, price, { h4, d1, held }) -> { supply: { box, magnet }, demand: { box, magnet }, held, here, goals: { A, B } }, h4 and d1
   //   the average candles, held { side, lo, hi, ... } the zone price came to when the caller knows it. goals: { p, tf, side, open }
@@ -187,7 +188,7 @@
     const higher = ["1d", "4h"].flatMap((tf) => open(by[tf] || [], price).filter((z) => z.dir && (tf === "4h" || z.hi - z.lo <= BASE * h4)));
     const gives = (z) => z.tf === "1h" && higher.some((x) => x.dir === z.dir && (z.dir === 1 ? z.lo - x.hi < ROOM * h4 && x.lo <= z.lo : x.lo - z.hi < ROOM * h4 && x.hi >= z.hi));
     const around = STEPS.toReversed().flatMap((tf) => open(by[tf] || [], -Infinity).concat(open(by[tf] || [], Infinity)).map((z) => ({ ...z, tf, from: tf, side: z.dir === 1 ? "demand" : "supply", far: 0 }))).filter((z) => z.lo <= price && z.hi >= price && !gives(z));
-    const small = (z) => z.hi - z.lo <= TALL * h4, held = came || around.find((z) => z.tf === "4h" && small(z)) || around.find(small) || null, here = around.find((z) => z.tf !== "1h" && !small(z)) || null;
+    const small = (z) => z.hi - z.lo <= (z.tf === "4h" ? BASE : TALL) * h4, held = came || around.find((z) => z.tf === "4h" && small(z)) || around.find(small) || null, here = around.find((z) => z.tf !== "1h" && !small(z)) || null;
     // with a zone held: on both sides only what leaves room to it. Two slivers of one place are no two goals
     const beyond = (z) => !held || (held.side === "demand" ? (z.dir === 1 ? held.lo - z.hi >= ROOM * h4 : z.lo - held.hi >= ROOM * h4) : (z.dir === -1 ? z.lo - held.hi >= ROOM * h4 : held.lo - z.hi >= ROOM * h4));
     const all = STEPS.flatMap((tf) => open(by[tf] || [], price).map((z) => ({ ...z, tf, from: tf }))).filter((z) => z.far <= REACH * d1 && beyond(z) && !gives(z)), big = (z) => z.tf !== "1h", rank = (z) => STEPS.indexOf(z.tf);
