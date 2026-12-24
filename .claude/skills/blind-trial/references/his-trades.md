@@ -57,8 +57,8 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | Against the 4H, price is back at the line before the hour closed | The order may be set only after the hour closes, when price is still past the line. Not closed back four hours after the turn: over | Ours |
 | A quarter of the height: of which zone? | Of the place the turn stands in | Round 5, one chart turned on 0.41 against 0.4125 |
 | Price stands in a 4H supply and a 4H demand at once | Where the ENTRY stands counts, not price. No buy whose entry is inside the supply, no sell whose entry is inside the demand | Round 5 |
-| A new 4H zone in the way, closed an hour ago | It counts from the close that completed it. The nearest one is the target | Round 5: 0.28R, not 1.14R |
-| Visits before a zone was complete | Do not count | The script does so |
+| A new 4H zone in the way, closed an hour ago | It counts from the close that completed it: the 4H close by which price had also gone its half candle away. Before that it is no zone. The nearest one is the target | Round 5: 0.28R, not 1.14R |
+| Visits before a zone was complete | Do not count. A touch still running when it completes is the first visit. "An hour outside" is four closed 15m candles without a touch | The script does so |
 | A low or high made before the zone was complete | The zone does not carry that turn. It has to stand there first, and price comes to it after | Round 7: a sell from a high two hours older than its supply was stopped |
 | The night's turns: which price since then ends one? | Its order is the one it had at its own close: the line when that paid 1R. Price back there, or at its target, in the night: over. Never the half instead | Round 7: the script asked for the half |
 | The newest turn of the night stands in no place | Go back to the one before it, buy or sell, until one has a place | Round 7: both readers missed a sell of 06:15 behind a buy of 08:00 |
@@ -68,7 +68,7 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | A gap taller than 2.5 average candles | Is no place. The average is the one printed beside the third candle, the one that completed it | As the script |
 | The turn was too small at its first close, then price made a further dip | A new line and a new turn, measured again from the same high or low | Round 9: 1.92, then 3.0. Both readers and the script sold the second |
 | How far back is a zone looked for? | 200 candles of its timeframe | As `backbone.md` |
-| Several places hold the turn's low | A 4H one before a 1H one, then one price was in before one it only came near, then the one whose far edge is nearest. Another over it counts only when it ends a quarter of the height further or less | Rounds 14 and 15: the script had set a stop by a gap price never touched, while price stood in a 4H supply. Both readers read it this way, the script now does |
+| Several places hold the turn's low | A 4H one before a 1H one, also when price stood in the 1H one and only near the 4H one. Then one price was in before one it only came near, then the one whose far edge is nearest. Another over it counts only when it ends a quarter of the height further or less | Rounds 14 and 15: the script had set a stop by a gap price never touched, while price stood in a 4H supply. Both readers read it this way, the script now does |
 | A 4H turn | Looked for at every 4H close (`candles 4h` shows the times: 10:00, 14:00, 18:00 and 22:00 in summer, an hour earlier in winter), by the same shape in 4H candles | His Thursday trade. Rounds 7 and 8: no reader looked |
 | A 4H turn that changes the 4H's character (the first close against the arrow): what carries it? | Its last low before that close (for a sell its last high), not the low of the whole fall. The stop goes behind the whole 4H place it stood in or near. A 4H zone against it forbids nothing once price was back in it twice in the 24 hours before that last low or high. Every other turn keeps its rows here | His Thursday, the one example: last high 99.69, 4H supply 99.83 to 101.70, stop 101.57. The script now gives 98.33, 101.76, 93.91, his was 98.69, 101.57, 93.86 |
 | One close passes two bounces. Which is the line? | The newest one that passes the size rules | Round 10, as the script |
@@ -89,12 +89,12 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | An order waits and a turn closes the other way | The order stays: until it is filled, 22:00, or its target came first. One order at a time | As the script, round 16 |
 | A newer zone inside the place completed after the turn's low, at the turn's own close too | The place that stood at the low still carries the turn and its stop, while no wick went through its far edge | Round 16: the script fell back on a 1H gap and sold (-1R), the reader did not. The script now does the same |
 | The gap's near edge as an entry: which gap? | The newest one between the higher low and the close, its edge nearest to price | As the script |
-| Price was "beyond the line before": does an equal wick count? | No, it must be past it | As the script |
+| Price was "beyond the line before": does an equal wick count? | No, it must be past it. Before means before the turn's own low or high | As the script |
 | A new trade after a target the same day | Yes, by his account rules (5 a day, 3 a side). After a stop: no | His rules |
 | Which candles make yesterday? | The chart's daily candle, not midnight Berlin | The chart's own line |
 | One strong candle, then the drop out of it | A zone: that whole candle, wicks included | His weekly supply: the candle before the drop counted down to its low |
 | How old may a zone be? | Any age within the last 200 candles of its timeframe, while no wick went through its far edge | Ours. The script had no limit until round 18 |
-| When is a gap over? | When a candle of its own timeframe closes past its far edge. Filled to the edge, or a wick past it: it still stands | As the script |
+| When is a gap over? | When a candle of its own timeframe closes past its far edge. Filled to the edge, or a wick past it: it still stands, but it carries no turn whose own low or high went through it. A later turn may use it | As the script |
 | How far past yesterday's high or low is "taken"? | Any wick past it, 0.02 too | As the script |
 | No 4H zone and no 4H swing left to aim at | No trade. Never another level instead | As the script, round 18 |
 | A 4H turn that closed at 21:00 or 22:00 the evening before | Its order ends that evening. Only turns closed after 22:00 are read again at 08:00 | As the script, round 18 |
@@ -107,7 +107,7 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | Against the 4H? | Only when the turn's own low or high went past yesterday's, and the 1H closed back. A wick earlier that day, from another low or high, does not count | Ours. Chart 6 was such a one, both readers left the others out |
 | 4H and daily differ. Which leads? | The 4H | Ours |
 | The line | The high of a bounce, on a candle after the low's own: higher than the candle after it, and no lower than the one before it. Several: the newest one that passes the sizes and that no close went over until now. A wick over it ends nothing and moves nothing | As the script. Round 14: "a wick moves it up" stood here against round 10's row, two lines came of it (98.96 and 98.59) |
-| The higher low | Has a candle of its own, after the bounce and before the close. It stays over the low the bounce itself began from, not only over the big low | Ours, fits both selections. Round 17: 97.26 went under 97.29, so price still made lower lows |
+| The higher low | Has a candle of its own, after the bounce and before the close. It stays over the low the bounce itself began from, not only over the big low. An equal low fails | Ours, fits both selections. Round 17: 97.26 went under 97.29, so price still made lower lows |
 | How big must the last bounce be by itself? | One average candle, from the low it began at to the line. The two average candles are measured from the big low | As the script, his selections pass. Rounds 17 and 18: the page did not say it |
 | No 4H zone within two daily ranges, or price inside one | The newest 4H swing high or low (one candle each side, `backbone.md`) that no wick went past since. It must stand within two daily ranges of the entry too (twice the average daily candle), else no trade, never an older one instead. Inside an opposite 4H zone: no trade that way | Ours |
 | When does a trade close? | At its stop or its target, any day later. Only the entry belongs to 08:00 to 22:00 | His word, 23 Dec: "closing is only when hits TP/SL" |

@@ -30,6 +30,7 @@ trade is a fine answer.
 **Setup.** Your desk N is http://localhost:119N. Its folder stands in front of EVERY command, else the command moves the trader's own chart:
 `export NEXUS_JOURNAL_DIR='<the folder in your prompt>'; python cockpit/tools/playground.py ...` (Git Bash, from the repo). Load the Chrome tools
 once, make your own tab, close it at the end. A helper that only shortens the commands is allowed, inside your desk's own folder, never in `/tmp`: two readers of rounds 17 and 18 shared one file there and read each other's desk.
+Look at the picture at every turn you log, and once at the daily, the 4H and the 1H before 08:00: the eye reads, the numbers check it (round 19 judged mostly from numbers).
 Never touch another tab or any page of localhost:1111.
 For each chart: `deal again ID` prints an address. Open it on your port, wait 4 seconds, only then `go 08:00 --tf 4h`.
 
