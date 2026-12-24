@@ -20,7 +20,7 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 ## Where it stands (change this line at each step)
 
 24 December 2026, 00:35: **the backbone comes first** (his word, message 149, and the critic's): [backbone.md](backbone.md), each concept drilled alone against a
-checked key, step by step. No whole day round before steps 1 to 5 there have passed. Step 1 passed: candle, extremes, gap, zone, break. Running since 01:22: step 2, `draw`, a second time on desk 2 (18 of 20 the first time). Step 3 passed (levels, session, ema). Running since 01:25: step 4, `topdown`, on desk 1, 10 questions a reader. The full browser run goes too, so no code of the desk is changed meanwhile. Resume: `drill.py score` on each desk, the table "Results" there.
+checked key, step by step. No whole day round before steps 1 to 5 there have passed. Step 1 passed: candle, extremes, gap, zone, break. Step 2 passed (`draw`, 19 of 20 the second time). Step 3 passed (levels, session, ema). Running since 01:25: step 4, `topdown`, on desk 1, 10 questions a reader. The full browser run goes too, so no code of the desk is changed meanwhile. Resume: `drill.py score` on each desk, the table "Results" there.
 
 ## When (Berlin time, written 23 December 2026, 23:09. Every update to him ends with this, corrected)
 

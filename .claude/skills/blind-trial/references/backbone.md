@@ -62,7 +62,7 @@ Look at every three in a row from the newest back, both ways up and down: the fi
    Check every close against both edges as they stand by then: each wick of the pause moves them. The far edge starts at the far wick of the candle that came in, so the very next close can already end it.
 4. It counts once price went half an average candle (`ask` says how big) away from the near edge. The leaving
    candle's own wick counts, and the newest closed candle may be the one that leaves. A zone taller than 2.5 average candles is none.
-5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it and has itself gone its half candle. Once over, it stays over.
+5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it and has itself gone its half candle. Look for tiny ones too: one candle and the next can be enough. Once over, it stays over.
 Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price, both from the last 200 closed candles.
 Many a miss was a nearer one not seen: go back from the newest candle, and ask at each strong close which pause it left. Price may stand inside. `null` when there is none.
 
@@ -108,6 +108,9 @@ starts it is running, though its box comes with its first closed candle. `last`:
 | 24 Dec, 01:25 | levels | 7 | 20 of 20 | 20 of 20 | **Passed**, on 1H only |
 | 24 Dec, 01:25 | session | 7 | 19 of 20 | 20 of 20 | **Passed**. By eye a BOS line taken for a box's edge |
 | 24 Dec, 01:25 | ema | 7 | 20 of 20 | 20 of 20 | **Passed**, but price between the two never came up |
+| 24 Dec, 01:33 | draw | 8 | | 19 of 20 | **Passed**. A tiny newer supply inside the drawn one not seen (1H). No C mark on a candle in any picture |
+
+**Step 2, drawing, is passed**: 15m 9, 1H 7, 4H 4 questions.
 
 **Step 3, Nexus, is passed**, with what stands in the table. Nexus and the candles agreed on every level and session.
 
@@ -121,4 +124,5 @@ starts it is running, though its box comes with its first closed candle. `last`:
 - A close past the far edge not seen, so a pause taken that had already ended (zone, 15m).
 - The leaving candle's own wick left out of the far edge (zone, 4H).
 - A small swing low not seen, twice (break, 15m): once the line was wrong, once the kind.
+- A tiny newer zone inside the older one not seen, so the older one drawn though it was over (draw, 1H).
 - An old swing high taken after the same close had made a newer one known (break, 4H).

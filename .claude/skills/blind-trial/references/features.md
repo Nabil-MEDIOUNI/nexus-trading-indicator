@@ -157,7 +157,8 @@ Everything else it prints (a split bias, price inside a place, the hour) is look
 | Looked at only: price inside a demand, up | 3,502 | 49.0% | 52.3% | minus 3.3 | minus 2.6 |
 
 So the last break of the daily and the 4H together do not tell where price goes first, and standing in a demand does not either. A good top down reading is needed to know the places. By itself it is
-no reason for a trade. What is left to find is an event at a place that changes the odds: the sweep, the close back, the hour, the news, what he sees. Each is asked this same way, one at a time, its bar written first.
+no reason for a trade. What is left to find is an event at a place that changes the odds. The sweep and the close back are not among the open ones: they were counted many times (the section "A or B at a level" here, and the sweep rows of
+TRIED.md) and changed nothing. Before any event is asked this way, look it up there first, and write its bar before the run.
 
 ## The way as coded, one trade at a time (24 December 2026, 00:52)
 
