@@ -138,7 +138,7 @@ One trade at a time at 2R: 178 trades in 151 weeks, +0.177R, better by 0.086R (t
 **Verdict: on hold.** About 36 versions were read, and the best t is 2.2. The card's version did nothing beyond chance since 2022. The Check weeks are not spent on it, and 3R is not
 taken instead because it looks best here: that would be choosing by the result. It may come back as one part of a setup, never as the setup.
 
-## Which of the two places first? (written 24 December 2026, 01:32, before the count ran)
+## Which of the two places first? (written 24 December 2026, 01:26, before the count ran)
 
 The question under A and B: price stands between a clean place over it and one under it (`topdown` in [backbone.md](backbone.md)). Without any edge the nearer one comes first exactly as often as the
 distances say: the way up first with the chance (distance down) / (distance up + distance down). `node cockpit/lab/ways-count.js` asks it at 08:00, 12:00, 16:00 and 20:00 Berlin, Monday to Friday, on the 151
