@@ -150,6 +150,16 @@ test("the higher timeframe gives the place: with a 4H zone or gap at the low, th
   assert.ok(seen > 3, `${seen} seen`);
 });
 
+// rounds 14 and 15 (24 Dec 2026): price stood in a 4H supply, and the stop was set by a gap beside it that price never touched
+test("a place price was in comes before one it only stood near", () => {
+  let seen = 0;
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.place && x.dir === 1)) {
+    const big = W.pauses(b["4h"], H4).filter((z) => z.dir === 1 && z.knownAt <= e.lowAt && (z.brokenAt === null || z.brokenAt > e.t) && e.low <= z.hi && e.low >= z.lo);
+    if (big.length) { seen++; assert.ok(e.place.entered, `the low ${e.low} stood in ${big[0].lo} to ${big[0].hi}, the place was ${e.place.lo} to ${e.place.hi}`); }
+  }
+  assert.ok(seen > 3, `${seen} seen`);
+});
+
 test("no order stands inside a 4H zone against it, however often price was there", () => {
   for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order && !x.whole)) for (const z of W.pauses(b["4h"], H4)) {
     const stands = z.dir !== e.dir && z.knownAt <= e.t && (z.brokenAt === null || z.brokenAt > e.t);

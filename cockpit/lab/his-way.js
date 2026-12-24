@@ -135,11 +135,12 @@ function buys(bars, from, use) {
     return { tf, t, whole, topAt: b[x.top].time, top: b[x.top].high, lowAt: b[at].time, low: b[at].low, higherLow: b[x.higher].low, line: x.line, high, gap };
   }
 
-  // the place that carries the turn, or null. His word: the higher timeframe gives the place, so a 4H one comes before a 1H one. A place
+  // the place that carries the turn, or null. His word: the higher timeframe gives the place, so a 4H one comes before a 1H one, then one
+  // price was in before one it only stood near: the stop belongs behind what price is in (rounds 14 and 15, 24 Dec 2026). A place
   // the low went through carries nothing (round 4). One that lies over it and ends a little further makes it longer
   function placeOf(turn, t) {
     const off = use.near * atr["4h"][C.count(bars["4h"], TF["4h"], t) - 1];
-    const there = places.filter((p) => p.knownAt <= turn.lowAt && standing(p, t)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || b.lo - a.lo)[0];
+    const there = places.filter((p) => p.knownAt <= turn.lowAt && standing(p, t)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || (turn.low <= b.hi) - (turn.low <= a.hi) || b.lo - a.lo)[0];
     if (!first) return null;
     const lo = Math.max(...there.filter((p) => p.hi > first.lo && p.hi <= first.hi && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
     return { tf: first.tf, what: first.what, lo: lo === -Infinity ? first.lo : lo, hi: first.hi, entered: turn.low <= first.hi };
