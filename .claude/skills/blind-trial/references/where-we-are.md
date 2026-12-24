@@ -89,5 +89,6 @@ sentence.
    charts, A loses, and B entered at once is the candidate for a trial, on his word.
 10. **Now (23 December, night): learn how HE trades, exactly.** "we need accuracy and no mistakes. and setting SL and TP and where to
    enter need to be mastered", and no counts on other days for now. Read `his-trades.md`: his entry, stop and target measured from his
-   own drawings. School chart 6 (`35316ee05a`, Wed 19:00) holds the order drawn his way: 98.78, stop 97.65, target 100.98. His word on
-   it is the next step. Then chart 7, read for a reversal, a continuation and a retracement (`legs.md`), each order by his rules.
+   own drawings. School chart 6 (`35316ee05a`, Wed 19:00) holds the order drawn his way: 98.78, stop 97.65, target 100.98. That was the
+   way there. He is not asked (24 December): what only he knows stays open.
+11. **Now (24 December): the backbone passed, whole days run.** The one resume point is "Where it stands" in `training.md`. Start there.

@@ -160,6 +160,19 @@ Proposed to him: the stop behind the turn's own high or low. Until his word the 
 | The answer "1R or more" agreed on 13 of 17 with either stop | The turn's own stop is one version to count, no cure |
 | Two more positions of his stand on another playground day | Checked in the session record: Claude drew both, on 23 December at 15:41 and 15:47, on a day that was not blind. The short lost 1R, the long was the lesson after it. Neither is his, so they are no examples of his way |
 
+## The prompter's list after round 9 (24 December 2026, a fresh agent, read only)
+
+| It found | Done |
+|---|---|
+| His clean setup of 21 December was coded, stopped half way and never counted | Counted at 04:39: none of its four ways passes (`features.md`) |
+| Four of the seven equal days are days both left out, only three are the same order | True. Equal orders and equal skips are counted apart from round 10 on |
+| `where-we-are.md` still waited for his word, `docs/lab-facts.md` still gave a withdrawn reason | Corrected |
+| The script misses the stop of his Thursday 4H short, one of his only two trades | Open, next |
+| Reader rounds that polish wording cost much and prove no money | One reader against the script from now on, not two |
+| The turn when line, gap and half meet was never counted, though he said "it'll be perfect" | Open: next count |
+| The second turn at a 4H place, after the first one's low was passed | Open: the count after |
+| The break after a failed turn at a 4H place | Open |
+
 ## Open
 
 - The chart, seen by readers on 24 December: BOS and ChoCH names cover candles, session edges and EMA ends on 15m and 1H. New York Lunch is nearly white. A window made narrow leaves the candles at its left edge (390 px).

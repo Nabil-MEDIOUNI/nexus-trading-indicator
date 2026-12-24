@@ -26,8 +26,8 @@ to be a system.
 ## What held as fact
 
 - The killzones differ in speed: New York AM moves 1.43 times the day's average.
-- A stop beyond the swept level beats a stop at it. Of 164 losers in one setup, 103 went on to reach the target after
-  the stop.
+- A stop beyond the swept level beats a stop at it. Withdrawn as a reason: "of 164 losers in one setup, 103 went on to
+  reach the target after the stop" (63 in 100). Random trades with the same stop do so just as often (63 in 100), so it says nothing about the stop.
 - A market (stop) order at the level keeps the edge that a limit order back into the range loses. Limit fills read
   -0.09R to -0.375R.
 - Coins move with BTC at once. More coins add trades on the same moves, not new edges.

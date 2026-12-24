@@ -208,3 +208,15 @@ trade the continuation", "What's important is waiting for the confirmation. Then
   0R and better than random by t 1.65. Only then the gate for the Check weeks.
 - **Killed by** missing any of these. No version is changed after its number is seen.
 - Who loses to it, if it works: whoever chases the 4H move at its end, and on the way back whoever takes the return for a reversal.
+
+**Counted, 24 December, 04:39. None of the four passes, so the second half stays closed.**
+
+| Way, first half | With the confirmation | Better than random by | Without waiting |
+|---|---|---|---|
+| 4H, back to the level, gap or half | -0.117R on 185 | -0.100R (t -0.9) | -0.011R on 487 |
+| 4H, the continuation | +0.006R on 689 | +0.004R (t 0.1) | unfit: stops of nearly nothing beside the entry give single results of many R |
+| Daily, back | -0.260R on 51 (under 100) | -0.265R (t -1.5) | -0.120R on 132 |
+| Daily, the continuation | -0.077R on 139 | -0.020R (t -0.1) | +0.103R on 288 (t 0.6) |
+
+Waiting for the lower timeframe's change of character did not pay on any way that can be compared. A coin for each side gives +0.005R (t 0.0), so the count is
+sound. Not tried again in this form.
