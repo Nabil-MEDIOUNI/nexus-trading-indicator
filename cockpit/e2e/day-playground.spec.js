@@ -168,6 +168,23 @@ test("a box's name stands beside the Nexus table and in the part of the box that
   expect((await (await page.request.get(`${app.url}/api/playground/drawings?id=${BLIND_ID}`)).json()).skill[0].vis).toEqual({ "4h": false });
 });
 
+test("the names of A and B stand beside their last leg, off the target's edge, the C after the name and never on a candle", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5);
+  const at = await page.evaluate(() => { const c = ChartView.chart, b = c.bars.slice(-40); return { now: c.moment(), step: b.at(-1).time - b.at(-2).time, price: b.at(-1).close, high: Math.max(...b.map((x) => x.high)), low: Math.min(...b.map((x) => x.low)) }; });
+  const way = (name, words, end) => ({ id: `skill-${name}`, tool: "path", at: at.now, seen: at.now, locked: true, template: null, way: name, style: { text: `${name}. ${words}` }, points: [[0, at.price], [8, (at.price + end) / 2], [12, at.price + (end - at.price) / 3], [24, end]].map(([n, p]) => ({ t: at.now + n * at.step, p })) });
+  const dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [way("A", "the place holds", at.high), way("B", "the place breaks", at.low)] }));
+  await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((d) => d.way).length), { timeout: 5000 }).toBe(2);
+  await page.evaluate(() => { window.__said = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { window.__said.push({ s: String(s), x, y, w: this.measureText(s).width }); return f.call(this, s, x, y); }; });
+  const chart = await page.locator("#cvChart").boundingBox(); await page.mouse.move(chart.x + 200, chart.y + 300); await page.mouse.move(chart.x + 240, chart.y + 320); await page.waitForTimeout(200);
+  if (process.env.NEXUS_SHOTS) await page.screenshot({ path: `${process.env.NEXUS_SHOTS}/two-ways.png` });
+  const seen = await page.evaluate(() => { const c = ChartView.chart, all = window.__said, last = c.xFree(c.bars.at(-1).time, true); return ChartView.tools.list.filter((d) => d.way).map((d) => { const e = d.points.at(-1), n = all.findLast((q) => q.s === d.style.text); return { way: d.way, last, end: { x: c.xOf(e.t), y: c.series.priceToCoordinate(e.p) }, n, marks: all.filter((q) => q.s === "C").slice(-2) }; }); });
+  for (const { way: name, last, end, n, marks } of seen) {
+    expect(n, name).toBeTruthy(); expect(n.x).toBeGreaterThan(end.x); expect(name === "A" ? n.y - end.y : end.y - n.y).toBeGreaterThan(8);
+    const c = marks.find((m) => Math.abs(m.y - n.y) < 3); expect(c, `the C of ${name}`).toBeTruthy(); expect(c.x - 8).toBeGreaterThan(n.x + n.w); expect(c.x - 8).toBeGreaterThan(last);
+  }
+});
+
 test("the page says where he is, and his drawings stay with the day", async ({ page, app }) => {
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");

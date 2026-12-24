@@ -98,9 +98,12 @@ Before you settle on a 1H place, go through every 1H close since its leaving can
 3. **B, the place breaks:** price goes through and on to the clean place behind it. In a demand to the high of `below`, in a supply to the low of `above`.
 4. A way counts only when it pays 1R or more, else it is `null`, as it is with no clean place. For A the risk runs from price to the far edge of the place, the reward from price to the target. For B the risk is the height of the place, the reward runs
    from the far edge to the target. (The far edge of a demand is its low, of a supply its high.)
+   A zone is over, or has gone its half candle, only by closed candles of its own timeframe, even when a lower timeframe or the open candle is already past. Equal edges touch.
 5. `turn`: did the 15m turn there already? Yes when its newest **break** goes A's way (up in a demand, down in a supply) and came after the last 15m close outside the place. That is what starts A. No in every other case.
 
 What ends each, to say beside the drawing: a 15m close past the far edge ends A and starts B. A 15m close back past the near edge ends B. Neither way is preferred: the event decides.
+
+While `turn` is no, A only waits: name it "A. waits for the turn". When it is yes, "A. the place holds". With B `null` say in words what ends A.
 
 Drawn: the place and the two targets as `places`, then `ways` from swing to swing, a leg, a smaller way back, a leg to the target's near edge, only for a way that counts.
 `show '{"ways": [["A", "the place holds", [6, PRICE], [10, PRICE], [22, PRICE]], ["B", "the place breaks", [6, PRICE], [10, PRICE], [22, PRICE]]]}'` (candles ahead, price). It refuses what would be hard to read and says why.
@@ -126,6 +129,7 @@ Drawn: the place and the two targets as `places`, then `ways` from swing to swin
 | 24 Dec, 01:33 | draw | 8 | | 19 of 20 | **Passed**. A tiny newer supply inside the drawn one not seen (1H). No C mark on a candle in any picture |
 | 24 Dec, 01:37 | topdown | 9 | 0 of 10 | 6 of 10 | Not passed. Daily, 4H and bias right 10 of 10. Three slips on small 1H zones, one on the 4H's average candle, which `ask` did not print. In 4 of 10 a target touched the place price stood in: left out from now on |
 | 24 Dec, 01:59 | topdown | 10 | 0 of 20 | 20 of 20 | **Passed** on 20 days. By eye the directions 15 and 17 of 20, the edges never: the numbers settle every place |
+| 24 Dec, 02:24 | ways | 11 | 4 of 20 | 20 of 20 | **Not counted as passed.** No place in 12, B never, the turn never: left to chance the questions tested half of the words. Now every kind is dealt. In 5 of 5 drawings the name of A lay on the target's edge: moved |
 
 **Step 4, top down, is passed.** What the reader found weak for trading, open for step 5: a target 0.04 away, one 0.21 tall, one 9 percent away, and no place on the side of the bias.
 

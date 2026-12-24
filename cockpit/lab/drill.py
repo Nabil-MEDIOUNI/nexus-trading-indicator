@@ -142,6 +142,36 @@ def settled(s):
     return None
 
 
+WAYS = {"none": 2, "poor": 2, "a": 4, "b": 6, "turned": 6}  # how often a ways question is of each kind: left to chance, 20 questions held no B and no turn (24 Dec 2026)  # fmt: skip
+
+
+def kinds(key):
+    """What a ways question has in it."""
+    if not key["place"]:
+        return {"none"}
+    got = {k for k in ("a", "b") if key[k] is not None} or {"poor"}
+    return got | ({"turned"} if key["turn"] == "yes" else set())
+
+
+def next_kind(rows, rnd):
+    """The kind that lies furthest behind its share of the ways questions answered so far."""
+    had = [kinds(r["key"]) for r in rows if r["concept"] == "ways"]
+    return min(WAYS, key=lambda k: (sum(k in h for h in had) / WAYS[k], rnd.random()))
+
+
+def look_for(want, rnd, days=60):
+    """(day, moment, its key) of a clear ways question that has `want` in it."""
+    for _ in range(days):
+        got = G.P.day("random", school=True)
+        start = G.blind_days.start(G.blind_days.one(got["id"]))
+        for q in rnd.sample(range(8 * 4, 22 * 4), 12):
+            s = {"id": got["id"], "concept": "ways", "tf": "15m", "moment": start + q * 15 * G.MIN}  # fmt: skip
+            key = key_of(s)["key"]
+            if key["place"] != "several" and want in kinds(key) and (k := settled(s)):
+                return got, s["moment"], k
+    raise SystemExit("No clear question found. Ask again.")
+
+
 def ask(concept):
     s = _state()
     if s.get("open"):
@@ -149,6 +179,10 @@ def ask(concept):
     if concept not in CONCEPTS:
         raise SystemExit(f"One of: {', '.join(CONCEPTS)}.")
     rnd = random.SystemRandom()
+    if concept == "ways":
+        got, moment, k = look_for(next_kind(_rows(), rnd), rnd)
+        s = {"id": got["id"], "href": got["href"], "asked": [], "concept": concept, "tf": "15m", "moment": moment, "eye": None}  # fmt: skip
+        return put(s, k)
     if not isinstance(s.get("asked"), list) or not frames_left(concept, s["asked"]):
         got = G.P.day("random", school=True)
         s = {"id": got["id"], "href": got["href"], "asked": []}
@@ -159,14 +193,18 @@ def ask(concept):
         at = start + rnd.randrange(8 * 60, 22 * 60) * G.MIN
         s |= {"concept": concept, "tf": tf, "moment": at // step * step, "eye": None}
         k = settled(s)
-        # price stands in no place more often than in one: most of those moments are passed over, or "nothing" would be a good guess
-        if k and concept == "ways" and not k["key"]["place"] and rnd.random() < 0.75:
-            continue
         if k:
             break
     else:
         _state({"id": None})
         raise SystemExit("This day holds no clear question. Ask again.")
+    put(s, k)
+
+
+def put(s, k):
+    """The question on the desk: its moment, its timeframe, Claude's old drawings gone."""
+    concept, tf, step = s["concept"], s["tf"], G.TF_MIN[s["tf"]] * G.MIN
+    start = G.blind_days.start(G.blind_days.one(s["id"]))
     s |= {"open": True, "asked": [*s["asked"], [concept, tf]]}
     old = [d for d in G.P.drawings(s["id"])["skill"] if d.get("was")]
     G.P.save_skill(s["id"], old)
@@ -241,12 +279,18 @@ def say(text):
         print(f"By eye: {'right' if row['eye_right'] else 'wrong in ' + ', '.join(row['eye_wrong'])}.")  # fmt: skip
 
 
-def score():
+def _rows():
     try:
         with open(_path("drills.jsonl"), encoding="utf-8") as f:
-            rows = [json.loads(line) for line in f]
+            return [json.loads(line) for line in f]
     except FileNotFoundError:
-        raise SystemExit("No drill was answered yet.") from None
+        return []
+
+
+def score():
+    rows = _rows()
+    if not rows:
+        raise SystemExit("No drill was answered yet.")
     for c in CONCEPTS:
         l = [r for r in rows if r["concept"] == c]  # noqa: E741
         if l:

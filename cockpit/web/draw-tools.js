@@ -658,7 +658,8 @@ const DrawTools = (function () {
       if (g && S.meets({ x, y, w: 18, h: 16 }, { left: g.left - o.left, right: g.right - o.left, top: g.top - o.top, bottom: g.bottom - o.top })) x = g.right - o.left + 6;
       // a named zone: beside its name at the far end, where no candle stands. At its first candle it hid the ones that left it
       // (a reader's pictures, 24 Dec 2026: 11 of 17 demands)
-      const n = d.tool === "rect" && d.style.text && nameAt.get(d);
+      const n = (d.tool === "rect" || d.way) && d.style.text && nameAt.get(d);
+      if (n && d.way) { ctx.save(); S.mark(ctx, "C", n.x + n.w + 6, n.y - 8, S.CLAUDE); ctx.restore(); return; } // a way starts at the newest candle: its mark goes with the name
       if (n && n.x - n.w - 22 > Math.min(...P.map((v) => v.x))) { ctx.save(); S.mark(ctx, "C", n.x - n.w - 20, n.y - 8, S.CLAUDE); ctx.restore(); return; }
       ctx.save(); S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
     }
@@ -737,6 +738,8 @@ const DrawTools = (function () {
           for (const q of P) { ctx.moveTo(q.x, q.y - 5); ctx.lineTo(q.x, q.y + 5); }
           ctx.stroke();
           if (s.text) text(ctx, s.text, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 9, s.textColor || s.color, s.fontSize || 11, "center", "middle");
+        } else if (s.text && d.way && P.length > 1) { // A or B: its name on the side its last leg came from, never on the target's edge the leg ends at (5 of 5 pictures, 24 Dec 2026)
+          const q = P[P.length - 1], y = q.y + (P[P.length - 2].y > q.y ? 12 : -12), size = s.fontSize || 12; text(ctx, s.text, q.x + 6, y, s.textColor || s.color, size, "left", "middle"); nameAt.set(d, { x: q.x + 6, y, w: ctx.measureText(s.text).width });
         } else if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
       } else if (d.tool === "rect") {
         const a = P[0], b = P[1] || hover || a, x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);

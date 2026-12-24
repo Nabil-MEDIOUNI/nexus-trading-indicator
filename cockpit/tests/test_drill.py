@@ -1,6 +1,7 @@
 """The backbone drills (lab/drill.py): how an answer is graded. The key itself is tested in lab/tests/drill.test.js."""
 
 import os
+import random
 import sys
 import unittest
 
@@ -50,6 +51,28 @@ class Grade(unittest.TestCase):
         self.assertTrue(D.apart({"demand": None, "supply": z(12, 11)}, 1))
         self.assertFalse(D.apart({"demand": z(10, 9), "supply": z(11, 10)}, 1.2))
         self.assertFalse(D.apart({"demand": z(11.5, 9), "supply": z(12, 11)}, 1))
+
+    def test_what_a_question_of_the_two_ways_has_in_it(self):
+        at = {"place": {"tf": "4h"}, "a": None, "b": None, "turn": "no"}
+        self.assertEqual(D.kinds({**at, "place": None}), {"none"})
+        self.assertEqual(D.kinds(at), {"poor"})
+        self.assertEqual(D.kinds({**at, "b": 9.0, "turn": "yes"}), {"b", "turned"})
+        self.assertEqual(D.kinds({**at, "a": 9.0, "b": 8.0}), {"a", "b"})
+
+    def test_twenty_questions_of_the_two_ways_hold_every_kind(self):
+        rnd, rows = random.Random(1), []
+        made = {
+            "none": (None, None, None, "no"),
+            "poor": (1, None, None, "no"),
+            "a": (1, 9, None, "no"),
+            "b": (1, None, 8, "no"),
+            "turned": (1, None, None, "yes"),
+        }
+        for _ in range(20):
+            key = dict(zip(("place", "a", "b", "turn"), made[D.next_kind(rows, rnd)], strict=True))  # fmt: skip
+            rows.append({"concept": "ways", "key": key})
+        seen = [k for r in rows for k in D.kinds(r["key"])]
+        self.assertTrue(all(seen.count(k) >= least for k, least in {"none": 1, "a": 3, "b": 4, "turned": 4}.items()), seen)  # fmt: skip
 
 
 if __name__ == "__main__":
