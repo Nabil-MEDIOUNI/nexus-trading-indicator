@@ -1,6 +1,24 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 23 December 2026.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 13:30.
+
+## Now: every concept on charts with him, no positions (his word, 24 December 2026)
+"let's first do examples of every concept first in charts togther without positions yet, let's make sure every aspect is well trainined."
+Concepts, their rules, sources and checks: [concepts.md](concepts.md). What went wrong before: [mistakes.md](mistakes.md).
+
+1. Liquidity and its V: **under way**. First example on his screen: school day b6a9e2715a, d-2 Mon 09:45, 15m. Asia low and last 4H low swept,
+   V, CHoCH up at 103.72, A and B at the 4H supply. Weak point: 0.01 under the Asia low. It stays until he says go on. Then a sweep that
+   fails (a run) and a turn that is no V.
+2. FVG, fib, supply and demand, structure (internal and swing), EMAs, sessions and levels, one at a time. Then the second sweep and CISD.
+
+- He watches the training desk http://localhost:1192. Its data: `C:/Users/nabil/.claude/jobs/cfa99a0e/desk/d2`. Set `NEXUS_JOURNAL_DIR` to it
+  before every `playground.py` command, or the command moves his own chart on 1111. Not running: `python
+  C:/Users/nabil/.claude/jobs/cfa99a0e/tmp/start_desk.py 2`. Both live in one session's folder and go when that session is deleted.
+- An example: `playground.py go "d-2 09:45" --tf 15m`, then `playground.py liquidity --lesson` (zones, A and B, the sweep, its V, no position).
+- After every change, all of them: `python cockpit/lab/shown.py` (his six trades, 4 found), `lab/ways.py`, `lab/truth.py`, `npm run test:lab`.
+- Open: his Thursday short is a 4H turn the 15m reader does not see, his Wednesday CHoCH is found under 1R, entry on an A or B leg itself, very
+  tall 4H zones, A runs out of the view when the next zone is far. `cockpit/web/style.css` has a change that is not Claude's (8 px under the
+  page): never commit or restore it, three look tests most likely fail from it.
 
 ## The point of it all
 His word, 23 December 2026: "we trying to build all the neccessary scripts that in snyc and order will untimately beconmes my
