@@ -143,6 +143,7 @@
           const one = Object.assign({}, it); merged.push(one); if (key) byPrice.set(key, one);
         }
         let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
+        const taken = this.owner.taken ? this.owner.taken() : []; // what the positions and the selected candles cover (draw-tools.js)
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of merged) {
@@ -162,7 +163,16 @@
             if (table === undefined) { const e = this.owner.chart ? document.getElementById("cvTable") : null, a = e && e.offsetWidth ? e.getBoundingClientRect() : null, o = a && this.owner.chart.chartElement().getBoundingClientRect(); table = a ? { left: a.left - o.left, right: a.right - o.left, top: a.top - o.top, bottom: a.bottom - o.top } : null; }
             if (table && y - h - 1 < table.bottom && y > table.top && left + w > table.left && left < table.right) left = table.left - w - 6;
           }
-          const top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
+          let top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
+          // a level's name goes past a position that covers it, its line with it. A swing's name goes over or under a letter
+          // (the trader, 24 Dec 2026: "nothing overlap the other in any capacity")
+          for (const b of taken) {
+            if (left >= b.x2 || left + w <= b.x1 || top >= b.y2 || top + h <= b.y1) continue;
+            if (!right) { if (b.y2 - b.y1 < 40) top = it.above ? b.y1 - h - 2 : b.y2 + 2; else if (x0 <= b.x1 + w) left = b.x1 - w - 3; continue; }
+            const to = b.x2 + 6; if (to + w > W / hr) continue; // no room past it (a phone): it stays on its light backing, never on the candles
+            if (!pinned) { const lw = lwOf(1), ly = crisp(Y(y), lw); ctx.strokeStyle = it.color; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(Math.round(X(x0)), ly); ctx.lineTo(Math.round(X(to - 4)), ly); ctx.stroke(); }
+            left = to;
+          }
           for (let k = 0; k < 8; k++) {
             const hitBox = placed.find((r) => left < r.x2 && left + w > r.x1 && top < r.y2 && top + h > r.y1);
             if (!hitBox) break;
@@ -171,7 +181,9 @@
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
           this.labelLayout.push({ text: it.text, left, right: left + w, top, bottom: top + h });
           if (it.bg) { ctx.fillStyle = it.bg; ctx.fillRect(Math.round(X(left - 3)), Math.round(Y(top - 1)), Math.round((w + 6) * hr), Math.round((h + 2) * vr)); ctx.fillStyle = it.color; }
-          ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(it.text, Math.round(X(left)), Math.round(Y(top + 1)));
+          ctx.textAlign = "left"; ctx.textBaseline = "top";
+          if (!it.bg) { ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 3 * hr; ctx.lineJoin = "round"; ctx.strokeText(it.text, Math.round(X(left)), Math.round(Y(top + 1))); } // read over a candle or an EMA
+          ctx.fillText(it.text, Math.round(X(left)), Math.round(Y(top + 1)));
           ctx.restore();
         }
       });

@@ -8,7 +8,7 @@
 //   prange, drange   from one price to another, from one candle to another
 //   select           a run of candles: from the open of the first to the close of the last (draw-tools.js spanOf)
 const DrawShapes = (function () {
-  const BLUE = "#2962ff", CLAUDE = "#7e57c2", FONT = '-apple-system, "Segoe UI", sans-serif';
+  const BLUE = "#2962ff", FONT = '-apple-system, "Segoe UI", sans-serif';
   const TEXT_MOST = 500, LABEL_MOST = 24, WIDE = 280; // characters of a text, of a selection's name, and the pixels a line of text may take
   const DEFAULTS = {
     trend: { color: "rgba(41, 98, 255, 1)", width: 2, dash: 0 },
@@ -230,13 +230,11 @@ const DrawShapes = (function () {
     for (let i = 0; i <= n; i++) { const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }; if (f.segs.some(([u, v]) => dist(p, u, v) <= px + (f.wide || 0)) || (f.small && within(p, f.room, 0))) return true; }
     return false;
   }
-  // a small mark beside a drawing: "C" says Claude drew it
-  function mark(ctx, words, x, y, color) { const s = { fontSize: 10, bold: true }, w = Math.max(16, Math.ceil(widthOf(s, words)) + 8), b = { x, y, w, h: 16 }; round(ctx, b, 8); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1; ctx.stroke(); write(ctx, words, x + w / 2, y + 8.5, s, "#ffffff", "center"); return w; }
 
   // the letters of the runs of candles: A to Z, then AA, AB. The first one no run on the chart has
   const letterAt = (n) => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
   function nextLetter(used) { const has = new Set(used); let n = 1; while (has.has(letterAt(n))) n++; return letterAt(n); }
   const nextNumber = (texts) => String(texts.reduce((m, t) => { const k = /^\d+/.exec(t || ""); return k ? Math.max(m, +k[0]) : m; }, 0) + 1);
-  return { DEFAULTS, FIELDS, NAMES, POINTS, HOW, KEYS, GROUPS, HINT, WIDTHS, STROKES, WRITTEN, ONE_TIP, SHIFTED, TEXT_MOST, LABEL_MOST, CLAUDE, FONT, toolOf, fontOf, linesOf, boxOf, pillOf, thin, straight, paint, form, hit, crosses, mark, dist, rulerLabel, meets, freeOf, letterAt, TOOL_NAMES, iconOf, nextLetter, nextNumber, has: (t) => t in POINTS };
+  return { DEFAULTS, FIELDS, NAMES, POINTS, HOW, KEYS, GROUPS, HINT, WIDTHS, STROKES, WRITTEN, ONE_TIP, SHIFTED, TEXT_MOST, LABEL_MOST, FONT, toolOf, fontOf, linesOf, boxOf, pillOf, thin, straight, paint, form, hit, crosses, dist, rulerLabel, meets, freeOf, letterAt, TOOL_NAMES, iconOf, nextLetter, nextNumber, has: (t) => t in POINTS };
 })();
 if (typeof module !== "undefined") module.exports = DrawShapes;

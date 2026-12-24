@@ -663,40 +663,24 @@ const DrawTools = (function () {
     // what one pane shows: its own drawings, the one being drawn there, the magnet's mark
     function paintPane(pane, ctx, size) {
       if (pane === "main" && selected && !drag) placeSoon(); // the chart moved or rescaled: the bar finds its place again
+      names = pane === "main" && nc.layer && !still ? (nc.layer.labelLayout || []).map((b) => ({ left: b.left - 2, right: b.right + 2, top: b.top, bottom: b.bottom })) : []; spots = new Map();
       inPane(pane, () => {
         if (stroke && stroke.tf !== nc.tf) dropHand(); // the timeframe changed under a stroke: it ends here, nothing of it is kept
+        for (const d of painted()) if (d.tool === "rect" && shownNow(d) && paneOf(d) === pane) { const q = boxName(ctx, d, pixelsOf(d), size); if (q) spots.set(d, q); }
         for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); if (erasing && erasing.gone.has(d.id)) ctx.globalAlpha = 0.25; if (still || partOf(ctx, size, d)) drawOne(ctx, size, d, !!selected && d.id === selected.id); ctx.restore(); }
         if (!still) for (const { d, t0 } of going) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - (performance.now() - t0) / FADE); drawOne(ctx, size, d, false); ctx.restore(); }
         if (tool === "select" && !draft && mouse && pane === "main" && nc.bars.length) hoverCandle(ctx);
         if (draft && paneOf(draft) === pane) drawOne(ctx, size, draft, true);
         if (writing && writing.fresh && paneOf(writing.d) === pane) drawOne(ctx, size, writing.d, false);
         if (writing) placeWriting();
-        for (const d of onPane()) if (shownNow(d) && paneOf(d) === pane) tagOne(ctx, size, d);
         if (snap && pane === "main") drawSnap(ctx, size);
       });
     }
     // the candle a click would start on
     const overCandles = (x) => { const s = nc.slotTime(x), b = nc.bars; return s != null && b.length > 0 && s >= b[0].time && s <= b[b.length - 1].time; }; // the room beside the candles holds none to mark
     function hoverCandle(ctx) { if (!overCandles(mouse.x)) return; const b = nc.barNear(mouse.x), x1 = nc.xFree(b.time, true), y1 = nc.series.priceToCoordinate(b.high), y2 = nc.series.priceToCoordinate(b.low); if (x1 == null || y1 == null) return; ctx.save(); ctx.fillStyle = "rgba(41, 98, 255, 0.12)"; ctx.fillRect(x1, y1 - 2, chart.timeScale().options().barSpacing, Math.max(2, y2 - y1) + 4); ctx.restore(); }
-    // Claude's drawings wear a small C, never taken for his own. In a picture made for Claude each drawing wears its number too,
-    // the one its line in the text has
+    // whose drawing it is: his menus and the clearing go by it. The chart shows no mark for it (the trader, 24 Dec 2026)
     const byClaude = (d) => /^skill-/.test(d.id) || d.by === "claude";
-    function tagOne(ctx, size, d) {
-      if (!byClaude(d) || (coming.has(d.id) && !still)) return;
-      const q = d.tool === "select" ? spanOf(d) : null, P = q ? [{ x: q.x1, y: q.y1 - 21 }] : pixelsOf(d).filter((v) => v.x != null && v.y != null); if (!P.length) return;
-      if (!inSight(d, size, q ? [{ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 }] : P)) return; // it left the chart, and its mark with it
-      const at = P.reduce((a, v) => (v.y < a.y ? v : a)), y = Math.max(2, Math.min(size.height - 18, at.y - (d.tool === "number" ? 40 : 21))); let x = Math.max(2, Math.min(size.width - 40, at.x + (q ? 24 : 5)));
-      const top = tableBox(); if (S.meets({ x, y, w: 44, h: 16 }, top)) x = Math.max(2, top.left - 50);
-      // a place that began left of the view: its mark stands after the legend, never on its words (23 Dec 2026)
-      const row = $("cvLegend"), g = cur === "main" && row && row.offsetWidth ? row.getBoundingClientRect() : null, o = g && el.getBoundingClientRect();
-      if (g && S.meets({ x, y, w: 18, h: 16 }, { left: g.left - o.left, right: g.right - o.left, top: g.top - o.top, bottom: g.bottom - o.top })) x = g.right - o.left + 6;
-      // a named zone: beside its name at the far end, where no candle stands. At its first candle it hid the ones that left it
-      // (a reader's pictures, 24 Dec 2026: 11 of 17 demands)
-      const n = (d.tool === "rect" || d.way) && d.style.text && nameAt.get(d);
-      if (n && d.way) { ctx.save(); S.mark(ctx, "C", n.x + n.w + 6, n.y - 8, S.CLAUDE); ctx.restore(); return; } // a way starts at the newest candle: its mark goes with the name
-      if (n && n.x - n.w - 22 > Math.min(...P.map((v) => v.x))) { ctx.save(); S.mark(ctx, "C", n.x - n.w - 20, n.y - 8, S.CLAUDE); ctx.restore(); return; }
-      ctx.save(); S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
-    }
     // whether any of a drawing is on its pane: a line across it, or the box of its points
     function inSight(d, size, P) {
       const xs = P.map((q) => q.x), ys = P.map((q) => q.y), wide = ["hline", "cross"].includes(d.tool), far = wide || d.tool === "horzray" || d.style.extendRight;
@@ -762,7 +746,7 @@ const DrawTools = (function () {
         // the text right aligned and centred on the line (horzLabelsAlign right, vertLabelsAlign middle); the price is on the price scale
         if (s.text) { ctx.font = `${s.bold ? "600 " : ""}${s.fontSize}px -apple-system, "Segoe UI", sans-serif`; const w = ctx.measureText(s.text).width; ctx.fillStyle = "#fff"; ctx.fillRect(size.width - 12 - w, P[0].y - s.fontSize / 2 - 1, w + 6, s.fontSize + 2); text(ctx, s.text, size.width - 9, P[0].y, s.textColor, s.fontSize, "right", "middle", s.bold); }
       } else if (d.tool === "path") {
-        ctx.strokeStyle = s.color; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
+        ctx.strokeStyle = s.color; ctx.lineWidth = s.width; if (s.width > 4) ctx.lineJoin = ctx.lineCap = "round"; ctx.setLineDash(dashOf(s.dash)); ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
         for (const q of P.slice(1)) ctx.lineTo(q.x, q.y);
         if (d === draft && hover) ctx.lineTo(hover.x, hover.y);
         ctx.stroke(); ctx.setLineDash([]);
@@ -772,16 +756,26 @@ const DrawTools = (function () {
           for (const q of P) { ctx.moveTo(q.x, q.y - 5); ctx.lineTo(q.x, q.y + 5); }
           ctx.stroke();
           if (s.text) text(ctx, s.text, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 9, s.textColor || s.color, s.fontSize || 11, "center", "middle");
-        } else if (s.text && d.way && P.length > 1) { // A or B: its name on the side its last leg came from, never on the target's edge the leg ends at (5 of 5 pictures, 24 Dec 2026)
+        } else if (s.text && s.along && P.length > 1) alongName(ctx, d, P, size);
+        else if (s.text && d.way && P.length > 1) { // A or B: its name on the side its last leg came from, never on the target's edge the leg ends at (5 of 5 pictures, 24 Dec 2026)
           const q = P[P.length - 1], y = q.y + (P[P.length - 2].y > q.y ? 12 : -12), size = s.fontSize || 12; text(ctx, s.text, q.x + 6, y, s.textColor || s.color, size, "left", "middle"); nameAt.set(d, { x: q.x + 6, y, w: ctx.measureText(s.text).width });
         } else if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
       } else if (d.tool === "rect") {
         const a = P[0], b = P[1] || hover || a, x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
         ctx.fillStyle = s.fill; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
-        if (s.border && !/,\s*0\)$/.test(s.border)) { ctx.strokeStyle = s.border; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]); }
-        if (s.middle && s.middle.show) line(ctx, { x: x1, y: (y1 + y2) / 2 }, { x: x2, y: (y1 + y2) / 2 }, s.middle.color, 1, s.middle.dash);
         // its name stays whole at the view's edge, in the middle of what is seen of the box, and beside the Nexus table, never under it
-        if (s.text && x1 < size.width && y1 < size.height && y2 > 0) { const q = nameSpot(ctx, d, x1, x2, y1, y2, size); text(ctx, s.text, q.x, q.y, s.textColor, s.fontSize, "right", "middle", s.bold); }
+        const q = spots.get(d) || boxName(ctx, d, P, size);
+        // a level line is open where a name stands: it ran through the words (24 Dec 2026, his FVG)
+        const on = (y) => names.filter((n) => n.top - 1 < y && n.bottom + 1 > y && n.right > x1 && n.left < x2).sort((m, n) => m.left - n.left);
+        const open = (y, color, width, dash) => { let from = x1; const leg = (to) => { if (to > from) line(ctx, { x: from, y }, { x: to, y }, color, width, dash); }; for (const n of on(y)) { leg(Math.min(x2, n.left - 4)); from = Math.max(from, n.right + 4); } leg(x2); };
+        if (s.border && !/,\s*0\)$/.test(s.border)) {
+          ctx.strokeStyle = s.border; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash));
+          if (!on(y1).length && !on(y2).length) ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+          else { for (const y of [y1, y2]) open(y, s.border, s.width, s.dash); for (const x of [x1, x2]) line(ctx, { x, y: y1 }, { x, y: y2 }, s.border, s.width, s.dash); }
+          ctx.setLineDash([]);
+        }
+        if (s.middle && s.middle.show) open((y1 + y2) / 2, s.middle.color, 1, s.middle.dash);
+        if (q) text(ctx, s.text, q.x, q.y, s.textColor, s.fontSize, "right", "middle", s.bold);
       } else if (d.tool === "fib") {
         const a = P[0], b = P[1] || hover || a, pa = d.points[0].p, pb = d.points[1] ? d.points[1].p : ser().coordinateToPrice(b.y);
         if (s.trend) line(ctx, a, b, s.trend.color, s.trend.width, s.trend.dash);
@@ -915,13 +909,47 @@ const DrawTools = (function () {
       return d.tool === "note" ? P.slice(0, 1) : P;
     }
 
+    // the room the positions and the letters of selected candles take: the Nexus names are drawn first and stand clear of it
+    nc.taken = () => inPane("main", () => onPane().filter((d) => shownNow(d) && paneOf(d) === "main").map((d) => {
+      if (isPosition(d) && d.points.length > 2) {
+        const x1 = xAt(d.points[0].t), x2 = xAt(positionLook(d).end), ys = d.points.slice(0, 3).map((p) => ser().priceToCoordinate(p.p));
+        return [x1, x2, ...ys].some((v) => v == null) ? null : { x1, x2, y1: Math.min(...ys), y2: Math.max(...ys) };
+      }
+      const c = d.tool === "select" && d.points.length > 1 ? formOf(d).chip : null;
+      return c ? { x1: c.x, x2: c.x + c.w, y1: c.y, y2: c.y + c.h } : null;
+    }).filter(Boolean));
     // where a box writes its name: its right end and its middle line. Kept beside the drawing, never on it: a drawing is saved whole
     const nameAt = new WeakMap();
+    let names = [], spots = new Map(); // where words stand in this painting: the Nexus names under the drawings, then the boxes' own
+    // every box's name has its spot before the first line is drawn, so no box's line runs through another one's name
+    function boxName(ctx, d, P, size) {
+      const s = d.style, a = P[0], b = P[1] || a; if (!s.text || [a, b].some((q) => !q || q.x == null || q.y == null)) return null;
+      const x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+      return x1 < size.width && x2 > 0 && y1 < size.height && y2 > 0 ? nameSpot(ctx, d, x1, x2, y1, y2, size) : null;
+    }
     function nameSpot(ctx, d, x1, x2, y1, y2, size) {
-      const s = d.style, y = (Math.max(0, y1) + Math.min(size.height, y2)) / 2, o = tableBox(); let x = Math.min(x2, size.width) - 6;
+      const s = d.style, o = tableBox(); let x = Math.min(x2, size.width) - 6, y = (Math.max(0, y1) + Math.min(size.height, y2)) / 2;
       ctx.save(); ctx.font = `${s.bold ? "600 " : ""}${s.fontSize}px sans-serif`; const w = ctx.measureText(s.text).width * 1.1; ctx.restore();
-      if (S.meets({ x: x - w, y: y - s.fontSize * 0.7, w, h: s.fontSize * 1.4 }, o) && o.left - 8 - w > x1) x = o.left - 8;
+      const h = s.fontSize * 1.4, lies = (b) => S.meets({ x: x - w, y: y - h / 2, w, h }, b);
+      if (lies(o) && o.left - 8 - w > x1) x = o.left - 8;
+      // two boxes at one height: the later name goes to the left of the ones that stand there (24 Dec 2026: "things should not collide")
+      for (const b of names.slice().sort((a, c) => c.left - a.left)) if (lies(b) && b.left - 10 - w > x1) x = b.left - 10;
+      for (const b of names.slice().sort((a, c) => a.top - c.top)) if (lies(b)) y = b.bottom + h / 2 + 1; // no room beside it: under it
+      names.push({ left: x - w, right: x, top: y - h / 2, bottom: y + h / 2 });
       const at = { x, y, w }; nameAt.set(d, at); return at;
+    }
+    // a level's name: on its first leg, before price took it, where no candle stands past it. It stays in sight when the leg began
+    // left of the view, stands after the legend's words, and is left out where the leg in sight is too short for it
+    function alongName(ctx, d, P, size) {
+      const s = d.style, f = s.fontSize || 12, y = P[0].y + (s.along === "below" ? 10 : -10), end = Math.min(P[1].x, size.width); let x = Math.max(P[0].x, 0) + 8;
+      nameAt.delete(d); if (y < 6 || y > size.height - 6) return;
+      ctx.font = `${f}px -apple-system, "Segoe UI", sans-serif`; const w = ctx.measureText(s.text).width, row = $("cvLegend");
+      if (row && row.offsetWidth) { // clear of each line of the legend's words, not of the empty room beside a short one
+        const o = el.getBoundingClientRect();
+        for (const line1 of row.children) { const g = line1.getBoundingClientRect(); if (g.width && S.meets({ x, y: y - f * 0.7, w, h: f * 1.4 }, { left: g.left - o.left, right: g.right - o.left, top: g.top - o.top, bottom: g.bottom - o.top })) x = g.right - o.left + 8; }
+      }
+      if (x + w + 8 > end) return;
+      text(ctx, s.text, x, y, s.textColor || s.color, f, "left", "middle"); nameAt.set(d, { x, y, w });
     }
     // a run's handle: in the middle of its side, or just under the Nexus table where that lies over it
     function sideY(x, q) { const mid = (q.y1 + q.y2) / 2, o = tableBox(); return o && x > o.left - 6 && x < o.right + 6 && mid > o.top - 6 && mid < o.bottom + 6 ? o.bottom + 10 : mid; }

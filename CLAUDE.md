@@ -99,7 +99,7 @@ percent of the balance that day started with. Live starts paused.
   date of a day that hides it. With every copy the desk keeps the picture and its exact facts (`server/shown_charts.py`: a
   playground day's in `playground/shown`, any other chart's in the data home's `shared`, the newest 50), and
   `tools/playground.py where` prints both. No button sends anything to Claude (the trader, 23 Dec 2026). A deleted selection
-  gives its letter back. Claude's drawings wear a C, and nothing of Claude's ever changes one of his
+  gives its letter back. No drawing wears a mark of who made it, and nothing of Claude's ever changes one of his
   (`tests/test_shown_charts.py`).
 - **The chart's right click menu is one shared piece** (`web/chart-menu.js`): rows, a list at the side of any row, a bin beside
   a row, a field in place of a row. A choice or a name in the menu is a side list or that field, never a new dialog.

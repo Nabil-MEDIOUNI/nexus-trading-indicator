@@ -59,7 +59,7 @@ FILE is {"drawings": [{tool, points: [{t, p}], text, at}]}. Tools: horzray, hlin
 its box), brush and highlight (2 to 200), long and short (entry, stop, target), and select, a run of candles: {"tool":
 "select", "from": "08:00", "to": "08:55", "tf": "5m", "text": "A"}. Each shows once the replay reaches its `at` (its last
 point when not given). --shown takes the chart he copied last, on any page: there a time may also be "YYYY-MM-DD HH:MM".
-Each drawing wears a small C on his chart, and he can keep one as his own.
+He can keep one as his own, or clear them all, from the chart's menu.
 """
 
 import argparse
@@ -1828,7 +1828,10 @@ WAY = "rgba(41, 98, 255, 1)"
 # ---- price at liquidity, step by step (24 Dec 2026: "you can also highlight other cockpit features in the chart showing us what you see")
 
 LEVELS = ("week", "yesterday", "Asia", "London", "New York", "4H", "equal", "swing")
-MARK = "rgba(255, 152, 0, 1)"  # what price did, beside the blue of what it may do
+MARK = "rgba(103, 58, 183, 1)"  # what price did. No session, candle, EMA or zone has this violet, and the blue is what price may do
+GLOW = (
+    "rgba(103, 58, 183, 0.18)"  # a marker pen over the candles, which stay to be read
+)
 
 
 def best_levels(taken):
@@ -1886,22 +1889,23 @@ def cmd_liquidity(a):
     ms = TF_MIN[a.tf] * MIN
     levels = best_levels(e["taken"])
     for x in levels:
-        line([{"t": x["at"], "p": x["p"]}, {"t": now, "p": x["p"]}], width=1, dash=1)
-        # its name stands on the empty side: until it was taken no candle since had been past it
-        left = max(x["at"], now - 125 * ms)
-        if x["takenAt"] - left >= 24 * ms:
-            room = max(c[2] for c in bars[a.tf][-190:]) - min(c[3] for c in bars[a.tf][-190:])  # fmt: skip
-            words = x["name"].removeprefix("the ").removeprefix("a ")
-            d = made("text", [{"t": left, "p": x["p"] + (0.05 if down else -0.02) * room}], now, f"{words[0].upper()}{words[1:]}, taken", mark=True, seen=now)  # fmt: skip
-            d["style"].update(color=MARK)
-            add(w, d)
+        # its name goes on the leg before it was taken: no candle stood past it there. The chart keeps it in sight. One with no
+        # room for a name is only told: a line nobody can name is noise
+        if x["takenAt"] - max(x["at"], now - 125 * ms) < 24 * ms:
+            continue
+        words = x["name"].removeprefix("the ").removeprefix("a ")
+        d = made("path", [{"t": t, "p": x["p"]} for t in (x["at"], x["takenAt"], now)], now, f"{words[0].upper()}{words[1:]}, taken", mark=True, seen=now)  # fmt: skip
+        d["style"].update(
+            width=1, dash=1, color=MARK, along="above" if down else "below"
+        )
+        add(w, d)
     if levels:
         tell(w, f"Liquidity: price ran {'over' if down else 'under'} {' and '.join(x['name'] for x in levels)}, then closed back.")  # fmt: skip
     leg = [c for c in bars[a.tf] if e["from"] <= c[0] <= e["point"]["t"]]
     low = min(leg, key=lambda c: c[3]) if down else max(leg, key=lambda c: c[2])
-    line([{"t": low[0], "p": low[3 if down else 2]}, e["point"], {"t": now, "p": bars[a.tf][-1][4]}])  # fmt: skip
+    line([{"t": low[0], "p": low[3 if down else 2]}, e["point"], {"t": now, "p": bars[a.tf][-1][4]}], color=GLOW, width=10)  # fmt: skip
     tell(w, f"The V: in fast, out fast. Its point is {e['point']['p']:.2f}." if e["facts"]["leg"] >= 2 else f"The turn: its point is {e['point']['p']:.2f}.")  # fmt: skip
-    line([{"t": e["choch"]["from"], "p": e["choch"]["level"]}, {"t": e["choch"]["t"], "p": e["choch"]["level"]}], color=WAY)  # fmt: skip
+    line([{"t": e["choch"]["from"], "p": e["choch"]["level"]}, {"t": e["choch"]["t"], "p": e["choch"]["level"]}], color=GLOW, width=10)  # fmt: skip
     tell(w, f"{a.tf} CHoCH {'down' if down else 'up'} at {clock(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
     if e["missing"]:
         print(f"Not ready: {', '.join(LACKS[x] for x in e['missing'])}.")
@@ -1912,7 +1916,7 @@ def cmd_liquidity(a):
     if not any(min(hi, b) - max(lo, x) >= 0.5 * max(hi - lo, b - x) for x, b in his):
         pts = [{"t": e["gap"]["t"], "p": hi}, {"t": now + 24 * ms, "p": lo}]
         d = made("rect", pts, now, f"{a.tf} FVG", mark=True, seen=now)
-        d["style"].update(fill="rgba(255, 152, 0, 0.15)", border=MARK, width=1)
+        d["style"].update(fill="rgba(103, 58, 183, 0.12)", border=MARK, width=1)
         add(w, d)
     tell(w, f"The strong candle left an FVG, {lo:.2f} to {hi:.2f}. Now price has to come back to it.")  # fmt: skip
     words = weighs(e)

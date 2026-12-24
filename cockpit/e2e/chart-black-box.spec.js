@@ -64,6 +64,57 @@ test.describe("a replay", () => {
 });
 
 test.describe("the labels", () => {
+  test("a level's name stays whole in sight on its line, off the legend, and is left out where it has no room", async ({ page }) => {
+    await openChart(page); const c = await barAt(page, 150), e = await barAt(page, 10), n = await barAt(page, 1), all = await page.evaluate(() => ChartView.chart.bars.slice(-50).map((b) => b.high)), top = Math.max(...all);
+    await page.evaluate(() => { const f = CanvasRenderingContext2D.prototype.fillText; window.__said = []; CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { window.__said.push({ s, x, y, w: this.measureText(s).width }); return f.apply(this, arguments); }; });
+    await place(page, [{ id: "skill-1", tool: "path", mark: true, points: [c.time, e.time, n.time].map((t) => ({ t, p: top })), style: { text: "Level, taken", along: "above", color: "#ff9800", width: 1 } }]);
+    const said = async (from, to) => { await page.evaluate(() => { window.__said = []; }); await view(page, from, to); await still(page); return page.evaluate(() => { const o = document.getElementById("cvChart").getBoundingClientRect(); return { q: window.__said.filter((v) => v.s === "Level, taken").at(-1) || null, c: window.__said.filter((v) => v.s === "C").length, g: [...document.getElementById("cvLegend").children].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top })) }; }); };
+    for (const from of [160, 100, 60]) { const { q, g } = await said(from, -20); expect(q, `${from} candles`).not.toBe(null); expect(q.x).toBeGreaterThanOrEqual(0); expect(q.x + q.w).toBeLessThanOrEqual(await page.evaluate((t) => ChartView.chart.xOf(t), e.time)); for (const r of g) expect(q.x >= r.r || q.x + q.w <= r.l || q.y - 6 >= r.b || q.y + 6 <= r.t, "on the legend").toBe(true); }
+    const none = await said(11, -20); expect(none.q).toBe(null);
+  });
+
+  test("the Nexus names stand past a position and clear of the letter of selected candles", async ({ page }) => {
+    await openChart(page); const { top, low, mid } = await page.evaluate(() => { const b = ChartView.chart.bars.slice(-80); return { top: Math.max(...b.map((x) => x.high)), low: Math.min(...b.map((x) => x.low)), mid: b.at(-1).close }; }), peak = await page.evaluate((top) => ({ ...ChartView.chart.bars.slice(-80).find((b) => b.high === top) }), top);
+    const n = (await barAt(page, 1)).time, far = (await barAt(page, 80)).time;
+    const run = await page.evaluate((t) => { const T = ChartView.tools; return JSON.parse(JSON.stringify(T.mark({ id: "run", tool: "select", style: { ...DrawTools.DEFAULTS.select, text: "A" }, template: null, points: [] }, t, t))); }, peak.time);
+    const place1 = async (ds) => { await place(page, ds); await view(page, 90, -45); return page.evaluate(async ([t, top, low, mid, n, far]) => {
+      const c = ChartView.chart; c.layer.set([{ type: "label", t, p: top, text: "High", color: "#000", above: true, size: 9 }, { type: "label", t: n + 6 * 900000, p: (mid + low) / 2, text: "PDX", color: "#000", side: "right", size: 9, pinFrom: far }, { type: "label", t: n, p: (mid * 2 + low) / 3, text: "BOS", color: "#000", size: 9 }]);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return { at: c.layer.labelLayout.map((x) => ({ ...x })), taken: c.taken(), w: document.getElementById("cvChart").clientWidth };
+    }, [peak.time, top, low, mid, n, far]); };
+    const alone = await place1([]), both = await place1([run, { id: "pos", tool: "short", points: [{ t: n, p: mid }, { t: n, p: top * 1.01 }, { t: n, p: low * 0.98 }, { t: n + 20 * 900000, p: mid }] }]);
+    expect(both.taken).toHaveLength(2); expect(both.at.map((x) => x.text)).toEqual(["High", "PDX", "BOS"]);
+    for (const l of both.at) for (const b of both.taken) expect(l.left >= b.x2 || l.right <= b.x1 || l.top >= b.y2 || l.bottom <= b.y1, `${l.text} on a drawing`).toBe(true);
+    expect(both.at[1].left).toBeGreaterThan(alone.at[1].left); expect(both.at[0].top).toBeLessThan(alone.at[0].top);
+    await page.setViewportSize({ width: 390, height: 844 }); await still(page); await place1([{ id: "pos", tool: "short", points: [{ t: n, p: mid }, { t: n, p: top * 1.01 }, { t: n, p: low * 0.98 }, { t: n + 60 * 900000, p: mid }] }]);
+    const phone = await page.evaluate(async (n) => { const c = ChartView.chart; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const l = c.layer.labelLayout.find((x) => x.text === "PDX"); return l && { left: l.left, last: c.xOf(n) }; }, n); expect(phone.left, "never pushed back onto the candles").toBeGreaterThan(phone.last);
+  });
+
+  // 24 Dec 2026, the trader's picture of his FVG: "things should not collide"
+  test("no line runs through a box's name, two names at one height stand apart, and no drawing wears a mark of who made it", async ({ page }) => {
+    if (process.env.OLD_TOOLS) await page.route("**/draw-tools.js*", (r) => r.fulfill({ path: process.env.OLD_TOOLS, contentType: "text/javascript" })); // the code of before must fail
+    await openChart(page); const a = await barAt(page, 30), b = await barAt(page, 20), top = Math.max(a.high, b.high) * 1.002, low = top * 0.998;
+    const box = (id, text) => ({ id, tool: "rect", points: [{ t: a.time, p: top }, { t: b.time, p: low }], style: { text, extendRight: true, fontSize: 10, middle: { show: true, color: "rgba(1, 2, 3, 1)", dash: 0 } } });
+    await place(page, [box("his", "FVG (15min)"), box("skill-1", "4H supply")]);
+    const run = await page.evaluate(([a, b]) => { const T = ChartView.tools; return JSON.parse(JSON.stringify(T.mark({ id: "run", tool: "select", style: { ...DrawTools.DEFAULTS.select, text: "A" }, template: null, points: [] }, a, b))); }, [a.time, b.time]);
+    const high = Math.max(...run.points.map((p) => p.p)), boxes = await list(page);
+    await page.evaluate(() => {
+      window.__ops = []; const C = CanvasRenderingContext2D.prototype, put = (o) => window.__ops.push(o); let from = null;
+      const { fillText, moveTo, lineTo, beginPath } = C;
+      C.beginPath = function () { put({ k: "new" }); return beginPath.call(this); };
+      C.moveTo = function (x, y) { from = { x, y }; return moveTo.call(this, x, y); };
+      C.lineTo = function (x, y) { if (from && from.y === y && this.strokeStyle === "#010203") put({ k: "line", x1: Math.min(from.x, x), x2: Math.max(from.x, x), y }); from = { x, y }; return lineTo.call(this, x, y); };
+      C.fillText = function (s, x, y) { const w = this.measureText(s).width, l = this.textAlign === "right" ? x - w : this.textAlign === "center" ? x - w / 2 : x; put({ k: "word", s, x1: l, x2: l + w, y }); return fillText.apply(this, arguments); };
+    });
+    await place(page, [run, ...boxes, { id: "skill-2", tool: "path", points: [{ t: a.time, p: high }, { t: b.time, p: low }], style: { text: "", color: "#ff9800", width: 2 } }]);
+    await expect.poll(() => page.evaluate(() => window.__ops.filter((o) => o.s === "4H supply").length)).toBeGreaterThan(0);
+    const last = await page.evaluate(() => { const o = window.__ops, i = o.findLastIndex((x) => x.s === "A" ), from = o.findLastIndex((x, k) => k < i && x.s === "A"), all = o.slice(from, i); return all.filter((x) => x.s !== "FVG (15min)" || x === all.find((y) => y.s === x.s)); });
+    const word = (s) => last.find((o) => o.s === s), his = word("FVG (15min)"), hers = word("4H supply"), lines = last.filter((o) => o.k === "line");
+    expect(lines.length).toBeGreaterThan(0);
+    for (const w of [his, hers]) for (const l of lines.filter((q) => Math.abs(q.y - w.y) < 6)) expect(l.x2 <= w.x1 || l.x1 >= w.x2, `${w.s} at ${w.x1} to ${w.x2}, a line from ${l.x1} to ${l.x2}`).toBe(true);
+    expect(his.x2 <= hers.x1 || hers.x2 <= his.x1 || Math.abs(his.y - hers.y) >= 12, "the two names").toBe(true);
+    expect(last.filter((o) => o.s === "C")).toEqual([]); // "drop the c all over the place"
+  });
+
   test("a ruler's label is gone once its ruler has scrolled off, and comes back with it", async ({ page }) => {
     await openChart(page); const a = await barAt(page, 40), b = await barAt(page, 30), box = { points: [{ t: a.time, p: a.high }, { t: b.time, p: b.low }] };
     for (const t of ["measure", "drange", "prange"]) {

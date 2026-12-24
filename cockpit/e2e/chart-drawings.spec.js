@@ -490,7 +490,8 @@ test.describe("the drawing tools", () => {
     await rect(90); await rect(170); await rect(250);
     const plain = await look();
     expect(new Set(await ids()).size).toBe(3);
-    const pick = (y) => page.mouse.click(box.x + 360, box.y + y + 20);
+    // in the middle of the box itself: its corners snap to the candles, so it is not always 40 px high
+    const pick = async (y) => { const m = await page.evaluate((i) => { const c = ChartView.chart.series, [a, b] = ChartView.tools.list[i].points.map((p) => c.priceToCoordinate(p.p)); return (a + b) / 2; }, (y - 90) / 80); await page.mouse.click(box.x + 360, box.y + m); };
     // a template on the second one: the others keep every value
     await pick(170);
     await page.locator("#dtTpl").selectOption("Demand Zone");

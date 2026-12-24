@@ -80,7 +80,7 @@ located in the chart".
   never from the picture. Name things to him by his label.
 - His marks tell the story in order: numbers (1, 2, 3) for a sequence, text and notes for his words, a price range or a
   date range for a measure. Read them in their order before asking anything.
-- Claude's drawings wear a C. He keeps one as his own or clears them all from the menu. `draw` takes every tool and a
+- No drawing wears a mark of who made it (24 Dec 2026). He keeps one as his own or clears them all from the menu. `draw` takes every tool and a
   selection by its first and last candle, so an answer can be "these candles" on his chart.
 
 1. **He watches days.** The Trials page opens the day playground (`/play`): a random Study day of his 7 markets, the replay
