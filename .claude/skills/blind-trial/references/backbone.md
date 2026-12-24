@@ -53,14 +53,16 @@ Look at every three in a row from the newest back, both ways up and down: the fi
 **zone.** The nearest demand and the nearest supply the trader's way, on the chart's timeframe:
 1. A candle comes in with force: it closes past the whole candle before it, wick included, up or down.
 2. Price pauses, any number of candles, until one closes past the near edge. That one leaves. A close past the far edge first: no zone.
-   When the candle that came in ran the other way (a demand: it fell), price may also leave at once, with no pause. When it ran the same way (a demand: it rose), a pause must follow.
+   Which way the candle that came in ran is its body: rose when it closed over its own open, fell when it closed under it, whatever it closed past.
+   When it ran the other way (a demand: it fell), price may also leave at once, with no pause. When it ran the same way (a demand: it rose), a pause must follow: if the very next close
+   is already past its near edge, that candle gives no zone, and the next one is tried.
 3. The near edge (a demand: the top) is the highest high of the pause. The high of the candle that came in counts too when it rose, or when there was no pause. When it fell and a pause followed, its high does
    not count: never the long body. The far edge is the furthest far wick of all: the one that came in, the pause, the one that leaves. A supply is the same upside down.
    When several candles could be the one that came in before the same leaving candle, take the earliest that gives a zone no taller than rule 4 allows, whether or not price has gone far enough yet.
    Check every close against both edges as they stand by then: each wick of the pause moves them. The far edge starts at the far wick of the candle that came in, so the very next close can already end it.
 4. It counts once price went half an average candle (`ask` says how big) away from the near edge. The leaving
    candle's own wick counts, and the newest closed candle may be the one that leaves. A zone taller than 2.5 average candles is none.
-5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it. Once over, it stays over.
+5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it and has itself gone its half candle. Once over, it stays over.
 Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price, both from the last 200 closed candles.
 Many a miss was a nearer one not seen: go back from the newest candle, and ask at each strong close which pause it left. Price may stand inside. `null` when there is none.
 
@@ -101,6 +103,7 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 | 24 Dec, 00:58 | break | 3 | 16 of 20 | 17 of 20 | Not passed: 2 small swings not seen, 1 on words that allowed two answers |
 | 24 Dec, 01:05 | zone | 4 | 13 of 20 | 19 of 20 | **Passed**. One close past the far edge not seen (1H) |
 | 24 Dec, 01:09 | break | 5 | 18 of 20 | 19 of 20 | **Passed**. Two equal highs side by side not seen as a swing (1H) |
+| 24 Dec, 01:16 | draw | 6 | | 18 of 20 | Not passed: both misses on words that allowed two answers (which way a candle ran, no pause after one that ran the same way). In 11 of 17 pictures the C mark hid candles: moved beside the name |
 
 **Step 1, reading, is passed: all five concepts.**
 

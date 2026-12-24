@@ -194,6 +194,17 @@ test.describe("a day of the playground", () => {
     await expect.poll(() => (kept()[0].was || []).map((q) => q.p)).toEqual(was.map((q) => q.p)); const now = kept()[0]; expect(now.id).toBe("skill-1"); expect(Math.max(...now.points.map((q) => q.p))).toBeGreaterThan(p);
     expect(where(app)).toContain("HE CHANGED IT, Claude drew"); await page.reload(); await page.waitForFunction(() => window.NexusPlay && NexusPlay.loaded); await expect.poll(async () => (await list(page)).map((d) => d.points)).toEqual([now.points]);
   });
+  test("the C of a zone Claude drew stands beside its name, past the newest candle, never on the candles", async ({ app, page }) => {
+    const nine = Date.parse("2024-03-05T08:00Z"), dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true }); await open(page, app);
+    const b = await page.evaluate(() => ChartView.chart.bars.at(-10)), zone = (id, side, hi, lo) => ({ id, tool: "rect", points: [{ t: nine - 3600000, p: hi }, { t: nine + 45000000, p: lo }], style: { text: `5m ${side}` }, zone: { tf: "5m", side }, template: null, at: nine, locked: true });
+    fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [zone("skill-1", "demand", b.low * 0.999, b.low * 0.997), zone("skill-2", "supply", b.high * 1.003, b.high * 1.001)] }));
+    await expect.poll(async () => (await list(page)).length).toBe(2);
+    await page.evaluate(() => { window.__said = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { window.__said.push({ s: String(s), x, y, w: this.measureText(s).width }); return f.call(this, s, x, y); }; });
+    const [mx, my] = await middle(page); await page.mouse.move(mx, my); await page.mouse.move(mx - 60, my + 30); await page.waitForTimeout(200); // a move of the mouse paints the chart anew
+    const seen = await page.evaluate(() => { const at = (s) => window.__said.filter((q) => q.s === s).slice(-2), chart = ChartView.chart; return { last: chart.xFree(chart.bars.at(-1).time, true), marks: at("C"), names: ["5m demand", "5m supply"].map((s) => at(s).at(-1)) }; });
+    await shot(page, "claude-zones"); if (SHOTS) for (const width of [1024, 390]) { await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(500); await shot(page, `claude-zones-${width}`); } expect(seen.marks).toHaveLength(2); expect(seen.names.every(Boolean)).toBe(true);
+    for (const n of seen.names) { const c = seen.marks.find((m) => Math.abs(m.y - n.y) < 3); expect(c, `the C of ${n.s}`).toBeTruthy(); expect(c.x + 8).toBeLessThan(n.x - n.w); expect(n.x - n.w - c.x).toBeLessThan(40); expect(c.x - 8).toBeGreaterThan(seen.last); }
+  });
   test("what Claude drew wears a C. He keeps one as his own, and clears the rest, his stay", async ({ app, page }) => {
     const nine = Date.parse("2024-03-05T08:00Z"), dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true }); await open(page, app);
     const p = await page.evaluate(() => ChartView.chart.bars.at(-10).high), mk = (id, tool, pts, style, more) => ({ id, tool, points: pts, style, template: null, at: nine, locked: true, ...more });

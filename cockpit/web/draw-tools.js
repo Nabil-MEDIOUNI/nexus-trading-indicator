@@ -656,6 +656,10 @@ const DrawTools = (function () {
       // a place that began left of the view: its mark stands after the legend, never on its words (23 Dec 2026)
       const row = $("cvLegend"), g = cur === "main" && row && row.offsetWidth ? row.getBoundingClientRect() : null, o = g && el.getBoundingClientRect();
       if (g && S.meets({ x, y, w: 18, h: 16 }, { left: g.left - o.left, right: g.right - o.left, top: g.top - o.top, bottom: g.bottom - o.top })) x = g.right - o.left + 6;
+      // a named zone: beside its name at the far end, where no candle stands. At its first candle it hid the ones that left it
+      // (a reader's pictures, 24 Dec 2026: 11 of 17 demands)
+      const n = d.tool === "rect" && d.style.text && nameAt.get(d);
+      if (n && n.x - n.w - 22 > Math.min(...P.map((v) => v.x))) { ctx.save(); S.mark(ctx, "C", n.x - n.w - 20, n.y - 8, S.CLAUDE); ctx.restore(); return; }
       ctx.save(); S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
     }
     // whether any of a drawing is on its pane: a line across it, or the box of its points
