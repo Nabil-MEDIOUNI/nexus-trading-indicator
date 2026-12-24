@@ -121,3 +121,20 @@ test("top down: the two directions, and places wholly over and under price that 
   }
   assert.ok(one > 2 && inside > 2 && stood > 2, `${one} ${inside} ${stood}`);
 });
+
+test("A and B: only at one place, each to the clean place of its side and worth 1R, the turn only after price came in", () => {
+  const seen = { air: 0, a: 0, b: 0, poor: 0, yes: 0, no: 0 };
+  for (const q of asks) for (let h = 0; h < 40; h++) {
+    const at = { ...q, tf: "15m", moment: q.moment - h * MS["4h"] }, t = key(at, "topdown").key, { key: k } = key(at, "ways"), l = closed(at, "15m"), price = l.at(-1).close;
+    if (k.place === "several") continue;
+    if (!k.place) { seen.air++; assert.equal(t.inside, "none"); assert.deepEqual(k, { place: null, a: null, b: null, turn: "no" }); continue; }
+    const up = k.place.side === "demand", { high, low } = k.place, far = up ? low : high; assert.equal(t.inside, k.place.side); assert.ok(low <= price && price <= high);
+    const [ga, gb] = up ? [t.above && t.above.low, t.below && t.below.high] : [t.below && t.below.high, t.above && t.above.low];
+    for (const [name, got, goal, reward, risk] of [["a", k.a, ga, Math.abs(ga - price), Math.abs(price - far)], ["b", k.b, gb, Math.abs(gb - far), high - low]]) {
+      if (goal === null) assert.equal(got, null); else if (reward >= risk) { assert.equal(got, goal); seen[name]++; } else { assert.equal(got, null); seen.poor++; }
+    }
+    const { key: br } = key(at, "break"), stay = l.slice(l.findLastIndex((c) => c.close < low || c.close > high) + 1);
+    assert.equal(k.turn, br.dir === (up ? "up" : "down") && br.ago < stay.length ? "yes" : "no"); seen[k.turn]++;
+  }
+  assert.ok(Object.values(seen).every((n) => n > 2), JSON.stringify(seen));
+});

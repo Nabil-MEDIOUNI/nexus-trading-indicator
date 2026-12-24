@@ -3,7 +3,7 @@ A drill shows a random moment of a random school day on the training desk and as
 one checked with numbers, and only then the code says what is right (lab/drill.js, the definitions in the blind-trial skill,
 references/backbone.md). Every answer is kept in playground/drills.jsonl of the desk's folder.
 
-  python cockpit/lab/drill.py ask CONCEPT        candle, extremes, break, gap, zone, draw, then levels, session, ema, topdown
+  python cockpit/lab/drill.py ask CONCEPT        candle, extremes, break, gap, zone, draw, then levels, session, ema, topdown, ways
   python cockpit/lab/drill.py eye JSON           what the picture alone says. Nothing is graded out loud yet
   python cockpit/lab/drill.py say JSON           the answer after `candles`. Now it is graded. For draw: say drawn
   python cockpit/lab/drill.py score              right answers by concept, by eye and in the end, and the last 20
@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import playground as G  # noqa: E402
 
-CONCEPTS = ("candle", "extremes", "break", "gap", "zone", "draw", "levels", "session", "ema", "topdown")  # fmt: skip
+CONCEPTS = ("candle", "extremes", "break", "gap", "zone", "draw", "levels", "session", "ema", "topdown", "ways")  # fmt: skip
 FORM = {
     "candle": '{"side": "up|down|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside"}',
     "extremes": '{"high": PRICE, "low": PRICE}, the last 48 closed candles',
@@ -30,6 +30,7 @@ FORM = {
     "levels": '{"pdh": PRICE, "pdl": PRICE, "pdh_state": "not reached|closed back|closed past", "pdl_state": the same}',
     "session": '{"now": NAME or "none", "last": NAME, "high": PRICE, "low": PRICE}',
     "topdown": '{"daily": "up|down", "four": "up|down", "bias": "up|down|split", "inside": "demand|supply|both|none", "above": {"tf": "4h|1h", "high": PRICE, "low": PRICE} or null, "below": the same}',
+    "ways": '{"place": {"tf": "4h|1h", "side": "demand|supply", "high": PRICE, "low": PRICE} or null, "a": PRICE or null, "b": PRICE or null, "turn": "yes|no"}',
     "ema": '{"fast": "over|under" the slow one, "price": "over both|between|under both"}',
 }
 EYE, END = (
@@ -38,7 +39,7 @@ EYE, END = (
 )  # how far a price may be off, in average candles: by eye, and in the end
 # a day asks a concept once on each timeframe, then another day comes: a second question there showed the same numbers again, and the first
 # reader's 20 breaks were only 13 fresh ones (24 Dec 2026)
-FRAMES = {"levels": ("1h",), "session": ("15m",), "topdown": ("15m",)}
+FRAMES = {"levels": ("1h",), "session": ("15m",), "topdown": ("15m",), "ways": ("15m",)}
 
 
 def frames_left(concept, asked):
@@ -127,6 +128,8 @@ BEND = 1.25  # how clear of a limit in average candles a question must stand
 def settled(s):
     """The key when the question has one plain answer, else None: the printed numbers give the key too, and no limit is near."""
     k = key_of(s)
+    if s["concept"] == "ways" and k["key"]["place"] == "several":
+        return None
     if s["concept"] == "draw" and (
         not any(k["key"].values()) or not apart(k["key"], k["unit"])
     ):
@@ -156,6 +159,9 @@ def ask(concept):
         at = start + rnd.randrange(8 * 60, 22 * 60) * G.MIN
         s |= {"concept": concept, "tf": tf, "moment": at // step * step, "eye": None}
         k = settled(s)
+        # price stands in no place more often than in one: most of those moments are passed over, or "nothing" would be a good guess
+        if k and concept == "ways" and not k["key"]["place"] and rnd.random() < 0.75:
+            continue
         if k:
             break
     else:

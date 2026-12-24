@@ -19,7 +19,7 @@ retracement". A way is no forecast to look at. Each leg of it is one of three tr
 
 ## Drawing A and B
 
-1. Only at a place reached, or when structure breaks. Only to a clean place.
+1. Only at a place reached, or when structure breaks. Only to a clean place, and only when the way pays 1R or more. The exact words, tested alone: "ways" in [backbone.md](backbone.md).
 2. As the structure lines run: from swing to swing. A leg out, a smaller way back, a leg on. No leg longer or faster than the real
    legs on that chart, and no end outside the prices in view.
 3. Beside each way: the event that starts it and the price that proves it wrong.

@@ -11,7 +11,7 @@ So the order is fixed, and nothing later starts before what it stands on has pas
 | 2 Drawing | draw | hidden |
 | 3 Nexus | levels, session, ema | shown |
 | 4 Top down | the four timeframes together, one bias | shown |
-| 5 A and B | two ways from a place, and which event ends one | shown |
+| 5 A and B | `ways`: two ways from a place, and which event ends one | hidden, so nothing covers the drawing |
 | 6 A whole day | the rounds of [training.md](training.md) | shown |
 
 **Passed:** 19 of the last 20 right, on charts never seen, by a fresh reader who had only this page. So the page is tested as much as the reader.
@@ -91,6 +91,19 @@ starts it is running, though its box comes with its first closed candle. `last`:
 4. `above`: the supply with the lowest near edge that lies wholly over price. `below`: the demand with the highest near edge wholly under it. Those two are the clean places for A and B. One that touches a place price stands in is left out: it is the same place, no target. `null` when none is left.
 Each timeframe has its own average candle: `ask` prints the 4H's and the 1H's, for the half candle and for the 2.5 of a zone's height. Take 200 candles of the 4H and of the 1H: the right place can be weeks old.
 Before you settle on a 1H place, go through every 1H close since its leaving candle once more: is there a newer, smaller one inside it or nearer? Three of the first four misses were that or an edge already passed.
+
+**ways.** A and B at the place price stands in. First the whole of **topdown**, then:
+1. `place`: the one place (4H, or 1H where no standing 4H zone is touched) price stands in, edges included. `null` when price stands in none: then nothing is drawn, `a` and `b` are `null` and `turn` is no. A moment inside two places is never asked.
+2. **A, the place holds:** price turns there and goes to the clean place on its own side. In a demand to the near edge of `above`, its low. In a supply to the near edge of `below`, its high.
+3. **B, the place breaks:** price goes through and on to the clean place behind it. In a demand to the high of `below`, in a supply to the low of `above`.
+4. A way counts only when it pays 1R or more, else it is `null`, as it is with no clean place. For A the risk runs from price to the far edge of the place, the reward from price to the target. For B the risk is the height of the place, the reward runs
+   from the far edge to the target. (The far edge of a demand is its low, of a supply its high.)
+5. `turn`: did the 15m turn there already? Yes when its newest **break** goes A's way (up in a demand, down in a supply) and came after the last 15m close outside the place. That is what starts A. No in every other case.
+
+What ends each, to say beside the drawing: a 15m close past the far edge ends A and starts B. A 15m close back past the near edge ends B. Neither way is preferred: the event decides.
+
+Drawn: the place and the two targets as `places`, then `ways` from swing to swing, a leg, a smaller way back, a leg to the target's near edge, only for a way that counts.
+`show '{"ways": [["A", "the place holds", [6, PRICE], [10, PRICE], [22, PRICE]], ["B", "the place breaks", [6, PRICE], [10, PRICE], [22, PRICE]]]}'` (candles ahead, price). It refuses what would be hard to read and says why.
 
 ## Results
 
