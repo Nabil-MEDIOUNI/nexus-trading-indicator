@@ -621,6 +621,46 @@ class ClaudesCommands(base.ServerCase):
             self.assertIn("Not ready: no strong FVG", self.said("liquidity"))
             self.assertFalse([d for d in T.on_day(T.here()) if d["tool"] == "short"])
 
+    def test_the_day_by_code_takes_the_first_strong_story_and_stops_at_its_end(self):
+        T, q = self.t, 15 * 60000
+        self.said("go", "d+0 08:00", "--tf", "15m")
+        eight = T.here()["moment"]
+        price = T.blind_days.candles(T.here()["id"], "15m", eight - q, eight - 1, until=eight)["candles"][-1][4]  # fmt: skip
+
+        def story(t, good, entry):
+            return {
+                "t": t, "tf": "15m", "dir": -1, "from": t - 40 * q, "point": {"t": t - 5 * q, "p": entry * 1.01}, "good": good, "missing": [], "why": None,
+                "choch": {"t": t - q, "level": entry, "from": t - 7 * q}, "gap": {"lo": entry, "hi": entry * 1.001, "t": t - 3 * q, "knownAt": t}, "taken": [],
+                "facts": {"place": None, "killzone": None, "ema": 0, "swing": 0, "15m": 0, "1h": 0, "4h": 0, "1d": 0, "leg": 3.0},
+                "order": {"entry": entry, "stop": entry * 1.02, "target": entry * 0.9, "r": 5.0},
+            }  # fmt: skip
+
+        weak, strong = story(eight + 4 * q, ["level"], price * 1.001), story(eight + 8 * q, ["level", "place"], price * 1.001)  # fmt: skip
+        never = {**story(eight + 6 * q, [], price), "missing": ["gap"], "order": None}
+        real, played = T.ask_node, []
+
+        def node(ask, script="read-chart.js"):
+            if "liquidity" not in script:
+                return real(ask, script)
+            return json.dumps([weak, never, strong] if len(ask["tfs"]) == 2 else [strong])  # fmt: skip
+
+        with (
+            unittest.mock.patch.object(T, "ask_node", node),
+            unittest.mock.patch.object(T, "may_look", lambda _: True),
+            unittest.mock.patch.object(
+                T, "cmd_play", lambda a: played.append(T.here()["moment"])
+            ),  # fmt: skip
+        ):
+            said = self.said("day", "--walk", "0")
+            self.assertIn("no trade: a big level behind it, we wait for more", said)
+            self.assertEqual(said.count("a warning, not yet an entry"), 3)  # one that never came good is told as every other  # fmt: skip
+            self.assertIn("15m short with a big level, a 4H zone.", said)
+            self.assertIn("On his word: day --on", said)
+            self.assertEqual(played, [strong["t"]])
+            self.assertEqual(len([d for d in T.on_day(T.here()) if d["tool"] == "short"]), 1)  # fmt: skip
+            # on his word it goes on: the trade before is gone from the chart, and none before the moment comes again
+            self.assertIn("His chart: 15m", self.said("day", "--on", "--to", "d+0 10:15"))  # fmt: skip
+
     def test_a_jump_opens_wide_and_a_step_keeps_his_zoom(self):
         asked = []
         send = self.t.P.send_to

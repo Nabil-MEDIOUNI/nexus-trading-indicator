@@ -6,6 +6,8 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   deal school                   a calm day in the school's disguise, for Claude to read in his Chrome: it may look at this one
   liquidity [--tf 5m]           what price did at liquidity up to the moment (lab/liquidity.js), drawn step by step: the level taken,
                                 the V, the CHoCH, the FVG, what weighs for and against, the order
+  day [--to TIME] [--on]        the day on the chart by code alone: top down, A and B, each 15m CHoCH, then the first strong story of
+                                liquidity, on the 5m or the 15m, played to its end. It stops there, --on goes on
   script [ID] [--to TIME]       his way of entering as code (lab/his-way.js) on a school day: each turn, taken or not. --show
                                 trades the day on the chart like a tutorial: top down, A and B, each turn with its why, the trade
   deal again ID                 a day dealt before, at its 01:00
@@ -1865,19 +1867,28 @@ def cmd_liquidity(a):
     w = here()
     if not may_look(w["id"]):
         raise SystemExit("A school day, or one that is open.")
-    now, start = w["moment"], w["start"]
-    bars = {}
-    for tf in ("1w", "1d", "4h", "1h", "15m", "5m"):
-        ms = TF_MIN[tf] * MIN
-        rows = blind_days.candles(w["id"], tf, start - 1000 * ms, now, until=now)["candles"]  # fmt: skip
-        bars[tf] = [c[:5] for c in rows if c[0] + ms <= now]
-    ask = {"bars": bars, "from": start, "tfs": [a.tf]}
-    got = json.loads(ask_node(ask, os.path.join("..", "lab", "liquidity.js")))
+    got, bars = liquidity_of(w, w["moment"], [a.tf])
     if not got:
         raise SystemExit(f"No CHoCH on the {a.tf} today yet.")
-    e = got[-1]
+    draw_story(w, got[-1], bars)
+
+
+def liquidity_of(w, until, tfs):
+    """The stories of the day by a moment, and the candles they were read from: closed ones alone."""
+    start, bars = w["start"], {}
+    for tf in ("1w", "1d", "4h", "1h", "15m", "5m"):
+        ms = TF_MIN[tf] * MIN
+        rows = blind_days.candles(w["id"], tf, start - 1000 * ms, until, until=until)["candles"]  # fmt: skip
+        bars[tf] = [c[:5] for c in rows if c[0] + ms <= until]
+    ask = {"bars": bars, "from": start, "tfs": tfs}
+    return json.loads(ask_node(ask, os.path.join("..", "lab", "liquidity.js"))), bars
+
+
+def draw_story(w, e, bars):
+    """One story on the chart, a step at a time, as it stands at the moment. True when its order is on the chart."""
+    now, start, tf = w["moment"], w["start"], e["tf"]
     side, down = "short" if e["dir"] == -1 else "long", e["dir"] == -1
-    on_tf(w, a.tf)
+    on_tf(w, tf)
     with one_picture(w):
         keep(w, [d for d in on_day(w) if not d.get("mark") and not d.get("way") and d.get("by") != "liquidity"])  # fmt: skip
 
@@ -1886,13 +1897,20 @@ def cmd_liquidity(a):
         d["style"].update(width=width, color=color, dash=dash)
         add(w, d)
 
-    ms = TF_MIN[a.tf] * MIN
+    ms = TF_MIN[tf] * MIN
     levels = best_levels(e["taken"])
+    named = []
     for x in levels:
         # its name goes on the leg before it was taken: no candle stood past it there. The chart keeps it in sight. One with no
         # room for a name is only told: a line nobody can name is noise
         if x["takenAt"] - max(x["at"], now - 125 * ms) < 24 * ms:
             continue
+        # two levels a name's height apart: the bigger one is drawn, both are told
+        seen = bars[tf][-190:]
+        room = max(c[2] for c in seen) - min(c[3] for c in seen)
+        if any(abs(x["p"] - p) < 0.06 * room for p in named):
+            continue
+        named.append(x["p"])
         words = x["name"].removeprefix("the ").removeprefix("a ")
         d = made("path", [{"t": t, "p": x["p"]} for t in (x["at"], x["takenAt"], now)], now, f"{words[0].upper()}{words[1:]}, taken", mark=True, seen=now)  # fmt: skip
         d["style"].update(
@@ -1901,12 +1919,12 @@ def cmd_liquidity(a):
         add(w, d)
     if levels:
         tell(w, f"Liquidity: price ran {'over' if down else 'under'} {' and '.join(x['name'] for x in levels)}, then closed back.")  # fmt: skip
-    leg = [c for c in bars[a.tf] if e["from"] <= c[0] <= e["point"]["t"]]
+    leg = [c for c in bars[tf] if e["from"] <= c[0] <= e["point"]["t"]]
     low = min(leg, key=lambda c: c[3]) if down else max(leg, key=lambda c: c[2])
-    line([{"t": low[0], "p": low[3 if down else 2]}, e["point"], {"t": now, "p": bars[a.tf][-1][4]}], color=GLOW, width=10)  # fmt: skip
+    line([{"t": low[0], "p": low[3 if down else 2]}, e["point"], {"t": now, "p": bars[tf][-1][4]}], color=GLOW, width=10)  # fmt: skip
     tell(w, f"The V: in fast, out fast. Its point is {e['point']['p']:.2f}." if e["facts"]["leg"] >= 2 else f"The turn: its point is {e['point']['p']:.2f}.")  # fmt: skip
     line([{"t": e["choch"]["from"], "p": e["choch"]["level"]}, {"t": e["choch"]["t"], "p": e["choch"]["level"]}], color=GLOW, width=10)  # fmt: skip
-    tell(w, f"{a.tf} CHoCH {'down' if down else 'up'} at {clock(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
+    tell(w, f"{tf} CHoCH {'down' if down else 'up'} at {clock(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
     if e["missing"]:
         print(f"Not ready: {', '.join(LACKS[x] for x in e['missing'])}.")
         tell(w, f"No {side} yet: {', '.join(LACKS[x] for x in e['missing'])}.")
@@ -1915,7 +1933,7 @@ def cmd_liquidity(a):
     his = [sorted(p["p"] for p in d["points"]) for d in P.drawings(w["id"])["mine"] if d.get("tool") == "rect" and len(d.get("points") or []) == 2]  # fmt: skip
     if not any(min(hi, b) - max(lo, x) >= 0.5 * max(hi - lo, b - x) for x, b in his):
         pts = [{"t": e["gap"]["t"], "p": hi}, {"t": now + 24 * ms, "p": lo}]
-        d = made("rect", pts, now, f"{a.tf} FVG", mark=True, seen=now)
+        d = made("rect", pts, now, f"{tf} FVG", mark=True, seen=now)
         d["style"].update(fill="rgba(103, 58, 183, 0.12)", border=MARK, width=1)
         add(w, d)
     tell(w, f"The strong candle left an FVG, {lo:.2f} to {hi:.2f}. Now price has to come back to it.")  # fmt: skip
@@ -1933,8 +1951,73 @@ def cmd_liquidity(a):
         got = []
         put_pos(w, side, o["entry"], o["stop"], o["target"], got)
         add(w, {**got[0], "by": "liquidity"})
-        P.send_to(w["id"], now, a.tf, WIDE * ms, zones=True)
+        P.send_to(w["id"], now, tf, WIDE * ms, zones=True)
         tell(w, f"{side.capitalize()}: a limit at the FVG, the stop behind the point{' and its 4H zone' if e['facts']['place'] else ''}, {o['r']:.1f}R.")  # fmt: skip
+        return True
+    return False
+
+
+# ---- a day told by code: top down, A and B, and the entries of liquidity on the 5m and the 15m (24 Dec 2026)
+GOOD = {"level": "a big level", "place": "a 4H zone", "killzone": "a kill zone"}
+STRONG = 2  # of the three. Under it the trade is told and left, for a better one
+
+
+def cmd_day(a):
+    """The day on the chart from 08:00 by code alone: the picture top down with A and B, each 15m CHoCH as a warning, and the first
+    strong story of liquidity with its order, played to its end. It stops there until he says go on: --on."""
+    w = here()
+    if not may_look(w["id"]):
+        raise SystemExit("A school day, or one that is open.")
+    start = w["start"]
+    eight, end = moment("d+0 08:00", start, None), moment(a.to, start, None)
+    if a.on and w["moment"] > eight:
+        no_story(w)
+    else:
+        if w["moment"] != eight:
+            w = P.send_to(w["id"], eight, "15m", WIDE * 15 * MIN)
+        with one_picture(w):
+            wipe(w)
+            keep(w, [d for d in on_day(w) if d.get("by") not in ("script", "liquidity")])  # fmt: skip
+        tell(w, "08:00. First the big picture, from the top down.")
+        script_map(w, a.walk)
+    shown(w)
+    got, _ = liquidity_of(w, end, ["15m", "5m"])
+    # a 15m CHoCH is told as it closes, whatever comes of it: what became of it later is not known there
+    steps = [(e["choch"]["t"], 0, e) for e in got if e["tf"] == "15m"]
+    steps += [(e["t"], 1, e) for e in got if not e["missing"]]
+    for t, ready, e in sorted(steps, key=lambda x: x[:2]):
+        w = here()
+        if t < max(eight, w["moment"]):
+            continue
+        w = play_on(w, t)
+        if not ready:
+            said = f"{NAMES.get(e['tf'], e['tf'])} CHoCH {'down' if e['dir'] == -1 else 'up'}: a warning, not yet an entry."  # fmt: skip
+            print(f"{clock(t, start)}: {said}")
+            tell(w, said)
+            continue
+        side, o = "short" if e["dir"] == -1 else "long", e["order"]
+        good = [GOOD[x] for x in e["good"]]
+        if not o or len(good) < STRONG:
+            why = e["why"] if not o else f"{' and '.join(good) or 'nothing strong'} behind it, we wait for more"  # fmt: skip
+            print(f"{clock(t, start)}: {e['tf']} {side}, no trade: {why}.")
+            tell(w, f"{NAMES.get(e['tf'], e['tf'])} {side}, no trade: {why}.")
+            continue
+        print(f"{clock(t, start)}: {e['tf']} {side} with {', '.join(good)}.")
+        _, bars = liquidity_of(w, t, [e["tf"]])
+        draw_story(w, e, bars)
+        cmd_play(argparse.Namespace(days=None, script=True))
+        shown(w)
+        print("Stopped at the end of this trade. On his word: day --on")
+        return
+    w = play_on(here(), end)
+    tell(w, "22:00. No entry after this.")
+
+
+def no_story(w):
+    """The trade before goes from the chart and the picture is read anew."""
+    with one_picture(w):
+        keep(w, [d for d in on_day(w) if d.get("by") != "liquidity" and not d.get("mark")])  # fmt: skip
+    script_map(w, 0)
 
 
 # ---- his word on Claude's zones: the answer key the code is held against (23 Dec 2026: "draw and i shall confirm")
@@ -2567,6 +2650,10 @@ def main(argv=None):
     p.add_argument("--to", default="d+0 22:00")
     p.add_argument("--use", default="{}")
     p.add_argument("--show", action="store_true")
+    p.add_argument("--on", action="store_true")
+    p.add_argument("--walk", type=float, default=1.5, metavar="SECONDS")
+    p = sub.add_parser("day")
+    p.add_argument("--to", default="d+0 22:00")
     p.add_argument("--on", action="store_true")
     p.add_argument("--walk", type=float, default=1.5, metavar="SECONDS")
     p = sub.add_parser("liquidity")
