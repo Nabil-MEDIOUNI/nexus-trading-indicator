@@ -138,6 +138,27 @@ One trade at a time at 2R: 178 trades in 151 weeks, +0.177R, better by 0.086R (t
 **Verdict: on hold.** About 36 versions were read, and the best t is 2.2. The card's version did nothing beyond chance since 2022. The Check weeks are not spent on it, and 3R is not
 taken instead because it looks best here: that would be choosing by the result. It may come back as one part of a setup, never as the setup.
 
+## Which of the two places first? (written 24 December 2026, 01:32, before the count ran)
+
+The question under A and B: price stands between a clean place over it and one under it (`topdown` in [backbone.md](backbone.md)). Without any edge the nearer one comes first exactly as often as the
+distances say: the way up first with the chance (distance down) / (distance up + distance down). `node cockpit/lab/ways-count.js` asks it at 08:00, 12:00, 16:00 and 20:00 Berlin, Monday to Friday, on the 151
+Study weeks followed by another Study week, the 7 markets.
+**A yes** needs all of: the place the bias points to comes first at least 3 in 100 more often than the distances say, t by weeks 2.5 or more, above zero in both halves and since 2022.
+Everything else it prints (a split bias, price inside a place, the hour) is looked at only, never taken from here as a rule.
+
+**The result: no.** 14,268 moments, 11,771 of them with a place on both sides and one reached first.
+
+| Whose way | Moments | First | By the distances alone | More by | t by weeks |
+|---|---|---|---|---|---|
+| The bias, daily and 4H agree | 6,180 | 51.9% | 53.2% | minus 1.2 | minus 1.4 |
+| Its two halves | 2,488 and 3,692 | 53.4% and 50.9% | 53.6% and 52.9% | minus 0.2 and minus 2.0 | |
+| Since 2022 | 2,706 | 52.0% | 52.1% | minus 0.1 | minus 0.1 |
+| Looked at only: split, the 4H's way | 5,591 | 50.1% | 50.7% | minus 0.6 | minus 0.7 |
+| Looked at only: price inside a demand, up | 3,502 | 49.0% | 52.3% | minus 3.3 | minus 2.6 |
+
+So the last break of the daily and the 4H together do not tell where price goes first, and standing in a demand does not either. A good top down reading is needed to know the places. By itself it is
+no reason for a trade. What is left to find is an event at a place that changes the odds: the sweep, the close back, the hour, the news, what he sees. Each is asked this same way, one at a time, its bar written first.
+
 ## The way as coded, one trade at a time (24 December 2026, 00:52)
 
 `python cockpit/lab/reader_count.py --card={"rule":"his"}`, the first half of the Study weeks, a new trade only once the one before it ended: **1,235 trades, minus 0.096R
