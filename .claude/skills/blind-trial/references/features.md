@@ -101,7 +101,7 @@ and on Fridays was tried too (TRIED.md, row 36) and failed on the second span of
 the turns in chop under 0. Anything else is a no, and the second half is not opened for it.
 
 **The result (24 December 2026, 01:59): no.** First half, 4,087 trades: in chop minus 0.007R on 1,156, the others minus 0.059R on 2,931, t plus 0.8. The sign is the other way round. The second half was not
-opened for it. So none of the reasons to stay out that were counted holds yet. The news and the day before the US jobs report are not counted.
+opened for it. So none of the reasons to stay out that were counted holds yet. The news and the day before the US jobs report were counted later: no difference (the end of this page).
 
 What this cannot say: how he chooses. He takes few of these turns. The count takes all of them.
 
@@ -307,3 +307,6 @@ Written on 24 December 2026 before any count. `news`: the day of a planned rate 
 
 - **A reason to stay out** when turns on such days earn less than on other days by t 2.5 by whole weeks, first half, 100 trades or more. Then once on the second half, t 1.65.
 - **Killed by** missing that. A day that is better by as much would be told too, and needs its own card.
+
+**Counted, 24 December, 05:23. Neither is a reason to stay out.** News days -0.098R on 373, other days -0.063R (t -0.4). The day before the jobs report -0.114R on 148,
+others -0.064R (t -0.3). A model's word on whether the news is good or bad is not tested by this: that needs the headlines of the past, each with its time.
