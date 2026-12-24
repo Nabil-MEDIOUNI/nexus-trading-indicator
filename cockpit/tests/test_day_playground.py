@@ -480,6 +480,9 @@ class ClaudesCommands(base.ServerCase):
         way = next(d for d in self.skill() if d["layer"] == "ways")
         self.assertNotIn("15m", way["vis"])
         self.assertIs(way["vis"]["5m"], False)
+        show(places=places)
+        self.assertEqual(layers(), both, "a way was read from the places before")
+        show(ways=ways)
         show(entry=[101, 100, "gap, half"])
         self.assertEqual(layers(), [("entry", "gap, half"), *both], "the ways have done their work")  # fmt: skip
         show(trade=["long", 100, 98, 105])

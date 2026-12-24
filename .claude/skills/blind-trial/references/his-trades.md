@@ -73,6 +73,9 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | Does the closing candle count in the average? | Yes, as `candles` prints it, also when it is big | Round 10, as the script |
 | The entry stands inside an opposite 1H zone | Allowed. Name it. Only a 4H one forbids | Ours, as the script. The other row on 1H zones says the same of the target |
 | A night turn whose entry stood inside an opposite 4H zone at its own close | No order, also when that zone is over later | Round 8, as the script |
+| A night turn whose line paid under 1R at its own close | The next deeper entry that paid 1R then (the half, the gap), as by day | Round 13, as the script |
+| The lowest since the top: which top? | The highest high of the 48 candles before the turn (12 hours on the 15m) | Round 13, as the script |
+| A touch exactly on the edge | Counts as a visit, equal edges touch | Round 13, as the script |
 | The half: up to which high? | The wick high of the candles up to the one that closed over the line, fixed at that close | The script does so |
 | A (the place holds) is drawn, but the 4H is against it | Drawn, yes. A trade only by the row "Against the 4H?" | Round 7. A drawing says where price can go, the card says what is traded |
 | Closed back by 0.01 or 0.02 | Closed back | A close is a close |
@@ -93,7 +96,7 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | No 4H zone within two daily ranges, or price inside one | The last 4H swing high or low. Inside an opposite 4H zone: no trade that way | Ours |
 | When does a trade close? | At its stop or its target, any day later. Only the entry belongs to 08:00 to 22:00 | His word, 23 Dec: "closing is only when hits TP/SL" |
 | A turn that closed in the night | Of the turns since 22:00 only the newest one from a place counts, buy or sell, read again at 08:00, and only while price has not been back to its entry. One that is over blocks nothing: a new turn from the same low or high counts | Ours |
-| When is a zone used up? | A wick goes through its far edge, or a newer one of the same timeframe stands inside it | Ours, fits what two readers kept and dropped on 6 charts |
+| When is a zone used up? | A wick goes through its far edge, and that counts from the close of the zone's own candle (a 4H zone: the 4H close), for orders too, whatever `step` says in between. Or a newer one of the same timeframe stands inside it | Ours, fits what two readers kept and dropped on 6 charts |
 | Which 4H zone is the target? | The next one price was not already back in twice in the 24 hours before the turn's low. The turn's own touches do not count. A visit: a wick into it after at least an hour outside | SOL had dipped twice into the nearer one, he aimed at the next |
 | How far must price leave a pause to make a zone? | Half an average candle of that timeframe | Ours: 34 of the readers' 44 zones, 19 with a full one and a gap |
 | A zone taller than 2.5 average candles of its timeframe | Is no place, also when only the candle that came in makes it tall. Never cut it by hand. The average is the one when price left the pause | Ours, as the script. His own target zone had 1.6 |

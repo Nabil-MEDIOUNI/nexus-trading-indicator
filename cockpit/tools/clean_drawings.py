@@ -27,8 +27,8 @@ def higher(tf):
 
 
 def leave(layer):
-    """The layers a new one takes away."""
-    return {layer} if layer == "places" else {"ways", "entry", "trade"}
+    """The layers a new one takes away. A way goes from place to place: with new places the old way is over too."""
+    return {layer, "ways"} if layer == "places" else {"ways", "entry", "trade"}
 
 
 def box(d):
