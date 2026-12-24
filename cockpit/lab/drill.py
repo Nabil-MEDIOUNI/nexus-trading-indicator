@@ -3,7 +3,7 @@ A drill shows a random moment of a random school day on the training desk and as
 one checked with numbers, and only then the code says what is right (lab/drill.js, the definitions in the blind-trial skill,
 references/backbone.md). Every answer is kept in playground/drills.jsonl of the desk's folder.
 
-  python cockpit/lab/drill.py ask CONCEPT        candle, extremes, break, gap, zone, draw, then levels, session, ema
+  python cockpit/lab/drill.py ask CONCEPT        candle, extremes, break, gap, zone, draw, then levels, session, ema, topdown
   python cockpit/lab/drill.py eye JSON           what the picture alone says. Nothing is graded out loud yet
   python cockpit/lab/drill.py say JSON           the answer after `candles`. Now it is graded. For draw: say drawn
   python cockpit/lab/drill.py score              right answers by concept, by eye and in the end, and the last 20
@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import playground as G  # noqa: E402
 
-CONCEPTS = ("candle", "extremes", "break", "gap", "zone", "draw", "levels", "session", "ema")  # fmt: skip
+CONCEPTS = ("candle", "extremes", "break", "gap", "zone", "draw", "levels", "session", "ema", "topdown")  # fmt: skip
 FORM = {
     "candle": '{"side": "up|down|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside"}',
     "extremes": '{"high": PRICE, "low": PRICE}, the last 48 closed candles',
@@ -29,6 +29,7 @@ FORM = {
     "draw": "draw the nearest demand and supply as places with show, then: say drawn",
     "levels": '{"pdh": PRICE, "pdl": PRICE, "pdh_state": "not reached|closed back|closed past", "pdl_state": the same}',
     "session": '{"now": NAME or "none", "last": NAME, "high": PRICE, "low": PRICE}',
+    "topdown": '{"daily": "up|down", "four": "up|down", "bias": "up|down|split", "inside": "demand|supply|both|none", "above": {"tf": "4h|1h", "high": PRICE, "low": PRICE} or null, "below": the same}',
     "ema": '{"fast": "over|under" the slow one, "price": "over both|between|under both"}',
 }
 EYE, END = (
@@ -37,7 +38,7 @@ EYE, END = (
 )  # how far a price may be off, in average candles: by eye, and in the end
 # a day asks a concept once on each timeframe, then another day comes: a second question there showed the same numbers again, and the first
 # reader's 20 breaks were only 13 fresh ones (24 Dec 2026)
-FRAMES = {"levels": ("1h",), "session": ("15m",)}
+FRAMES = {"levels": ("1h",), "session": ("15m",), "topdown": ("15m",)}
 
 
 def frames_left(concept, asked):

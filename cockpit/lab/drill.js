@@ -28,12 +28,26 @@ const gap = ({ b, unit, bend }) => {
   }
   return null;
 };
-// the nearest demand and supply by his rule that no wick went through (his-way.js pauses)
-const zone = ({ b: all200, tf, moment, unit, bend, flat }, first = false) => {
-  const b = all200.slice(-SEEN), atr = flat ? b.map(() => unit) : C.atrs(all200).slice(-SEEN);
-  const price = b.at(-1).close, all = W.pauses(b, TF[tf], 0.5 * bend, 2.5 / bend, atr).filter((z) => z.knownAt <= moment && (z.brokenAt === null || z.brokenAt > moment));
-  const best = (l, worth) => l.reduce((a, z) => (a && worth(a) >= worth(z) ? a : z), null), say = (z) => z && { high: z.hi, low: z.lo, ...(first && { first: String(z.t) }) };
+// the zones of one timeframe that stand at the moment, by his rule, none a wick went through (his-way.js pauses)
+const standing = (all, tf, moment, bend, flat) => {
+  const b = all.slice(-SEEN), unit = C.atrs(all).at(-1), atr = flat ? b.map(() => unit) : C.atrs(all).slice(-SEEN);
+  return W.pauses(b, TF[tf], 0.5 * bend, 2.5 / bend, atr).filter((z) => z.knownAt <= moment && (z.brokenAt === null || z.brokenAt > moment)).map((z) => ({ ...z, tf }));
+};
+const best = (l, worth) => l.reduce((a, z) => (a && worth(a) >= worth(z) ? a : z), null);
+// the nearest demand and supply
+const zone = ({ b, tf, moment, bend, flat }, first = false) => {
+  const price = b.at(-1).close, all = standing(b, tf, moment, bend, flat);
+  const say = (z) => z && { high: z.hi, low: z.lo, ...(first && { first: String(z.t) }) };
   return { demand: say(best(all.filter((z) => z.dir === 1 && z.lo <= price), (z) => z.hi)), supply: say(best(all.filter((z) => z.dir === -1 && z.hi >= price), (z) => -z.lo)) };
+};
+// the daily and the 4H together, then where price stands and the two places it can go to: a 4H zone stays whole, a 1H zone counts only
+// where no 4H zone stands, and a place to go to lies wholly over or under price
+const topdown = ({ all, moment, bend, flat }) => {
+  const daily = lastBreak({ b: all["1d"] }), four = lastBreak({ b: all["4h"] }), price = all["15m"].at(-1).close;
+  const h4 = standing(all["4h"], "4h", moment, bend, flat), h1 = standing(all["1h"], "1h", moment, bend, flat).filter((z) => !h4.some((y) => y.lo <= z.hi && y.hi >= z.lo)), places = [...h4, ...h1];
+  const say = (z) => z && { tf: z.tf, high: z.hi, low: z.lo }, inside = new Set(places.filter((z) => z.lo <= price && z.hi >= price).map((z) => z.dir));
+  const above = best(places.filter((z) => z.dir === -1 && z.lo > price), (z) => -z.lo), below = best(places.filter((z) => z.dir === 1 && z.hi < price), (z) => z.hi);
+  return { daily: daily && daily.dir, four: four && four.dir, bias: daily && four && daily.dir === four.dir ? daily.dir : "split", inside: inside.size === 2 ? "both" : inside.has(1) ? "demand" : inside.has(-1) ? "supply" : "none", above: say(above), below: say(below) };
 };
 // yesterday's high and low (the chart's daily candle) and what the hours of today did with them
 const levels = ({ all, moment }) => {
@@ -52,7 +66,7 @@ const ema = ({ b, unit, bend }) => {
   if (bend !== 1 && Math.min(Math.abs(e.fast - e.slow), Math.abs(c - e.fast), Math.abs(c - e.slow)) < unit / 10) return { fast: "too close", price: "too close" };
   return { fast: e.fast > e.slow ? "over" : "under", price: ["under both", "between", "over both"][over] };
 };
-const CONCEPTS = { candle, extremes, break: lastBreak, gap, zone, draw: (q) => zone(q, true), levels, session, ema };
+const CONCEPTS = { candle, extremes, break: lastBreak, gap, zone, draw: (q) => zone(q, true), levels, session, ema, topdown };
 
 function key({ concept, tf, moment, bend = 1, flat = false, bars }) {
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close })).filter((c) => c.time + TF[k] <= moment)]));

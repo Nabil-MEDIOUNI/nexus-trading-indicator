@@ -102,3 +102,19 @@ test("yesterday's high and low and what the hours of today did with them", () =>
   }
   assert.equal(states.size, 3);
 });
+
+test("top down: the two directions, and places wholly over and under price that nothing nearer or higher covers", () => {
+  let one = 0, inside = 0;
+  for (const q of asks) {
+    const { key: k } = key({ ...q, tf: "15m" }, "topdown"), price = closed(q, "15m").at(-1).close, dir = (tf) => key({ ...q, tf }, "break").key.dir;
+    assert.equal(k.daily, dir("1d")); assert.equal(k.four, dir("4h")); assert.equal(k.bias, k.daily === k.four ? k.daily : "split");
+    for (const [side, up] of [["above", true], ["below", false]]) {
+      const z = k[side], near = (tf) => { const w = key({ ...q, tf }, "zone").key[up ? "supply" : "demand"]; return w && (up ? w.low > price : w.high < price) ? w : null; };
+      const four = near("4h"); if (z) assert.ok(up ? z.low > price : z.high < price);
+      if (four) assert.ok(z && (up ? z.low <= four.low : z.high >= four.high), "never further than the nearest 4H zone");
+      if (z && z.tf === "1h" && four) { one++; assert.ok(z.low > four.high || z.high < four.low, "a 1H zone never on a 4H one"); }
+    }
+    inside += k.inside !== "none";
+  }
+  assert.ok(one > 2 && inside > 2, `${one} ${inside}`);
+});

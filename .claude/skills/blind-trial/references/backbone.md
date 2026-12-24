@@ -81,6 +81,12 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 
 **ema.** The fast one is 8, the slow one 14, at the last closed candle. `fast`: over or under the slow one. `price`: the close over both, between, under both.
 
+**topdown.** The daily and the 4H together, then the two places price can go to. Price is the last closed 15m candle. Look at the daily, the 4H and the 1H, in that order (`go --tf 1d`, and so on: the moment stays). The 15m comes last and only for the price.
+1. `daily` and `four`: the way the newest break of that timeframe went (**break**). `bias`: that way when both agree, else split.
+2. The places: every 4H zone that stands (**zone**: rules 1 to 5), whole. And every 1H zone that stands, but only where it touches no standing 4H zone, demand or supply: the higher timeframe gives the place.
+3. `inside`: price stands inside a demand, a supply, both or none of those places, edges included.
+4. `above`: the supply with the lowest near edge that lies wholly over price. `below`: the demand with the highest near edge wholly under it. Those two are the clean places for A and B. `null` when none is left.
+
 ## Results
 
 | Date | Concept | Reader | By eye | In the end | What was wrong |
