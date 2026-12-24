@@ -76,5 +76,8 @@ test("a tag never lies on a lit thing or outside, takes the place with the fewes
   // PDL starts at its low, the words stand right under it, another tag on its left: the name still stands close, its pointer over no candle (24 Dec 2026)
   const low = { x1: 385, x2: 415, y1: 190, y2: 220 }, busy = Array.from({ length: 80 }, (_, i) => ({ x1: i * 10, x2: i * 10 + 6, y1: 90, y2: 186 })), foot = [low, { x1: 100, x2: 700, y1: 256, y2: 300 }, { x1: 290, x2: 372, y1: 195, y2: 230 }];
   const near = place(low, 80, 26, pane, foot, busy, [{ x1: 400, x2: 800, y1: 198, y2: 200 }], () => low); assert.ok(near.x1 - low.x2 < 30 && near.x1 > low.x2 && near.y1 > 200, JSON.stringify(near));
+  // a box stays where it stood a step before, unless a candle is under it now or the thing is far away
+  const was = { x1: 180, x2: 340, y1: 120, y2: 280 }, stays = (c, a = at) => { const p = place(a, 160, 160, pane, [a], c, [], () => a, was); return p.x1 === 180 && p.y1 === 120; };
+  assert.ok(stays([])); assert.ok(!stays([{ x1: 200, x2: 206, y1: 0, y2: 400 }])); assert.ok(!stays([], { x1: 690, x2: 710, y1: 190, y2: 210 }));
   const name = { x1: 300, x2: 500, y1: 150, y2: 190 }, all = [{ x1: 0, x2: 800, y1: 195, y2: 400 }], b2 = place(at, 120, 26, pane, [at], all, [name]); assert.ok(b2.x2 <= name.x1 || b2.x1 >= name.x2 || b2.y2 <= name.y1 || b2.y1 >= name.y2);
 });
