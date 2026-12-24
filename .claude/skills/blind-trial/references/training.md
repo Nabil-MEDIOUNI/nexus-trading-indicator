@@ -174,7 +174,7 @@ Proposed to him: the stop behind the turn's own high or low. Until his word the 
 | The turn when line, gap and half meet was never counted, though he said "it'll be perfect" | Counted at 04:43: -0.324R on 112, no reason to take a turn |
 | The second turn at a 4H place, after the first one's low was passed | Counted at 04:43: no difference (t -0.3) |
 | The break after a failed turn at a 4H place | Counted at 04:57: +0.097R on 222, t 1.2, misses the bar, a clue (`features.md`) |
-| The turn only when five of the seven markets point its way | Counted at 04:58: +0.106R on 996 against -0.159R, t 2.465 where 2.5 was asked. Misses, the strongest clue so far (`features.md`) |
+| The turn only when five of the seven markets point its way | Counted at 04:58: +0.106R on 996 against -0.159R, t 2.465 where 2.5 was asked. Misses (`features.md`). The same reason on 4H breaks, counted at 05:09: no difference (t 0.2), so the clue got weaker |
 
 ## Open
 

@@ -295,3 +295,7 @@ goes on. A coin that breaks alone is one trader's push, and is faded. Who loses:
 - **The bar**, first half: 100 trades or more, better than its random entries by t 2.5 by whole weeks, and above the breaks made with fewer by t 1.65. Then once on
   the second half: better than random by t 1.65, and above 0R since 2022.
 - **Killed by** missing any of these. Both halves were read before for the break alone, so even a pass is only a reason to write a card, never a proof.
+
+**Counted, 24 December, 05:09. It fails, the second half stays closed.** Five markets or more: +0.074R on 421, better than random by 0.118R (t 1.1). Fewer: +0.047R on 200,
+better by 0.080R (t 0.6). The difference is 0.026R (t 0.2). The whole market moving along says nothing about a break, and so the clue at the turns
+(t 2.465) is weaker than it looked: its reason did not hold on the trades it was not found on.
