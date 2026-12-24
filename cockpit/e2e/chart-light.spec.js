@@ -109,6 +109,23 @@ test("two candles side by side share one magnified box, the older one is named B
   await show(page, [{ on: "candle", back: 2 }]); expect(await page.evaluate(() => ChartView.chart.light.tags[0].text)).toMatch(/^Closed /);
 });
 
+// the training, 24 Dec 2026: on a daily the frames of two neighbours cut into each other, and a pointer ran through the next candle's body
+test("on wide candles two neighbours' frames never touch, the older is named Before, no pointer runs through a candle", async ({ page }) => {
+  await page.evaluate(() => { const c = ChartView.chart, n = c.bars.length; c.chart.timeScale().setVisibleLogicalRange({ from: n - 32, to: n + 12 }); }); await page.waitForTimeout(400);
+  for (let back = 1; back < 9; back++) {
+    for (const on of [[{ on: "candle", back }], [{ on: "candle", back: back + 1 }, { on: "candle", back }]]) {
+      await show(page, on);
+      const r = await page.evaluate(() => {
+        const c = ChartView.chart, T = c.light.tags, b = c.bars, half = (c.xOf(b.at(-1).time) - c.xOf(b.at(-2).time)) / 2;
+        const through = T.filter((t) => t.lead && b.some((q) => { const x = c.xOf(q.time); if (x == null || (x > t.lit.x1 && x < t.lit.x2)) return false; const [p, z] = t.lead, [h, top, bot, low] = [q.high, Math.max(q.open, q.close), Math.min(q.open, q.close), q.low].map((v) => c.yOfPrice(v)); for (let i = 1; i < 40; i++) { const X = p.x + ((z.x - p.x) * i) / 40, Y = p.y + ((z.y - p.y) * i) / 40; if ((Math.abs(X - x) < 1.5 && Y > h + 1 && Y < low - 1) || (Math.abs(X - x) < half * 0.8 && Y > top - 1 && Y < bot + 1)) return true; } return false; })).length;
+        return { half, loupes: T.filter((t) => t.loupe).length, through, gap: T.length > 1 ? T[1].frame?.x1 - T[0].frame?.x2 : 1, words: T.map((t) => t.text) };
+      });
+      expect(r.half, "wide candles, no magnified box").toBeGreaterThan(7); expect(r.loupes).toBe(0); expect(r.through, `back ${back}, ${on.length} lit`).toBe(0); expect(r.gap).toBeGreaterThan(0);
+      if (on.length > 1) { expect(r.words[0]).toMatch(/^Before: closed /); expect(r.words[1]).toMatch(/^Closed /); }
+    }
+  }
+});
+
 test("a level's tag stands beside a way that crosses it, never on it", async ({ page, app }) => {
   const at = await candle(page, 0), name = await page.evaluate(() => ChartView.chart.state.overlay.levels[0].text); await show(page, [{ on: "level", name }]);
   // the way goes right through where the tag stands without it

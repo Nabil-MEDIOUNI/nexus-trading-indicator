@@ -38,7 +38,8 @@
   function place(at, w, h, pane, never, candles, names = [], end = () => at, kept = null) {
     // nor does its pointer run through a name, another lit thing or a tag (24 Dec 2026: one ran through PDH). A level's line it may cross
     const words = names.filter((n) => n.y2 - n.y1 > 4), lines = names.filter((n) => n.y2 - n.y1 <= 4); // over a level's line only before a pointer across the chart
-    const things = never.concat(words), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) + Math.min(240, candles.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 20) : 0; };
+    const own = (to, n) => over(to, n, 1) > 0 && n.x1 + n.x2 > 2 * to.x1 && n.x1 + n.x2 < 2 * to.x2; // the frame reaches a little over the candle beside it: that one is not its own
+    const things = never.concat(words), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) + Math.min(240, candles.reduce((s, n) => s + (!own(to, n) && runs(l, n) ? 20 + 2 * (n.x2 - n.x1) : 0), 0)) /* a wide candle weighs more: on a daily one ran through its body */ : 0; };
     let best = null;
     for (const d of [12, 20, 28, 38, 48, 62, 76, 94, 112, 136, 160, 190, 220, 260, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
@@ -230,9 +231,14 @@
     const TRAVEL = 420, OPEN = 480, GAP = 260; // ms: the way there, the opening, and from one target to the next
     // the candles a loupe stands for: its own, and its neighbour's when they share it
     const both = (x) => { const p = wrap(x.s), q = x.two && x.mate && x.mate.s ? wrap(x.mate.s) : p; return { x1: Math.min(p.x1, q.x1), x2: Math.max(p.x2, q.x2), y1: Math.min(p.y1, q.y1), y2: Math.max(p.y2, q.y2) }; };
+    const apart = (x, b) => { const at = wrap(x.s); return { ...b, x1: x.left ? Math.max(b.x1, at.x1 + 1) : b.x1, x2: x.right ? Math.min(b.x2, at.x2 - 1) : b.x2 }; };
     // a tag and a loupe, placed once and carried along. Placed again when the chart moved them onto something
     function settle() {
-      const P = pane(), never = lit.map((x) => x.s && grow(wrap(x.s), 3)).concat(["cvLegend", "cvTable"].map((id) => rectOf(document.getElementById(id))), [...el.querySelectorAll(".play-say.on")].map(rectOf)).filter(Boolean);
+      // side by side: the older one is called "Before", and their frames share the room between them (24 Dec 2026: on a daily they cut into each other)
+      const next = (x, y) => x.s && y.s && x.f.kind === "candles" && y.f.kind === "candles" && !x.f.part && !y.f.part && c.bars.indexOf(x.f.l[x.f.l.length - 1]) + 1 === c.bars.indexOf(y.f.l[0]);
+      for (const x of lit) { x.left = x.right = null; x.said = x.tag; }
+      for (const x of lit) for (const y of lit) if (x !== y && next(x, y)) { x.right = y; y.left = x; if (x.tag && x.tag === x.f.name) x.said = `Before: ${x.tag[0].toLowerCase()}${x.tag.slice(1)}`; }
+      const P = pane(), never = lit.map((x) => x.s && apart(x, grow(wrap(x.s), 3))).concat(["cvLegend", "cvTable"].map((id) => rectOf(document.getElementById(id))), [...el.querySelectorAll(".play-say.on")].map(rectOf)).filter(Boolean);
       const w = wide(), b = c.bars, seen = [], names = []; for (let i = b.length - 1; i >= 0; i--) { const x = c.xOf(b[i].time); if (x == null || x < -w) break; if (x < P.x2) seen.push({ x1: x - w / 2, x2: x + w / 2, y1: Y(b[i].high), y2: Y(b[i].low) }); }
       for (const x of lit) { const n = nameBox(x.f); if (n) never.push(n); }
       // the names Nexus writes (LH, P4HL, CHoCH): no tag on them while there is room beside (24 Dec 2026: one lay on P4HL)
@@ -247,11 +253,11 @@
       const g = cv.getContext("2d"); g.font = '600 12px -apple-system, "Segoe UI", sans-serif';
       // two candles side by side share one loupe, the older one is called "Before" (24 Dec 2026: two boxes showed the same candles and hid the chart)
       const big = (x) => x.s && x.f.loupe && !x.f.part && w * x.f.l.length < SMALL * 3 && w < SMALL;
-      for (const x of lit) { x.tagAt = x.loupeAt = x.host = x.two = x.mate = null; x.said = x.tag; }
+      for (const x of lit) { x.tagAt = x.loupeAt = x.host = x.two = x.mate = null; }
       for (const x of lit) for (const y of lit) {
-        if (x === y || !big(x) || !big(y) || x.two || y.two || x.f.l.length + y.f.l.length > 3 || b.indexOf(x.f.l[x.f.l.length - 1]) + 1 !== b.indexOf(y.f.l[0])) continue;
+        if (x.right !== y) continue;
+        if (!big(x) || !big(y) || x.two || y.two || x.f.l.length + y.f.l.length > 3) continue;
         const [one, other] = lit.indexOf(x) < lit.indexOf(y) ? [x, y] : [y, x]; one.two = other.two = x.f.l.concat(y.f.l); other.host = one; one.mate = other;
-        if (x.tag && x.tag === x.f.name) x.said = `Before: ${x.tag[0].toLowerCase()}${x.tag.slice(1)}`;
       }
       for (const x of lit) {
         if (!x.s) continue; const at = x.host ? wrap(x.s) : both(x), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
@@ -275,7 +281,7 @@
       });
       return best ? { x1: best.x, x2: best.x, y1: best.y, y2: best.y } : x.by;
     }
-    const pointed = (x, t) => (x.s.box ? grow(x.s.box, 5) : x.s.fat ? x.by : onLine(x, t)); // where the pointer of tag t ends
+    const pointed = (x, t) => (x.s.box ? apart(x, grow(x.s.box, 5)) : x.s.fat ? x.by : onLine(x, t)); // where the pointer of tag t ends
     function lead(g, a, b) { // from a tag's edge to the thing
       const l = leadOf(a, b); if (l) { g.strokeStyle = MARK; g.lineWidth = 1.25; g.beginPath(); g.moveTo(l[0].x, l[0].y); g.lineTo(l[1].x, l[1].y); g.stroke(); } return l;
     }
@@ -302,9 +308,9 @@
           if (!x.s.fat) { g.save(); g.strokeStyle = "rgba(103, 58, 183, 0.45)"; const e = x.s.ends; stroke(g, run.map((q) => ({ x: e ? clamp(q.x, e[0], e[1]) : q.x, y: q.y - (x.f.room || 0) * 5 })), 3); g.restore(); } // the line itself, as with a marker pen: two lines close by are told apart
           if (open < 1) { const h = run[run.length - 1]; g.save(); g.fillStyle = MARK; g.globalAlpha = 0.9; g.beginPath(); g.arc(h.x, h.y, 4, 0, 7); g.fill(); g.restore(); }
         } else {
-          const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2, air = x.f.kind === "dom" ? -1 : 5 /* the table's rows touch, their frames do not cross */, hw = mix(12, Math.max(air < 0 ? 0 : 10, (at.x2 - at.x1) / 2 + air), open), hh = mix(12, Math.max(air < 0 ? 0 : 9, (at.y2 - at.y1) / 2 + air), open), b = { x1: cx - hw, x2: cx + hw, y1: cy - hh, y2: cy + hh }; hole(g, (m) => rounded(g, b, m), 1);
+          const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2, air = x.f.kind === "dom" ? -1 : 5 /* the table's rows touch, their frames do not cross */, hw = mix(12, Math.max(air < 0 ? 0 : 10, (at.x2 - at.x1) / 2 + air), open), hh = mix(12, Math.max(air < 0 ? 0 : 9, (at.y2 - at.y1) / 2 + air), open), b = apart(x, { x1: cx - hw, x2: cx + hw, y1: cy - hh, y2: cy + hh }); x.frame = b; hole(g, (m) => rounded(g, b, m), 1);
           // one ring that opens and goes: here it is. Then a thin frame stays
-          g.save(); g.strokeStyle = MARK; g.lineWidth = 1.5; g.globalAlpha = open; g.beginPath(); g.roundRect(b.x1, b.y1, 2 * hw, 2 * hh, 5); g.stroke();
+          g.save(); g.strokeStyle = MARK; g.lineWidth = 1.5; g.globalAlpha = open; g.beginPath(); g.roundRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1, 5); g.stroke();
           const ring = clamp((a - TRAVEL - OPEN * 0.6) / 620, 0, 1); if (ring > 0 && ring < 1) { whole = false; const m = 26 * ease(ring); g.globalAlpha = 0.7 * (1 - ring); g.beginPath(); g.roundRect(b.x1 - m, b.y1 - m, 2 * (hw + m), 2 * (hh + m), 5 + m); g.stroke(); } g.restore();
         }
       });
@@ -356,7 +362,7 @@
       if (goal.to != null && !twice) { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); if (live()) await reach(list, clear, live, true); }
     }
     const self = {
-      get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.said || x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, lit: x.s && { ...wrap(x.s) } })); },
+      get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.said || x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, frame: x.frame && { ...x.frame }, lit: x.s && { ...wrap(x.s) } })); },
       // the answer: what stands in the light, read from the chart, and what the chart does not show. Resolves once it stands
       async show(step) {
         const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), got = list.map((g) => ({ g, f: find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
