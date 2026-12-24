@@ -26,6 +26,7 @@ const RULE = {
   after: 0, // the line is looked at from the first candle after the session
   day: (t) => Math.floor((t + (summerHere(t) ? 2 : 1) * HOUR) / DAY), // his day, Berlin's
   old: (ended, now) => ended < now, // a session of an earlier day counts no more, its line may still be drawn
+  now: (t, span) => t + span, // read at its close: midnight's close belongs to the new day
   first: (v, best, s) => v * s > best * s, // of two equal extremes the first one holds
 };
 
@@ -56,7 +57,7 @@ function reader(minutes, clock = byDate, rule = RULE) {
       const on = e === candles.length - 1; if (on) open = name;
       for (const [side, k, s] of [["high", "h", 1], ["low", "l", -1]]) {
         let i = a; for (let j = a + 1; j <= e; j++) if (rule.first(candles[j][k], candles[i][k], s)) i = j;
-        const p = candles[i][k], one = { name: `${name} ${side}`, p, from: candles[i].t, old: rule.old(rule.day(candles[e].t), rule.day(last.t)) };
+        const p = candles[i][k], one = { name: `${name} ${side}`, p, from: candles[i].t, old: rule.old(rule.day(candles[e].t), rule.day(rule.now(last.t, TF[tf]))) };
         if (on) { out.push({ ...one, running: true }); continue; }
         const hit = candles.findIndex((b, j) => j > e + rule.after && rule.ends(b[k], p, s));
         if (hit < 0) out.push(one); else if (hit === candles.length - 1) taken.push(one);

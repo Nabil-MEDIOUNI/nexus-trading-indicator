@@ -203,3 +203,15 @@ I changed nothing in the repo. My scripts and the copy I broke are in `C:\Users\
 - History length: from 120 candles on, breaks, levels and swing direction matched 3,000 candles. One swing name differed at 200.
 
 **Not checked:** the page, the browser drawings, live Kraken candles, whether stored candles match the raw minutes, and TradingView itself. `played.py` was being edited while I worked, so line numbers may move.
+## The critic beside the training, 25 December 2026, 00:10 (after his 226 and 227)
+
+Neither concept ready. Structure: the swing's way turned 2 times in 58 steps of the exam, a reader who repeats the last answer scores 56 of 58. No stop asked a
+swing name, price or candle, and the chart's drawn swing was never checked. The 20 exam charts came from 4 days. BOS up 3 times in the exam, CHoCH down on
+15m and CHoCH up on 4H never. The years check compared the swing's way only and planted no swing fault. Levels: one session line taken live, none touched to the
+tick, no Asia, no midnight. "Seen" ticked meetings nobody was asked. Of two names at one price only the first was checked on the chart. The age rule was not the
+same in every script: at midnight's close `levels.js` still counted the day's lines (31 of 31), `sweeps.js` did not, `liquidity.js` never ended them (230 of 643
+session levels taken on a later day). `features.js` has no age either: it belongs to a closed count, so it stays as it was, never to be used again without it.
+The 4H pair and a session's end change at the close in `sweeps.js` (what the next candle can meet) and one candle later in `levels.js` (what Nexus draws).
+**Decided:** both are right for their use. The rounds never stop at the second a period changes, so there the two agree.
+Next five mistakes to watch: dead kill zones in a V or a backtest, "seen" never asked, a state that never moves scored as right, twenty charts of a few days,
+script and judge sharing one choice.

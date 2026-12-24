@@ -25,7 +25,7 @@ function lines(bars, tf) {
   for (const s of O.SETTINGS.sessions) {
     const box = ov.sessions.boxes.find((b) => b.key === s.key); // the newest of its kind, the only one whose lines run on
     if (!box) continue;
-    const on = O.inSession(last.time, s), old = dayOf(c.findLast((x) => O.inSession(x.time, s)).time) < dayOf(last.time); if (on) open = s.key;
+    const on = O.inSession(last.time, s), old = dayOf(c.findLast((x) => O.inSession(x.time, s)).time) < dayOf(last.time + TF[tf]); /* at the close of midnight itself it is dead: the next candle is of a new day (the critic, 25 Dec 2026) */ if (on) open = s.key;
     for (const side of ["high", "low"]) {
       const l = ov.sessions.lines.find((x) => x.key === s.key && x.kind === side); // newest first
       const met = !on && (side === "high" ? last.high >= l.y : last.low <= l.y) && l.t2 === last.time;

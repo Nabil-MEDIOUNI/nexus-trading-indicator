@@ -27,7 +27,7 @@
 //              and the 4H structure with it. It ranks, it forbids nothing: his own SOL short had no gap, no clean V and no kill zone
 // Closed candles alone are read, and a later one never changes a story already told as ready (lab/tests/liquidity.test.js).
 "use strict";
-const E = require("../engine/market.js"), M = require("../engine/map-events.js"), O = require("../engine/nexus-overlay.js"), C = require("./card.js"), W = require("./his-way.js"), V = require("./v-shape.js");
+const E = require("../engine/market.js"), M = require("../engine/map-events.js"), O = require("../engine/nexus-overlay.js"), C = require("./card.js"), W = require("./his-way.js"), V = require("./v-shape.js"), { nextDay } = require("./levels.js");
 const TF = { "5m": 300000, ...require("./reader.js").TF };
 const OPEN = 8 * 60, SHUT = 22 * 60;
 const BIG = /week|yesterday|equal|Asia|London|New York/;
@@ -40,7 +40,7 @@ function levels(bars, tf, dir) {
   for (const [of, high, under] of PERIODS) (bars[of] || []).forEach((c) => add(up ? high : under, c[side], c.time, c.time + TF[of], c.time + 2 * TF[of]));
   const quarter = M.events(bars["15m"], "15m", ["session", "equal", "swing"]);
   for (const e of quarter) {
-    if (e.kind === "session") add(`the ${NAMES[e.key]} ${side}`, e[side], up ? e.highAt : e.lowAt, e.knownAt, Infinity, e.end);
+    if (e.kind === "session") add(`the ${NAMES[e.key]} ${side}`, e[side], up ? e.highAt : e.lowAt, e.knownAt, nextDay(e.end - 1), e.end); // only today's: dead from midnight in Berlin (his 224 and 225)
     else if (e.kind === (up ? "eqh" : "eql")) add(up ? "equal highs" : "equal lows", up ? Math.max(e.level1, e.level2) : Math.min(e.level1, e.level2), e.drawnAt, e.knownAt);
     else if (e.kind === "swing" && e.side === side) add(`a 15m swing ${side}`, e.price, e.drawnAt, e.knownAt);
   }
@@ -50,7 +50,6 @@ function levels(bars, tf, dir) {
     const first = l.since == null ? C.count(low, ms, l.knownAt) : low.findIndex((c) => c.time >= l.since), hit = l.since == null ? (p) => p > 0 : (p) => p >= 0;
     let k = first < 0 ? low.length : first; while (k < low.length && !hit(up ? low[k].high - l.p : l.p - low[k].low)) k++;
     l.takenAt = k === low.length || low[k].time >= l.until ? null : low[k].time;
-    if (l.takenAt - l.knownAt > TF["1d"] && l.name.startsWith("the ") && !/last 4H/.test(l.name)) l.name = l.name.replace("the ", "an older "); // not today's or yesterday's session
   }
   return list.filter((l) => l.takenAt !== null);
 }

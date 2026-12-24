@@ -79,3 +79,10 @@ Never which way price will go. Always: if this closes there, Nexus shows that.
 - Think it failed, then say why: [Gary Klein's premortem](https://hbr.org/2007/09/performing-a-project-premortem) (its public summary only).
 
 None of these is about charts. That they fit here is our judgement. The ISTQB, Hypothesis and Segura lines were read as search summaries, not in full.
+
+## Before a concept is called passed (his words 226 and 227, 24 December 2026)
+
+1. Count how often each thing the concept teaches HAPPENED live on the charts played, both ways. An answer that stays the same from stop to stop is no
+   practice. Each main situation at least 10 times live, else more charts picked for it.
+2. The critic, an agent of its own, gets the files and the raw record, never my conclusion. It names what was not tested. It has to agree.
+3. Only then the alert to him.

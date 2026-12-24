@@ -31,7 +31,8 @@ test("a session's level counts until his midnight: after it the line is old, sti
   // Berlin's midnight is 23:00 UTC here. London 101 to 107 and Asia 100 to 108 are touched by nothing after them
   const day = [quiet, [at(1), at(5), 108, 100], [at(5), at(7), 105, 103], [at(7), at(10), 107, 101], [at(10), at(23), 105, 103]], next = (h) => both(build([...day, [at(23), at(23, 15), h, 103]]), "15m", at(23, 15));
   const drawn = (r) => names(r.all.filter((x) => /London|Asia/.test(x.name) && x.stands)).sort(), today = (r) => names(r.all.filter((x) => /London|Asia/.test(x.name) && !x.old));
-  const late = both(build(day), "15m", at(23)); assert.equal(today(late).length, 4); assert.equal(drawn(late).length, 4);
+  const late = both(build(day.slice(0, -1).concat([[at(10), at(22, 45), 105, 103]])), "15m", at(22, 45)); assert.equal(today(late).length, 4); assert.equal(drawn(late).length, 4);
+  assert.equal(today(both(build(day), "15m", at(23))).length, 0); // midnight's own close belongs to the new day
   const r = next(105); assert.equal(today(r).length, 0); assert.equal(drawn(r).length, 4);
   for (const x of [r.over, r.under]) assert.ok(!x || x.names.every((n) => /^P/.test(n)));
   assert.deepEqual(next(107.5).taken, []); assert.equal(drawn(next(107.5)).includes("London high"), false);

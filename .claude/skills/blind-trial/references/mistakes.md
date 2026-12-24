@@ -110,3 +110,4 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 75 | A rule written from Nexus's drawing alone, his own page not read again first | 1 (24 Dec) | What does `his-tools.md` say of this concept? | none, a rule |
 | 76 | The levels of the stop before sent again while a tool was being mended | 2 (chart 18 of structure, chart 8 of levels, 24 Dec) | Did I read each new candle, and is a new period in them? One thing at a time | none, a rule |
 | 77 | The round counted a level met after its period was replaced, against his rule on age | 1 (chart 9 of levels, 24 Dec) | Is this level still alive at this candle? | `met` in `levels.py`, two tests |
+| 78 | Concept 2 called passed with the swing turned live only 2 times in 20 charts (his 226, 227) | 1 (24 Dec) | How often did each situation HAPPEN live? A state that never moves proves nothing. Did the critic agree? | the count per situation in `score`, the critic before each pass |

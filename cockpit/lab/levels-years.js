@@ -15,6 +15,7 @@ const WRONG = {
   "New York never changes its clock": { clock: (t) => Math.floor(((t - 5 * 60 * MIN) % DAY) / MIN) },
   "weeks from Sunday": { rule: { start: (t, span) => (span === K.TF["1w"] ? t - (((t / DAY | 0) + 4) % 7) * DAY - t % DAY : t - t % span) } },
   "a session of yesterday still counts": { rule: { old: () => false } },
+  "at midnight's own close they still count": { rule: { now: (t) => t } },
   "the day of the exchange in place of his": { rule: { day: (t) => Math.floor(t / DAY) } },
   "of two equal extremes the last one holds": { rule: { first: (v, best, s) => v * s >= best * s } },
   "the running day used as yesterday": { rule: { before: (blocks, now) => blocks.findLast((b) => b.t <= now) } },

@@ -1,6 +1,6 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 22:59.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 23:49.
 
 ## The training (his words 190, all of it holds)
 
@@ -10,12 +10,15 @@ Read this first, then `reading-days.md`. Change it in the same turn whenever som
 **He sleeps since 22:02 on 24 December and gave the green light (223):** concept 2, then 3 to 10, then the mixes, without a question. Commit and push.
 A deep thinker and a critic for each concept (their words: [plans/thinkers.md](plans/thinkers.md)).
 
-**Concept 2, structure, is being played.** `lab/played.py open`, `say FILE`, `score`, by [how-we-test.md](how-we-test.md) and [plans/structure.md](plans/structure.md),
-where each try of the exam stands. The scripts alone: `lab/structure-years.js`, 0 different in 233,640 closes, five planted faults noticed.
-**Concept 3, levels and sessions, is ready to be played:** `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). The script
-`lab/levels.js`, its judge from raw minutes `levels-check.js`, over years `levels-years.js`: 0 different in 22,571 closes, six planted faults noticed.
+**Concept 2 is passed (24 December, 23:19): structure.** Charts 31 to 50: 19 of 20 by Claude, 20 by the script, no drawing fault. Closing checks: 233,640 closes
+with 0 different, 1,294 lights with 0 faults, his own trades as before (4 of 6). Its rounds: `lab/played.py`, [plans/structure.md](plans/structure.md).
+**Open again for the swing (his question 226, 24 December 23:53).** In the exam's 20 charts the swing turned only 2 times live, 8 in all 50, beside 32 and 85 internal
+breaks, and the one miss was the swing. Next: 20 charts picked where the swing is about to turn, the turn and its new name said before Nexus draws it.
+**Concept 3, levels and sessions, is being played:** `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). Its exam counts charts 10 to 29.
+**His words 224 and 225: a level has an age.** The last 4H, yesterday, last week, and only today's kill zones, until midnight in Berlin. Read [his-tools.md](his-tools.md)
+(the tools tab of his page) before every concept.
 **Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
-44,904 closes, seven planted faults noticed. Its V and its played round are still to be written.
+44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is still to be written.
 
 - Every answer goes candle by candle from the numbers, the swing too. No change in `cockpit/web` while a play runs: the page loads anew.
 - The training desks: 1192 (he watches it) and 1193 (spare), data in `C:/Users/nabil/.claude/jobs/cfa99a0e/desk`. `desks.py` in that job's `tmp` starts both
