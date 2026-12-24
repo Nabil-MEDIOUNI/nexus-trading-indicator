@@ -220,3 +220,14 @@ trade the continuation", "What's important is waiting for the confirmation. Then
 
 Waiting for the lower timeframe's change of character did not pay on any way that can be compared. A coin for each side gives +0.005R (t 0.0), so the count is
 sound. Not tried again in this form.
+
+## Two questions of the prompter: where three prices meet, and the second turn
+
+Written on 24 December 2026 before their results. Seen before: only how often each is a yes on the first half, 136 and 1,387 of 5,010 turns.
+
+- `meet`: the line, the edge of the gap and the half stand within a quarter of an average candle of the turn's timeframe. His words: "it'll be perfect if all
+  sit in the same place could be a high conluence".
+- `second`: an earlier turn stood at the same 4H place, then this low went under its low while the place held. Who loses: the first buyers, stopped out.
+- **The bar for each**, first half: 100 played trades or more, above 0R a trade, and better than the other turns by t 2.5 counted by whole weeks. `second` is held
+  against the other turns at a 4H place, `meet` against the other turns that left a gap. What passes is read once on the second half: above 0R and t 1.65.
+- **Killed by** missing any of these. The quarter of a candle is not changed afterwards.

@@ -147,7 +147,7 @@ function buys(bars, from, use) {
     const now = C.minutes(t), place = placeOf(turn, t), hour = h1[C.count(h1, H, t) - 1], levels = taken(turn), back = levels.filter((x) => hour && hour.close > x.p);
     const bias = { "1w": 0, "1d": side("1d", t), "4h": side("4h", t) }, big = (x) => x.name === "day";
     const offers = [turn.line, ...[(turn.higherLow + turn.high) / 2, turn.gap].filter((p) => p !== null && p < turn.line && p > turn.higherLow).sort((a, b) => b - a)];
-    const said = { t, turnAt: turn.t, tf: turn.tf, way: "his", dir: 1, line: turn.line, low: turn.low, lowAt: turn.lowAt, higherLow: turn.higherLow, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
+    const said = { t, turnAt: turn.t, tf: turn.tf, way: "his", dir: 1, line: turn.line, low: turn.low, lowAt: turn.lowAt, higherLow: turn.higherLow, half: (turn.higherLow + turn.high) / 2, gapAt: turn.gap, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
     const no = (why, kind = "skip") => ({ ...said, kind, why, order: null });
 
     if (use.place && !place) return no("no place");
@@ -213,7 +213,7 @@ const over = (b) => ({ time: b.time, open: -b.open, high: -b.low, low: -b.high, 
 function turns({ bars, from, use }) {
   const u = { ...HIS, ...use }, down = Object.fromEntries(Object.entries(bars).map(([tf, b]) => [tf, b.map(over)]));
   const sells = buys(down, from, u).map((e) => ({
-    ...e, dir: -1, line: -e.line, low: -e.low, higherLow: -e.higherLow,
+    ...e, dir: -1, line: -e.line, low: -e.low, higherLow: -e.higherLow, half: -e.half, gapAt: e.gapAt === null ? null : -e.gapAt,
     bias: Object.fromEntries(Object.entries(e.bias).map(([k, v]) => [k, -v || 0])), facts: { ...e.facts, internal1h: -e.facts.internal1h || 0 },
     place: e.place && { ...e.place, lo: -e.place.hi, hi: -e.place.lo },
     order: e.order && { entry: -e.order.entry, stop: -e.order.stop, target: -e.order.target, r: e.order.r },

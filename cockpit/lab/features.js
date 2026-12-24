@@ -6,7 +6,7 @@
 //   LIST              -> [[name, what it asks of a buy]]      a sell is asked the same on the market turned over
 // Only candles closed at the turn's t are read: later ones change no answer (lab/tests/features.test.js).
 "use strict";
-const E = require("../engine/market.js"), M = require("../engine/map-events.js"), C = require("./card.js"), { TF } = require("./reader.js");
+const E = require("../engine/market.js"), M = require("../engine/map-events.js"), C = require("./card.js"), W = require("./his-way.js"), { TF } = require("./reader.js");
 const Q = TF["15m"], H = TF["1h"], DAY = TF["1d"];
 
 const LIST = Object.freeze([
@@ -42,6 +42,8 @@ const LIST = Object.freeze([
   ["big", "from the low to the line three average candles or more"],
   ["far", "the target pays 2R or more"],
   ["chop", "the last 24 closed hours went nowhere: from the first to the last close less than a tenth of all their steps added up"], // written 24 Dec 2026, before its count
+  ["meet", "the line, the edge of the gap and the half stand within a quarter of an average candle"], // these two too
+  ["second", "an earlier turn stood at the same 4H place and this low went under its low"],
 ]);
 
 // 25 closes, 24 steps: how much of the way led anywhere. A walk without direction keeps about a fifth
@@ -65,6 +67,9 @@ function reader(given, dir) {
   const sessions = kept("sessions", () => E.tagSessions(low).filter((g) => g.sess !== "NYLunch").map((g) => ({ end: g.bars.at(-1).time + Q, low: Math.min(...g.bars.map((b) => b.low)) })));
   const range = kept("range", () => C.atrs(bars["1d"])), size = kept("size", () => ({ "15m": C.atrs(low), "4h": C.atrs(bars["4h"]) }));
 
+  // every turn the market made on this side, with its place: what a second one at the same place is asked against
+  const turns = () => kept("turns", () => W.turns({ bars, from: low[0].time, use: { place: false, reason: false } }).filter((e) => e.dir === 1 && e.place && e.place.tf === "4h"));
+
   return (turn) => {
     const s = dir, t = turn.t, price = (p) => s * p, at = price(turn.low), entry = price(turn.order.entry);
     const hour = h1[C.count(h1, H, t) - 1], day = bars["1d"][last("1d", t)], week = bars["1w"][last("1w", t)], k = last("15m", t);
@@ -87,6 +92,9 @@ function reader(given, dir) {
       cheap: entry < (day.high + day.low) / 2, spent: today.length > 0 && Math.max(...today.map((c) => c.high)) - Math.min(...today.map((c) => c.low)) >= range[last("1d", t)],
       volume: usual > 0 && low[k].volume >= 1.5 * usual, big: price(turn.line) - at >= 3 * a, far: turn.order.r >= 2, chop: chopped(h1.slice(0, C.count(h1, H, t)).slice(-25)),
     };
+    const three = [turn.line, turn.half, turn.gapAt], edge = turn.place && (s === 1 ? turn.place.hi : -turn.place.lo);
+    got.meet = turn.gapAt !== null && Math.max(...three) - Math.min(...three) <= a / 4;
+    got.second = got.place4h && turns().some((e) => e.turnAt < turn.lowAt + TF[turn.tf] && e.low > at && e.place.hi === edge);
     got.tookAny = got.tookDay || got.took4h || got.tookSwing || got.tookWeek || got.tookSession || got.tookEqual;
     return got;
   };

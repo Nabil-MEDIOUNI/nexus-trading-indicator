@@ -42,7 +42,7 @@ test("a market upside down gives the same answers", () => {
   for (const { low, orders } of runs.slice(0, 8)) {
     const b = withVolume(low.map((c) => ({ ...c, open: over(c.open), high: over(c.low), low: over(c.high), close: over(c.close) })));
     for (const { e, got } of orders) {
-      const o = e.order, u = { ...e, dir: -e.dir, line: over(e.line), low: over(e.low), order: { ...o, entry: over(o.entry) } };
+      const o = e.order, u = { ...e, dir: -e.dir, line: over(e.line), low: over(e.low), half: over(e.half), gapAt: e.gapAt === null ? null : over(e.gapAt), place: e.place && { ...e.place, lo: over(e.place.hi), hi: over(e.place.lo) }, order: { ...o, entry: over(o.entry) } };
       assert.deepEqual(F.reader(b, -e.dir)(u), got);
     }
   }
@@ -67,4 +67,20 @@ test("chop: hours that go back and forth, never a day that led somewhere, the sa
   const { chopped } = require("../features.js"), bars = (p) => p.map((close) => ({ close })), saw = Array.from({ length: 25 }, (_, i) => 100 + (i % 2)), up = Array.from({ length: 25 }, (_, i) => 100 + i);
   assert.equal(chopped(bars(saw)), true); assert.equal(chopped(bars(up)), false); assert.equal(chopped(bars(up.map((p) => -p))), false); assert.equal(chopped(bars(saw.map((p) => -p))), true);
   assert.equal(chopped(bars(saw.slice(1))), false, "too few hours say nothing");
+});
+
+test("three prices that meet, and a second turn at one place, asked a second way", () => {
+  for (const { e, got, b } of all) {
+    const c = b[e.tf], i = c.findIndex((x) => x.time + (e.tf === "15m" ? Q : 4 * H) === e.turnAt), k = c.findIndex((x, n) => n <= i && x.time > e.lowAt && (e.dir === 1 ? x.low : x.high) === e.higherLow);
+    const leg = c.slice(k, i + 1), end = e.dir === 1 ? Math.max(...leg.map((x) => x.high)) : Math.min(...leg.map((x) => x.low));
+    assert.ok(k > 0 && Math.abs(e.half - (end + e.higherLow) / 2) < 1e-9, "the half of the candles that turned");
+    if (got.meet) assert.ok(got.gap && Math.abs(e.line - e.half) <= Math.abs(end - e.higherLow));
+  }
+  let seen = 0;
+  for (const { b, orders } of runs) for (const { e, got } of orders) {
+    const before = W.turns({ bars: b, from: b["15m"][0].time, use: ALL }).filter((x) => x.dir === e.dir && x.turnAt <= e.lowAt && x.place && e.place && x.place.tf === "4h" && e.place.tf === "4h" && (e.dir === 1 ? x.place.hi === e.place.hi && x.low > e.low : x.place.lo === e.place.lo && x.low < e.low));
+    if (before.length) { seen++; assert.ok(got.second); }
+    if (got.second) assert.equal(e.place.tf, "4h");
+  }
+  assert.ok(seen > 3, `${seen} second turns`);
 });
