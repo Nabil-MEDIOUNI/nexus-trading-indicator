@@ -96,6 +96,8 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | One strong candle, then the drop out of it | A zone: that whole candle, wicks included | His weekly supply: the candle before the drop counted down to its low |
 | How old may a zone be? | Any age within the last 200 candles of its timeframe, while no wick went through its far edge | Ours. The script had no limit until round 18 |
 | When is a gap over? | When a candle of its own timeframe closes past its far edge. Filled to the edge, or a wick past it: it still stands, but it carries no turn whose own low or high went through it. A later turn may use it | As the script |
+| Was yesterday's level still there to take? | Only when price stood on the near side of it in the 12 hours (48 candles) before the turn's low or high. A level price had gone past before that move began is old news: its liquidity is gone, the turn did not take it | As the script. Round 32: a sell from 100.92 counted 98.26 as taken, price had stood over it for ten hours. It won 1.37R, one trade proves nothing |
+| An entry that prints equal to the edge of an opposite 4H zone | Inside, no order there | As the script, but for ties the two decimals hide (round 32: 0.001) |
 | How far past yesterday's high or low is "taken"? | Any wick past it, 0.02 too | As the script |
 | No 4H zone and no 4H swing left to aim at | No trade. Never another level instead | As the script, round 18 |
 | A 4H turn that closed at 21:00 or 22:00 the evening before | Its order ends that evening. Only turns closed after 22:00 are read again at 08:00 | As the script, round 18 |

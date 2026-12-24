@@ -61,7 +61,7 @@ Look at every three in a row from the newest back, both ways up and down: the fi
    When several candles could be the one that came in before the same leaving candle, take the earliest that gives a zone no taller than rule 4 allows, whether or not price has gone far enough yet.
    Check every close against both edges as they stand by then: each wick of the pause moves them. The far edge starts at the far wick of the candle that came in, so the very next close can already end it.
 4. It counts once price went half an average candle (`ask` says how big) away from the near edge. The leaving
-   candle's own wick counts, and the newest closed candle may be the one that leaves. A zone taller than 2.5 average candles is none.
+   candle's own wick counts, and the newest closed candle may be the one that leaves. A zone taller than 2.5 average candles is none, by the average `candles` prints beside the last candle before the one that leaves.
 5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it and has itself gone its half candle. Look for tiny ones too: one candle and the next can be enough. Once over, it stays over, even when the newer zone breaks later.
 Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price, both from the last 200 closed candles.
 Many a miss was a nearer one not seen: go back from the newest candle, and ask at each strong close which pause it left. Price may stand inside. `null` when there is none.
