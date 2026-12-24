@@ -118,3 +118,10 @@ test("the words never lie on what they speak of, a low at the chart's foot too",
   await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); const gap = await page.evaluate(() => { const say = document.querySelector(".play-say").getBoundingClientRect(), el = document.querySelector(".cv-light").getBoundingClientRect(); return say.top - el.top - ChartView.chart.light.tags[0].lit.y2; });
   expect(gap, "room between the low and the words, in px").toBeGreaterThan(8);
 });
+
+test("a price in the words keeps its dot clear of the digits", async ({ page, app }) => {
+  // 24 Dec 2026: 97.12 read like 9712, the dot was drawn in under the 7
+  await page.goto(app.url + "/play"); await page.waitForFunction(() => document.querySelector(".play-say") || document.body);
+  const r = await page.evaluate(() => { const box = document.createElement("div"); box.className = "play-say"; document.body.append(box); const w = (t) => { const s = document.createElement("span"); s.textContent = t; box.append(s); const x = s.getBoundingClientRect().width; s.remove(); return x; }; const out = { together: w("7.1"), apart: w("7") + w(".") + w("1"), one: w("1"), eight: w("8") }; box.remove(); return out; });
+  expect(Math.abs(r.together - r.apart)).toBeLessThan(0.05); expect(Math.abs(r.one - r.eight)).toBeLessThan(0.05);
+});

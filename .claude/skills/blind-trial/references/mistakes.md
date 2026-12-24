@@ -79,3 +79,6 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 44 | The newest candle in the middle after another day opened | 1 (24 Dec, seen on chart 2) | Does the newest candle stand at 70 percent? | `e2e/day-playground.spec.js`, 24 Dec |
 | 45 | The line of PDL ran through the word BOS, my label lay on the line of P4HL | 1 (24 Dec, seen on chart 3) | Does any line run through a word? | `e2e/chart-drawings.spec.js`, 24 Dec |
 | 46 | Four swing points asked of a daily that shows two | 1 (24 Dec, chart 4) | Is everything I am asked on the screen? | `lab/tests/concepts.test.js`, 24 Dec |
+| 47 | In the words, 97.12 read like 9712 | 1 (24 Dec, chart 5) | Is every price in the words read at a glance? | `e2e/chart-light.spec.js`, 24 Dec |
+| 48 | Under 1H I read the 1H's solid swings alone, never the chart's own dashed ones | 1 (24 Dec, he saw it) | Did I read the solid and the dashed line? | `lab/concepts.js`, `lab/tests/concepts.test.js`, 24 Dec |
+| 49 | I called the dashed turns high and low, where Nexus names them LH, HL, LL | 1 (24 Dec, he saw it) | Is it Nexus's word, also where it is not written? | `tests/chart-light.test.js`, `lab/concepts-check.js`, 24 Dec |

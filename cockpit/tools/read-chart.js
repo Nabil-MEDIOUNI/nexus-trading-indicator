@@ -32,7 +32,12 @@ function read({ moment, start, bars, show, quiet }) {
     const late = b.filter((x) => fresh(x.time)), hi = Math.max(...late.map((x) => x.high)), lo = Math.min(...late.map((x) => x.low));
     out.push(`${NAME[tf]}: swing ${side(r.swing)}, internal ${side(r.internal)}, EMAs ${side(r.ema)}.${!quiet && TF[tf] <= 60 && late.length ? ` Last ${late.length} candles ${px(lo)} to ${px(hi)}, price at ${Math.round(((price - lo) / (hi - lo || 1)) * 100)}% of it.` : ""}`);
     if (quiet) continue;
-    const sw = ov.swings.labels.slice(-3).filter((s) => fresh(s.t)); if (sw.length) out.push(`  swings: ${sw.map((s) => `${s.text} ${px(s.y)} (${at(s.t)})`).join(", ")}`);
+    // every swing by Nexus's own word, the one still forming too. Under 1H the solid line is the 1H's, the dashed one this timeframe's own
+    // (the trader, 24 Dec 2026: "nexus is the foundation ... clearly you are ignoring nexus all along")
+    const lv = ov.swings.live, points = ov.swings.labels.map((q) => ({ text: q.text, y: q.y, t: q.t })).concat(lv && lv.y1 != null ? [{ text: lv.text, y: lv.y2, t: lv.t2, live: true }] : []);
+    const own = ov.overlay.map((q) => ({ text: q.text, y: q.y2, t: q.t2, live: q.live })), line = (what, l) => { const n = l.slice(-4).filter((q) => fresh(q.t)); if (n.length) out.push(`  ${what}: ${n.map((q) => `${q.text} ${px(q.y)} (${at(q.t)}${q.live ? ", still forming" : ""})`).join(", ")}`); };
+    line(TF[tf] < 60 ? "1H swings, the solid line" : "swings", points); line(`own ${tf} swings, the dashed line`, own);
+    const eq = ov.equal.filter((q) => fresh(q.t1)); if (eq.length) out.push(`  equal: ${eq.map((q) => `${q.text} ${px(q.text === "EQH" ? Math.max(q.y1, q.y2) : Math.min(q.y1, q.y2))} (${at(q.t1)} and ${at(q.t2)})`).join(", ")}`);
     const br = ov.breaks.slice(-2).filter((x) => fresh(x.t1) && fresh(x.t2)); if (br.length) out.push(`  breaks: ${br.map((x) => `${x.text} ${x.dir === 1 ? "up" : "down"} through ${px(x.y)}, ${x.t2 + ms > moment ? "its candle still open" : `closed ${at(x.t2 + ms)}`}`).join(", ")}`);
     const near = (p) => Math.abs(p - price) / price * 100 <= REACH[tf];
     const zs = Z.standing(Z.zones(b, ms, { now: moment }), price).filter((z) => near(z.lo) || near(z.hi) || (z.lo < price && z.hi > price)); for (const z of zs) out.push(!fresh(z.t) ? `  ${z.dir === 1 ? "demand" : "supply"} from before, ${price >= z.lo && price <= z.hi ? "price is in it" : rough(z.dir === 1 ? z.hi : z.lo)}, ${z.touchedAt === null ? "fresh" : "price came back to it"}` : `  ${z.dir === 1 ? "demand" : "supply"} ${px(z.lo)} to ${px(z.hi)} (${price >= z.lo && price <= z.hi ? "price is in it" : away(z.dir === 1 ? z.hi : z.lo)}), candle ${at(z.t)}, ${z.touchedAt === null ? "fresh" : `first return ${at(z.touchedAt)}`}`);
@@ -41,7 +46,7 @@ function read({ moment, start, bars, show, quiet }) {
       const lq = D.liquidityShown(b).filter((x) => x.live && near(x.y) && D.sweptAt(x, b, ms, low) === null), up = lq.filter((x) => x.y > price).sort((x, y) => x.y - y.y)[0], dn = lq.filter((x) => x.y < price).sort((x, y) => y.y - x.y)[0];
       if (up || dn) out.push(`  liquidity not taken: ${[up && (fresh(up.t1) ? `above ${px(up.y)} (${away(up.y)}, ${at(up.t1)})` : `an older high, ${rough(up.y)}`), dn && (fresh(dn.t1) ? `below ${px(dn.y)} (${away(dn.y)}, ${at(dn.t1)})` : `an older low, ${rough(dn.y)}`)].filter(Boolean).join(", ")}`);
     }
-    if (tf === "1h") { const lv = ov.levels; if (lv.length) out.push(`  levels: ${lv.map((x) => `${x.text} ${/W|M/.test(x.text) ? rough(x.y) : px(x.y)}`).join(", ")}`); }
+    if (tf === "1h") { const l = ov.levels; if (l.length) out.push(`  levels: ${l.map((x) => `${x.text} ${/W|M/.test(x.text) ? rough(x.y) : px(x.y)}`).join(", ")}`); }
     if (tf === "15m") {
       const last = {}; for (const x of ov.sessions.boxes) if (!last[x.key] || x.t1 > last[x.key].t1) last[x.key] = x;
       const s = Object.values(last).filter((x) => fresh(x.t1)).sort((x, y) => x.t1 - y.t1); if (s.length) out.push(`  sessions: ${s.map((x) => `${x.name} ${px(x.bottom)} to ${px(x.top)} (${at(x.t1)})`).join(", ")}`);

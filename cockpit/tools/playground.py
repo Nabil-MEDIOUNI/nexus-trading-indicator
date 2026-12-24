@@ -1100,7 +1100,7 @@ def cmd_say(a):
     P.say(here()["id"], " ".join(a.words))
 
 
-LIT = {"candle": "to back part", "volume": "to back", "ema": "which to", "break": "", "swing": "text", "leg": "text", "level": "name", "session": "name", "equal": "", "table": "tf col", "sweep": "name p", "drawing": "id", "price": "p", "box": "to hi lo", "path": "points"}  # fmt: skip
+LIT = {"candle": "to back part", "volume": "to back", "ema": "which to", "break": "", "swing": "text", "leg": "text", "inner": "", "level": "name", "session": "name", "equal": "", "table": "tf col", "sweep": "name p", "drawing": "id", "price": "p", "box": "to hi lo", "path": "points"}  # fmt: skip
 
 
 def light(w, on, text=None, read=True):

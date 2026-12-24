@@ -101,13 +101,13 @@
     return { labels: all1.filter((p) => p.seen).map(({ seen, ...p }) => p), lines, live };
   }
 
-  // The chart timeframe's own structure below 1H: dashed lines, no labels.
+  // The chart timeframe's own structure below 1H: dashed lines, no labels drawn. `text` is the word of the point a line ends at, for who reads the chart
   function overlayLines(chart, st) {
     if (chart.tfMin >= 60) return [];
     const s = structureOf(chart.candles, st.lowerLen, true), c = chart.candles;
     const pts = s.labels.map((l) => ({ t: c[l.idx].time, y: l.y }));
-    const lines = toLines(pts);
-    if (s.live && s.live.fromPrice !== null) lines.push({ t1: c[s.live.fromIdx].time, y1: s.live.fromPrice, t2: c[s.live.idx].time, y2: s.live.price, live: true });
+    const lines = toLines(pts).map((l, k) => ({ ...l, text: s.labels[k + 1].text }));
+    if (s.live && s.live.fromPrice !== null) lines.push({ t1: c[s.live.fromIdx].time, y1: s.live.fromPrice, t2: c[s.live.idx].time, y2: s.live.price, live: true, text: s.live.text });
     return lines;
   }
 

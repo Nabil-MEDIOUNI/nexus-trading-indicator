@@ -28,7 +28,7 @@ P, B, MIN = G.P, G.blind_days, G.MIN
 EYE = 0.25  # how far a price by eye may be off, in average candles
 TFS = ("5m", "15m", "1h", "4h", "1d")
 FORM = {
-    "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "word 1": "HH|LH|HL|LL|High|Low", "price 1": PRICE, ... "word 4", "price 4"}  the last four swing points of Nexus, the newest last. Only those on the screen',
+    "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "word 1": "HH|LH|HL|LL|High|Low", "price 1": PRICE, ... "word 4", "price 4"}  the last four swing points of Nexus, the newest last. Only those on the screen. On 5m and 15m the dashed swings too: "dash 1": "HH|LH|HL|LL|High|Low", "dash price 1": PRICE, ...',
 }
 
 
@@ -124,6 +124,10 @@ def show_candles(tf, got):
         "1H swing" if tf in ("5m", "15m") else f"{G.NAMES.get(tf, tf.upper())} swing"
     )
     yield points, f"{whose}, as Nexus names it: {named}.", {k: {"word": got[f"word {k + 1}"], "price": got[f"price {k + 1}"]} for k in range(len(points))}  # fmt: skip
+    inner = [{"on": "inner", "t": t} for t in got.get("inner", [])]
+    if inner:
+        turns = ", ".join(f"{{{k}.word}} {{{k}.price}}" for k in range(1, len(inner) + 1))  # fmt: skip
+        yield inner, f"The dashed line is the {tf}'s own swing: {turns}.", {k: {"word": got[f"dash {k + 1}"], "price": got[f"dash price {k + 1}"]} for k in range(len(inner))}  # fmt: skip
 
 
 SHOW = {"candles": show_candles}
@@ -174,7 +178,7 @@ def wrong(truth, said, room=0.0):
             out.append(k)
     # a point named that is not there is wrong too: a daily has as many as its 40 candles show
     more = said if isinstance(said, dict) else {}
-    return out + [k for k in more if k.startswith(("word ", "price ")) and k not in truth]  # fmt: skip
+    return out + [k for k in more if k.startswith(("word ", "price ", "dash ")) and k not in truth]  # fmt: skip
 
 
 def average(day, tf, moment):

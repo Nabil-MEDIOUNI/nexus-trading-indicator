@@ -65,3 +65,9 @@ test("the command line answers the same words", () => {
   const r = require("node:child_process").spawnSync(process.execPath, [path.join(__dirname, "..", "tools", "read-chart.js")], { input, encoding: "utf8", windowsHide: true });
   assert.equal(r.stdout.trimEnd(), read(JSON.parse(input))); assert.equal(r.status, 0);
 });
+
+test("every swing is told by Nexus's own word: the one still forming, and under 1H the dashed ones beside the 1H's (the trader, 24 Dec 2026)", () => {
+  const said = read({ moment: NOW, start: START, bars: bars() }), of = (n) => said.split(/\n(?=\S)/).find((x) => x.startsWith(`${n}:`)) || "", word = "(HH|LH|HL|LL|High|Low) \\d";
+  for (const n of ["15M", "5M"]) { assert.match(of(n), new RegExp(`1H swings, the solid line: ${word}`)); assert.match(of(n), new RegExp(`own ${n.toLowerCase()} swings, the dashed line: ${word}`)); }
+  assert.match(of("1H"), new RegExp(`  swings: ${word}`)); assert.doesNotMatch(of("1H"), /dashed/); assert.match(said, /still forming/);
+});

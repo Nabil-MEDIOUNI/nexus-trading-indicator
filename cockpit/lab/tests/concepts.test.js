@@ -22,6 +22,11 @@ test("a point is Nexus's word, never the highest of so many candles", () => {
 test("on a 5m too, a point left of the screen is not asked (24 Dec 2026: the fourth stood on no screen)", () => {
   let few = 0; for (let seed = 0; seed < 6; seed++) { const q = ask("5m", 20011, seed), r = read(q); assert.deepEqual(said(r), said(swings(q))); if (r.points.length < 4) few++; } assert.ok(few > 0);
 });
+test("under 1H the dashed swings are read too, the chart's own, by both readings (the trader, 24 Dec 2026)", () => {
+  const got = (r) => [1, 2, 3, 4].map((k) => `${r[`dash ${k}`]} ${r[`dash price ${k}`]}`); let other = 0;
+  for (const tf of ["5m", "15m"]) for (let seed = 0; seed < 6; seed++) { const q = ask(tf, 20011 + seed * 397, seed), a = read(q); assert.deepEqual(got(a), got(swings(q)), `${tf} ${seed}`); for (const k of a.inner.map((_, i) => i + 1)) assert.ok(["HH", "LH", "HL", "LL", "High", "Low"].includes(a[`dash ${k}`])); if (a["dash price 2"] !== a["price 2"]) other++; }
+  assert.ok(other > 0); assert.equal(read(ask("1h", 20011, 1)).inner, undefined);
+});
 test("a daily asks only for the points in its 40 candles, in both readings (24 Dec 2026: two of four were on no screen)", () => {
   const day = 1440 * MIN, p = (i) => 100 + 12 * Math.sin(i / 9), d = Array.from({ length: 300 }, (_, i) => [T0 + i * day, p(i), Math.max(p(i), p(i + 1)) + 0.5, Math.min(p(i), p(i + 1)) - 0.5, p(i + 1)]);
   const q = { concept: "candles", tf: "1d", moment: T0 + 300 * day, bars: { "5m": [], "15m": [], "1h": [], "4h": [], "1d": d } }, a = read(q), b = swings(q);

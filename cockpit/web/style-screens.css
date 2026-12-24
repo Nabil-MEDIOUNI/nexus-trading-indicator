@@ -931,7 +931,7 @@ dialog.review-dlg .status-btns { flex-wrap: wrap; gap: 8px 12px; }
 .cv-tfs .pointed { box-shadow: 0 0 0 2px #673ab7; border-radius: 6px; }
 .cv-curtain.up { opacity: 0; }
 .cv-curtain > canvas { position: absolute; left: 0; top: 0; }
-.play-say { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: max-content; max-width: min(640px, calc(100% - 96px)); padding: 8px 16px; border-radius: 8px; background: rgba(19, 23, 34, 0.88); color: #fff; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+.play-say { font-kerning: none; font-variant-numeric: tabular-nums; /* 97.12 read like 9712 (24 Dec 2026) */ position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; box-sizing: border-box; width: max-content; max-width: min(640px, calc(100% - 96px)); padding: 8px 16px; border-radius: 8px; background: rgba(19, 23, 34, 0.88); color: #fff; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
 .play-say.on { opacity: 1; }
 @media (max-width: 767px) { .play-say { font-size: 14px; padding: 8px 12px; max-width: calc(100% - 88px); } }
 @media (prefers-reduced-motion: reduce) { .cv-curtain, .play-say { transition: none; } }

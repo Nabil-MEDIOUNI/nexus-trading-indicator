@@ -20,7 +20,7 @@ async function look([seedIn, spoilt]) {
   const at = some(seen).time, one = some(seen), sets = [
     [{ on: "candle" }], [{ on: "candle", t: at }], [{ on: "candle", back: 1 }, { on: "candle", back: 2 }, { on: "candle", back: 3 }], [{ on: "candle", t: b.at(-12).time, to: b.at(-5).time }],
     [{ on: "candle", t: at, part: "body" }], [{ on: "candle", t: at, part: "upper wick" }], [{ on: "candle", t: at, part: "low" }], [{ on: "volume", t: at }], [{ on: "ema", which: "both" }], [{ on: "ema", which: "fast" }, { on: "ema", which: "slow" }],
-    [{ on: "break" }], [{ on: "swing" }, { on: "leg" }], [{ on: "equal" }], [{ on: "session" }], [{ on: "session", name: "Asia" }, { on: "session", name: "London" }], [{ on: "sweep", p: (one.high + Math.max(one.open, one.close)) / 2, t: one.time }],
+    [{ on: "break" }], [{ on: "swing" }, { on: "leg" }], [{ on: "inner" }], [{ on: "inner" }, { on: "swing" }], [{ on: "equal" }], [{ on: "session" }], [{ on: "session", name: "Asia" }, { on: "session", name: "London" }], [{ on: "sweep", p: (one.high + Math.max(one.open, one.close)) / 2, t: one.time }],
     ov.levels.map((x) => ({ on: "level", name: x.text })).slice(0, 6), [{ on: "table", tf: "4H", col: "Swing" }, { on: "table", tf: "1H" }], [{ on: "price", p: one.close }], [{ on: "box", t: b.at(-30).time, to: b.at(-20).time, hi: one.high, lo: one.low }], [{ on: "candle", t: b.at(-150) ? b.at(-150).time : at }],
   ];
   const span = () => { const v = c.chart.timeScale().getVisibleLogicalRange(); return v.to - v.from; }, first = span(), W = () => el.clientWidth - c.priceScaleWidth(), H = () => c.mainPaneHeight();
@@ -39,7 +39,7 @@ async function look([seedIn, spoilt]) {
       if (q.on === "candle" && !q.part && !q.to) { const k = b.find((z) => z.time === f.t); if (!k || k.high !== f.high || k.low !== f.low || k.open !== f.open || k.close !== f.close) fault(what, "the numbers are not the candle's"); pts.push([x(f.t), y(f.high)], [x(f.t), y(f.low)], [x(f.t), y((f.high + f.low) / 2)]); }
       if (q.part) { const k = b.find((z) => z.time === f.t); pts.push([x(k.time), y(q.part === "low" ? k.low : q.part === "body" ? (k.open + k.close) / 2 : (k.high + Math.max(k.open, k.close)) / 2)]); }
       if (q.on === "level") pts.push([x(b.at(-1).time), y(f.price)]);
-      if (q.on === "break" || q.on === "swing") pts.push([x(f.t), y(f.price)]);
+      if (q.on === "break" || q.on === "swing" || q.on === "inner") pts.push([x(f.t), y(f.price)]);
       if (q.on === "session") pts.push([x(f.t) + 3, y((f.high + f.low) / 2)]);
       if (q.on === "ema") pts.push([x(b.at(-1).time), y(q.which === "slow" ? f.slow : f.fast)]);
       if (q.on === "volume") { const k = b.find((z) => z.time === f.t); if (k.volume !== f.volume) fault(what, "the volume is not the candle's"); pts.push([x(k.time), H() - 2.5]); }

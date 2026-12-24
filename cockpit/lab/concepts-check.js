@@ -15,7 +15,11 @@ function swings({ tf, bars }) {
   const from = own[own.length - 1][0] - (tf === "1d" ? DAILY : WIDE) * step;
   const l = st.events.filter((e) => !below || (seen.has(e.at) && e.at + E.H <= end)).map((e) => [e.text, e.y, place(e.t, e.high)]);
   if (st.live && st.live.y0 != null) l.push([st.live.text, st.live.y, place(st.live.t, st.live.high)]);
-  return Object.fromEntries(l.filter((x) => x[2] >= from).slice(-SWINGS).flatMap(([word, y], k) => [[`word ${k + 1}`, word], [`price ${k + 1}`, y]]));
+  // the dashed swings: this timeframe's own structure, under 1H only
+  const o = below ? E.structure(own, 10) : { events: [] }, dash = o.events.filter((e) => e.t0 != null).map((e) => [e.text, e.y, e.t]);
+  if (o.live && o.live.y0 != null) dash.push([o.live.text, o.live.y, o.live.t]);
+  const inner = Object.fromEntries(dash.filter((x) => x[2] >= from).slice(-SWINGS).flatMap(([word, y], k) => [[`dash ${k + 1}`, word], [`dash price ${k + 1}`, y]]));
+  return Object.assign(inner, Object.fromEntries(l.filter((x) => x[2] >= from).slice(-SWINGS).flatMap(([word, y], k) => [[`word ${k + 1}`, word], [`price ${k + 1}`, y]])));
 }
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => process.stdout.write(JSON.stringify(JSON.parse(s).map(swings)))); }
 module.exports = { swings };

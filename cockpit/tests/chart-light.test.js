@@ -48,6 +48,11 @@ test("a thing the chart does not show is never lit: switched off, not there, not
   for (const g of [{ on: "level", name: "PWH" }, { on: "session", name: "Asia" }, { on: "break", t: t(2) }, { on: "swing", text: "HH" }, { on: "leg", text: "High" }, { on: "drawing", id: "x" }, { on: "table", tf: "4H" }, { on: "moon" }, { on: "price" }, { on: "box", t: 1, to: 2, hi: 1, lo: 2 }, { on: "path", points: [] }]) assert.ok(find(c, g).missing, JSON.stringify(g));
   assert.ok(find(chart({ state: { overlay: null } }), { on: "break" }).missing); assert.ok(find({ ...c, bars: [] }, { on: "candle" }).missing);
 });
+test("the dashed swings, the chart's own under 1H, are lit at their turns, by Nexus's own word (the trader: 'you call them low/high and it is wrong')", () => {
+  const o = chart(), d = chart({ state: { overlay: { ...o.state.overlay, overlay: [{ t1: t(0), y1: 103, t2: t(2), y2: 96, text: "HL" }, { t1: t(2), y1: 96, t2: t(3), y2: 101, live: true, text: "LH" }] } } }), a = find(d, { on: "inner" }), b = find(d, { on: "inner", t: t(2) });
+  assert.equal(a.name, "15m LH 101.00"); assert.equal(a.facts.forming, true); assert.equal(b.name, "15m HL 96.00"); assert.deepEqual([b.t, b.p, b.bare, b.facts.forming], [t(2), 96, true, false]);
+  assert.ok(find(d, { on: "inner", t: t(1) }).missing); assert.ok(find(o, { on: "inner" }).missing); assert.ok(find({ ...d, shown: () => ({ ...ALL, swings: false }) }, { on: "inner" }).missing);
+});
 test("a sweep goes past the level and closes or opened back on this side of it", () => {
   const f = find(c, { on: "sweep", name: "PDH", t: t(0) }); assert.equal(f.name, "0.80 past PDH"); assert.equal(f.facts.side, "over"); assert.deepEqual([f.hi, f.lo], [103, 102.2]);
   assert.equal(find(c, { on: "sweep", p: 97.5, t: t(1) }).facts.side, "under"); assert.ok(find(c, { on: "sweep", p: 103, t: t(0) }).missing); // equal is not past

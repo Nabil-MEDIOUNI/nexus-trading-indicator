@@ -5,7 +5,7 @@
 // click, and is in no picture he copies. Nothing is saved: it is a finger on the chart, not a drawing.
 //   step   { on: [target, ...] }                       up to 6 targets, each with an optional tag of its own (tag: "" for none)
 //   target { on: "candle", t, to, part }               one candle or a run. part: body, upper wick, lower wick, high, low, open, close
-//          { on: "ema", which: fast|slow|both, t, to } { on: "break", t } { on: "swing", t, text } { on: "leg", t }  the newest one without t
+//          { on: "ema", which: fast|slow|both, t, to } { on: "break", t } { on: "swing", t, text } { on: "leg", t } { on: "inner", t }  a point of the dashed swings, the chart's own under 1H. The newest one without t
 //          { on: "level", name } { on: "session", name, t } { on: "equal", t } { on: "volume", t, to } { on: "table", tf, col }
 //          { on: "sweep", name|p, t }                  what went past a level: from the level to the candle's end
 //          { on: "drawing", id } { on: "price", p } { on: "box", t, to, hi, lo } { on: "path", points: [{ t, p }] }
@@ -104,6 +104,11 @@
       if (g.on === "swing") return { kind: "point", t: x.t, p: x.y, up: x.high, name: `${x.text} ${px(x.y)}`, facts: { word: x.text, price: x.y, t: x.t, forming: !!x.live } };
       const p = l[l.indexOf(x) - 1]; return p ? { kind: "line", pts: [{ t: p.t, p: p.y }, { t: x.t, p: x.y }], name: `${p.text} to ${x.text}`, facts: { from: p.y, to: x.y } } : no("That is the first swing point.");
     }
+    if (g.on === "inner") {
+      const l = on.swings && ov.overlay && ov.overlay.length ? ov.overlay : null; if (!l) return no("The chart shows no dashed swings.");
+      const x = newest(l, g.t, (q) => c.barAt(g.t) && q.t2 === c.barAt(g.t).time); if (!x) return no("The dashed line has no turn there.");
+      const high = x.y2 > x.y1, tf = { "1m": "1m", "5m": "5m", "15m": "15m" }[c.tf] || ""; return { kind: "point", bare: true, t: x.t2, p: x.y2, up: high, name: `${tf} ${x.text} ${px(x.y2)}`.trim(), facts: { word: x.text, price: x.y2, t: x.t2, forming: !!x.live } };
+    }
     if (g.on === "level") {
       const x = on.levels && ov.levels.find((q) => q.text.toUpperCase() === String(g.name || "").toUpperCase()); if (!x) return no(`The chart shows no level ${g.name || ""}.`);
       return { kind: "line", pts: [{ t: x.t1, p: x.y }, { t: x.t2, p: x.y }], level: x.text, name: `${x.text} ${px(x.y)}`, facts: { word: x.text, price: x.y, t: x.t1 } };
@@ -158,7 +163,7 @@
         const y = [Y(f.hi), Y(f.lo)]; return ok(y) ? { box: { x1: q[0] - w / 2, x2: q[1] + w / 2, y1: y[0], y2: y[1] } } : null;
       }
       if (f.kind === "box") { const q = [X(f.t), X(f.to), Y(f.hi), Y(f.lo)]; return ok(q) ? { box: { x1: q[0], x2: Math.max(q[1], q[0] + 2), y1: q[2], y2: q[3] } } : null; }
-      if (f.kind === "point") { const q = [c.xOf(f.t), Y(f.p)]; return ok(q) ? { box: { x1: q[0] - 11, x2: q[0] + 11, y1: q[1] - (f.up ? 17 : 4), y2: q[1] + (f.up ? 4 : 17) } } : null; }
+      if (f.kind === "point") { const q = [c.xOf(f.t), Y(f.p)]; if (f.bare) return ok(q) ? { box: { x1: q[0] - 9, x2: q[0] + 9, y1: q[1] - 9, y2: q[1] + 9 } } : null; /* Nexus writes no name there: the turn itself */ return ok(q) ? { box: { x1: q[0] - 11, x2: q[0] + 11, y1: q[1] - (f.up ? 17 : 4), y2: q[1] + (f.up ? 4 : 17) } } : null; }
       if (f.kind === "price") { const y = Y(f.p); return y == null ? null : f.t != null ? { box: { x1: X(f.t) - 8, x2: X(f.t) + 8, y1: y - 8, y2: y + 8 } } : { box: { x1: P.x2, x2: el.clientWidth, y1: y - 10, y2: y + 10 } }; }
       if (f.kind === "dom") { const b = f.el.isConnected ? rectOf(f.el) : null; return b ? { box: b } : null; }
       const line = (l) => l.map((q) => ({ x: c.xOf(q.t), y: Y(q.p) })).filter((q) => ok([q.x, q.y]));
