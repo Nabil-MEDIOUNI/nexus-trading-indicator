@@ -19,10 +19,11 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-24 December 2026, 06:45: **the page and the script are held against each other, row by row.** Rounds 15 to 18 found four faults in the script one chart at a time, so a fresh checker compares every
-rule of `his-trades.md` with `cockpit/lab/his-way.js` and back. Next, in this order: settle each finding from his own trades or words, a test that fails without each change, the count again, then two readers
-at once on six new charts (desk 1 and desk 2, about 10 minutes a pair), held against the script. The mark is 9 of 10 the same over 30 new charts since the last changed rule: 0 of 30 now. All five backbone steps have passed.
-Money: no edge, every idea of the night closed (`features.md`).
+24 December 2026, 06:52: **the page and the script were held against each other, row by row.** A fresh checker found 14 places where they part (55 of 78 rows agreed fully). Settled: the script
+changed on nights (read at the turn's own close, nothing asked anew at 08:00), the 4H swing as a target (one candle each side, never passed since), repeated orders from one low, a waiting order past its line, a stop
+behind a 1H place only stood near, and small edges. The page changed on what "against the 4H", "24 hours before", "lie over each other" and the four hours of waiting mean. The past after it: -0.098R on 1,147,
+random -0.019R (t -1.6), still no edge. Next: rounds 19 and 20, two readers at once on six new charts (desk 1 and desk 2, about 10 minutes a pair), held against the script. The mark is 9 of 10 the same over
+30 new charts since the last changed rule: 0 of 30 now. All five backbone steps have passed. Money: no edge, every idea of the night closed (`features.md`).
 
 Before that, 24 December 2026, 00:35: **the backbone comes first** (his word, message 149, and the critic's): [backbone.md](backbone.md), each concept drilled alone against a
 checked key, step by step. No whole day round before steps 1 to 5 there have passed. Step 1 passed: candle, extremes, gap, zone, break. Step 2 passed (`draw`, 19 of 20 the second time). Step 3 passed (levels, session, ema). Step 4, `topdown`: 6 of 10 the first time, key and words mended. Passed, 20 of 20 (01:59). Step 5, `ways` (A and B): 20 of 20 at 02:24, not counted, because B and the 15m turn never came up. Then with every kind of question 16 of 18 (03:02), two slips. Passed, 20 of 20 (03:37). **Steps 1 to 5 passed.** Step 6: round 7 settled (03:52), the same on 2 of 3. Round 8 (04:19) the same on 2 of 3, round 9 (04:33) on 3 of 3 with the script the same. Running since 04:34: round 10, one fresh reader on 3 new charts (desk 1) to be held against the script, and the prompter (read only). The full browser run passed, 765 tests (01:59). Resume: `drill.py score` on each desk, the table "Results" there.

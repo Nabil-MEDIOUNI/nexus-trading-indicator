@@ -17,8 +17,8 @@
 //   6 the target   a little before the next 4H zone. A 1H zone on the way does not count: both his trades went past one, at 0.4R and
 //                  at 0.8R. Nor does a 4H zone price was back in twice in the day before the turn's low: SOL had dipped twice into the nearer
 //                  one, he aimed at the next. With no 4H zone within two daily ATRs, the last 4H swing high
-//   7 the order    1R or more, set from 08:00 to 22:00 Berlin, taken off at 22:00. One order a low. Of the turns since 22:00 only the
-//                  newest is read again at 08:00, when price has not been back to its entry since
+//   7 the order    1R or more, set from 08:00 to 22:00 Berlin, taken off at 22:00. Of the turns after 22:00 only the
+//                  newest from a place counts at 08:00, with the order it had at its own close, when price has not been back to its entry since
 //
 //   turns({ bars, from, use }) -> every turn, oldest first, a sell is a buy on the market turned over:
 //     { t, turnAt, tf, kind: "order" | "wait" | "skip", why, way, dir, line, low, higherLow, taken, place, facts, until, order }
@@ -80,7 +80,7 @@ function gaps(bars, ms) {
   return out;
 }
 const standing = (p, t) => p.knownAt <= t && (p.brokenAt === null || p.brokenAt > t);
-const recent = (p, t) => p.t >= t - (FAR + 1) * TF[p.tf];
+const recent = (p, t) => p.t >= (Math.floor(t / TF[p.tf]) - FAR) * TF[p.tf]; // closed candles alone are counted
 // how often price came into a zone over it, the candles oldest first. Out and back within an hour is one visit
 function visits(z, bars) {
   let n = 0, left = -Infinity;
@@ -95,12 +95,12 @@ function turnAt(low, i, atr, back) {
   let higher = i, shut = -Infinity; // the lowest candle and the highest close between the bounce and this candle
   for (let k = i - 1; k > first; k--) {
     const line = low[k].high;
-    if (k < i - 1 && line > shut && line < c.close && line > low[k + 1].high) {
+    if (k < i - 1 && line >= shut && line < c.close && line > low[k + 1].high) {
       let top = k, from = low[k].low;
       for (let j = k - 1; j >= first; j--) if (low[j].high > low[top].high) top = j;
       for (let j = k - 1; j >= top; j--) { from = Math.min(from, low[j].low); if (low[j].high > line) break; }
       let at = k; for (let j = k; j > top; j--) if (low[j].low < low[at].low) at = j;
-      const rose = at < k && (at === k - 1 || line >= low[k - 1].high);
+      const rose = at < k && line >= low[k - 1].high;
       if (top < at && rose && line - low[at].low >= SIZE * atr && line - from >= BOUNCE * atr && line - low[higher].low >= RETURN * atr && low[higher].low > from) return { top, at, higher, line };
     }
     shut = Math.max(shut, low[k].close);
@@ -109,8 +109,15 @@ function turnAt(low, i, atr, back) {
   return null;
 }
 
+// a swing high as backbone.md says it: not under the candle before it, over the one after it, known once that one closed
+function tops(b, ms) {
+  const out = [];
+  for (let i = 1; i < b.length - 1; i++) if (b[i].high >= b[i - 1].high && b[i].high > b[i + 1].high) out.push({ t: b[i].time, p: b[i].high, knownAt: b[i + 1].time + ms, tf: "4h" });
+  return out;
+}
+
 function buys(bars, from, use) {
-  const low = bars["15m"], h1 = bars["1h"], atr = Object.fromEntries(["15m", "1h", "4h", "1d"].map((tf) => [tf, C.atrs(bars[tf])])), lows1 = C.swings(h1, H, false), tops4 = C.swings(bars["4h"], TF["4h"], true), out = [], had = new Set();
+  const low = bars["15m"], h1 = bars["1h"], atr = Object.fromEntries(["15m", "1h", "4h", "1d"].map((tf) => [tf, C.atrs(bars[tf])])), lows1 = C.swings(h1, H, false), tops4 = tops(bars["4h"], TF["4h"]), out = [];
   const fits = (tf) => (z) => { const a = atr[tf][C.count(bars[tf], TF[tf], z.knownAt) - 1]; return z.hi - z.lo <= TALL * a; };
   const zones = ["1h", "4h"].flatMap((tf) => pauses(bars[tf], TF[tf]).map((z) => ({ ...z, tf, what: "zone" })));
   const places = [...zones.filter((z) => z.dir === 1), ...["1h", "4h"].flatMap((tf) => gaps(bars[tf], TF[tf]).filter(fits(tf)).map((g) => ({ ...g, tf, what: "gap" })))];
@@ -130,7 +137,7 @@ function buys(bars, from, use) {
     const b = bars[tf], i = C.count(b, TF[tf], t) - 1;
     if (i < use.back || b[i].time + TF[tf] !== t) return null;
     const x = turnAt(b, i, atr[tf][i], use.back);
-    if (!x) return null;
+    if (!x || b[i].low < b[x.at].low) return null; // the candle that closed over the line went under the low itself: it is the low now
     let high = -Infinity, gap = null;
     for (let k = x.higher; k <= i; k++) { high = Math.max(high, b[k].high); if (k >= x.higher + 2 && b[k].low > b[k - 2].high) gap = b[k].low; }
     const whole = tf === "4h" && inner4[i].event && inner4[i].isChoch && inner4[i].dir === 1, at = whole ? x.higher : x.at;
@@ -149,24 +156,25 @@ function buys(bars, from, use) {
     return { tf: first.tf, what: first.what, lo, hi: first.hi, own: first.lo, entered: turn.low <= first.hi };
   }
 
-  // what is said of a turn at t, price closed at `price`
-  function read(turn, t, price) {
+  // what is said of a turn at t, price closed at `price`. byNight: as if his hours were open, for the turn that is asked again at 08:00
+  function read(turn, t, price, byNight = false) {
     const now = C.minutes(t), place = placeOf(turn, t), hour = h1[C.count(h1, H, t) - 1], levels = taken(turn), back = levels.filter((x) => hour && hour.close > x.p);
     const bias = { "1w": 0, "1d": side("1d", t), "4h": side("4h", t) }, big = (x) => x.name === "day";
     const offers = [turn.line, ...[(turn.higherLow + turn.high) / 2, turn.gap].filter((p) => p !== null && p < turn.line && p > turn.higherLow).sort((a, b) => b - a)];
-    const said = { t, turnAt: turn.t, tf: turn.tf, whole: turn.whole, way: "his", dir: 1, line: turn.line, low: turn.low, lowAt: turn.lowAt, higherLow: turn.higherLow, half: (turn.higherLow + turn.high) / 2, gapAt: turn.gap, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
+    const said = { t, readAt: t, turnAt: turn.t, tf: turn.tf, whole: turn.whole, way: "his", dir: 1, line: turn.line, low: turn.low, lowAt: turn.lowAt, higherLow: turn.higherLow, half: (turn.higherLow + turn.high) / 2, gapAt: turn.gap, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
     const no = (why, kind = "skip") => ({ ...said, kind, why, order: null });
 
     if (use.place && !place) return no("no place");
     if (use.reason && bias["4h"] !== 1 && !back.some(big)) return levels.some(big) ? no("the hour has not closed back over the level", "wait") : no("against the 4H, yesterday's level not taken");
-    if (now < OPEN || now >= SHUT) return no("hours");
+    if (!byNight && (now < OPEN || now >= SHUT)) return no("hours");
+    if (turn.t !== t && price <= turn.line) return no("came back while it waited");
     const orders = offers.map((entry) => orderAt(entry, turn, place, t, price)), first = orders.find((o) => o.order) || orders[0];
     return first.order ? { ...said, kind: "order", why: null, until: t + (SHUT - now) * 60000, order: first.order } : no(first.why);
   }
 
   // the order with its entry at one price: { order } or { why } there is none
   function orderAt(entry, turn, place, t, price) {
-    const no = (why) => ({ why }), first = place && (place.entered || turn.whole) ? Math.min(turn.low, place.lo) : turn.low;
+    const no = (why) => ({ why }), first = place && (place.entered || (turn.whole && place.tf === "4h")) ? Math.min(turn.low, place.lo) : turn.low;
     if (entry > price) return no("no way back");
     const big = zones.filter((z) => z.tf === "4h" && recent(z, t) && standing(z, t)), past = (z) => low.slice(C.count(low, Q, z.knownAt), C.count(low, Q, t));
     const stop = first - STOP_ROOM * (entry - first), risk = entry - stop;
@@ -174,25 +182,26 @@ function buys(bars, from, use) {
     const against = big.filter((z) => z.dir === -1 && z.hi >= entry && z.lo - entry <= reach && !(turn.whole && z.lo <= entry && visits(z, before) >= 2)).sort((a, b) => a.lo - b.lo);
     if (against.some((z) => z.lo <= entry)) return no("inside an opposite 4H zone");
     const next = against.find((z) => visits(z, before) < 2);
-    const last = next ? null : tops4.findLast((s) => s.knownAt <= t && s.p > price && s.p - entry <= reach);
-    if (!next && !last) return no("nothing to aim at");
+    const last = next ? null : tops4.findLast((s) => s.knownAt <= t && s.p > price && recent(s, t) && low.slice(C.count(low, Q, s.t + TF["4h"]), C.count(low, Q, t)).every((c) => c.high <= s.p));
+    if (!next && !(last && last.p - entry <= reach)) return no("nothing to aim at"); // a newest swing further than two daily ranges is none, never an older one instead
     const target = (next ? next.lo : last.p) - TARGET_ROOM * risk, r = (target - entry) / risk;
     if (!(r >= 1) || !(target > price)) return no("under 1R");
     return { order: { entry, stop, target, r } };
   }
 
-  // each timeframe holds its newest turn while it waits. The night's newest is kept for 08:00
+  const nightly = (t) => C.minutes(t) > SHUT || C.minutes(t) < OPEN; // closed after 22:00: an order of an earlier one ended that evening
+
+  // each timeframe holds its newest turn while it waits
   const waits = {};
-  let night = null;
+  let night = null; // the newest turn from a place that closed after 22:00: { turn, e }, e as it was read at its own close
   for (let i = C.count(low, Q, from); i < low.length; i++) {
     const c = low[i], t = c.time + Q, now = C.minutes(t);
     if (now === SHUT) night = null;
-    if (night && c.low < night.low) night = null;
     if (now === OPEN && night) {
-      // its order is the one it had at its own close. Asked at the price of 08:00, a turn whose line price had been back to gave the half instead
-      const e = read(night, t, night.close), since = e.order ? low.slice(C.count(low, Q, night.t), i + 1) : [], late = since.some((x) => x.low <= e.order.entry), gone = since.some((x) => x.high >= e.order.target);
-      out.push({ ...e, night: true, ...(late || gone ? { kind: "skip", why: late ? "came back in the night" : "reached the target in the night", order: null } : {}) });
-      if (e.order && !late && !gone) had.add(night.low); // one never traded does not use its low up: a new turn from it counts
+      // its order is the one it had then, nothing is asked anew. One that is over still stands before the older ones of the night
+      const { turn, e } = night, since = low.slice(C.count(low, Q, e.t), i + 1), why = since.some((x) => x.low < turn.low) ? "its low was lost in the night"
+        : e.order && since.some((x) => x.low <= e.order.entry) ? "came back in the night" : e.order && since.some((x) => x.high >= e.order.target) ? "reached the target in the night" : null;
+      out.push({ ...e, t, night: true, ...(why ? { kind: "skip", why, order: null } : e.order ? { until: t + (SHUT - OPEN) * 60000 } : {}) });
       night = null;
     }
     if (C.count(bars["4h"], TF["4h"], t) < 1) continue;
@@ -201,11 +210,10 @@ function buys(bars, from, use) {
       let turn = fresh || waits[tf] || null;
       if (turn && (c.low < turn.low || t - turn.t > WAIT)) turn = null;
       waits[tf] = turn;
-      if (!turn || had.has(turn.low) || !(fresh || t % H === 0)) continue;
+      if (!turn || !(fresh || t % H === 0)) continue;
       const e = read(turn, t, c.close);
       if (e.kind !== "wait") waits[tf] = null;
-      if (e.order) had.add(turn.low);
-      if (e.why === "hours" && !(now >= OPEN && now < SHUT)) night = { ...turn, close: c.close };
+      if ((now < OPEN || now > SHUT) && nightly(turn.t) && (e.place || !use.place)) night = { turn, e: read(turn, t, c.close, true) };
       if (fresh || e.kind !== "wait") out.push(e);
     }
   }
@@ -222,7 +230,7 @@ function turns({ bars, from, use }) {
     order: e.order && { entry: -e.order.entry, stop: -e.order.stop, target: -e.order.target, r: e.order.r },
   }));
   // of the night's two sides the newest turn stands, the other one is over
-  const all = [...buys(bars, from, u), ...sells].sort((a, b) => a.t - b.t);
+  const all = [...buys(bars, from, u), ...sells].sort((a, b) => a.t - b.t || b.turnAt - a.turnAt); // of two at one close the newer turn first
   return all.filter((e) => !e.night || !all.some((o) => o.night && o.t === e.t && o.turnAt > e.turnAt));
 }
 const orders = (ask) => turns(ask).filter((e) => e.kind === "order");

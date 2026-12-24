@@ -89,7 +89,7 @@ test("of the night's turns one is read again at 08:00, and only while price has 
   const night = runs.flatMap(({ low, turns }) => turns.filter((e) => e.night).map((e) => ({ low, e }))), taken = night.filter(({ e }) => e.order);
   assert.ok(taken.length > 3, `${taken.length} orders of the night`);
   assert.equal(new Set(night.map(({ low, e }) => low[0].close + "," + e.t + "," + e.turnAt)).size, new Set(night.map(({ low, e }) => low[0].close + "," + e.t)).size, "one turn a night");
-  for (const { low, e } of taken) for (const c of low.filter((x) => x.time >= e.turnAt && x.time + Q <= e.t)) assert.ok(e.dir === 1 ? c.low > e.order.entry : c.high < e.order.entry);
+  for (const { low, e } of taken) for (const c of low.filter((x) => x.time >= e.readAt && x.time + Q <= e.t)) assert.ok(e.dir === 1 ? c.low > e.order.entry : c.high < e.order.entry);
 });
 
 // chart 2 of round 7 (24 Dec 2026): price had been back at the line in the night, and the code asked for the half at 08:00 instead
@@ -120,7 +120,7 @@ test("a place the low went through carries no turn", () => {
 test("a zone between the entry and the target was visited twice before the turn, not by it", () => {
   let seen = 0;
   for (const { low, b, turns } of runs) for (const e of turns.filter((x) => x.order)) for (const z of W.pauses(b["4h"], H4)) {
-    if (z.dir === e.dir || z.knownAt > e.t || (z.brokenAt !== null && z.brokenAt <= e.t) || z.t < e.t - 201 * H4) continue;
+    if (z.dir === e.dir || z.knownAt > e.readAt || (z.brokenAt !== null && z.brokenAt <= e.readAt) || z.t < e.readAt - 201 * H4) continue;
     const d = e.dir, p = (x) => d * x, near = d === 1 ? z.lo : -z.hi;
     if (near <= p(e.order.entry) || near >= p(e.order.target)) continue;
     let n = 0, left = -Infinity;
@@ -195,9 +195,54 @@ test("a place is looked for in the last 200 candles of its timeframe", () => {
 
 test("no order stands inside a 4H zone against it, however often price was there", () => {
   for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order && !x.whole)) for (const z of W.pauses(b["4h"], H4)) {
-    const stands = z.dir !== e.dir && z.t >= e.t - 201 * H4 && z.knownAt <= e.t && (z.brokenAt === null || z.brokenAt > e.t);
+    const stands = z.dir !== e.dir && z.t >= e.readAt - 201 * H4 && z.knownAt <= e.readAt && (z.brokenAt === null || z.brokenAt > e.readAt);
     assert.ok(!stands || e.order.entry < z.lo || e.order.entry > z.hi, `the entry ${e.order.entry} stood in ${z.lo} to ${z.hi}`);
   }
+});
+
+// The page and the code held against each other, row by row (24 Dec 2026). Each of these failed before
+const berlin = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(t));
+test("a turn of the night was read at its own close, after 22:00", () => {
+  const night = runs.flatMap(({ turns }) => turns.filter((e) => e.night));
+  assert.ok(night.length > 20);
+  for (const e of night) { const at = berlin(e.readAt || e.t); assert.ok(at > "22:00" || at < "08:00", `read at ${at}`); assert.ok(e.place); }
+});
+
+test("an order that waited for the hour is set only while price is past the line", () => {
+  let seen = 0;
+  for (const { low, turns } of runs) for (const e of turns.filter((x) => x.order && !x.night && x.t !== x.turnAt)) { seen++; const c = low.find((x) => x.time + Q === e.t).close; assert.ok(e.dir * c > e.dir * e.line, `${c} against ${e.line}`); }
+  assert.ok(seen > 3, `${seen} seen`);
+});
+
+test("without a 4H zone the target is the newest 4H swing that price never passed since", () => {
+  let seen = 0;
+  for (const { low, b, turns } of runs) for (const e of turns.filter((x) => x.order && x.dir === 1)) {
+    const { entry, stop, target } = e.order, level = target + 0.03 * (entry - stop), at = e.readAt || e.t, four = b["4h"].filter((c) => c.time + H4 <= at);
+    if (W.pauses(b["4h"], H4).some((z) => z.dir === -1 && Math.abs(z.lo - level) < 1e-6)) continue;
+    const swing = four.findLastIndex((c, i) => i > 0 && i < four.length - 1 && c.high >= four[i - 1].high && c.high > four[i + 1].high && c.high > low.find((x) => x.time + Q === at).close && low.every((x) => x.time < c.time + H4 || x.time + Q > at || x.high <= c.high));
+    seen++; assert.ok(swing > 0 && Math.abs(four[swing].high - level) < 1e-6, `aimed at ${level}, the swing is ${swing > 0 && four[swing].high}`);
+  }
+  assert.ok(seen > 3, `${seen} seen`);
+});
+
+test("a low that gave an order may give another one", () => {
+  assert.ok(runs.some(({ turns }) => turns.filter((e) => e.order).some((e, _, all) => all.some((x) => x !== e && x.dir === e.dir && x.low === e.low))));
+});
+
+test("a bounce lower than the high of the low's own candle gives no line", () => {
+  const rows = [[110, 110.4, 109, 109.2], [109.2, 109.4, 104, 104.2], [104.2, 105.2, 100, 101], [101, 105, 100.8, 104.6], [104.6, 104.8, 102.4, 102.6], [102.6, 103.4, 102.3, 103.2], [103.2, 106.2, 103, 106]];
+  assert.deepEqual(last(rows).got.map((e) => e.line).filter((x) => x === 105), []);
+});
+
+test("a close exactly on the line did not go over it", () => {
+  const rows = [[110, 110.4, 109, 109.2], [109.2, 109.4, 104, 104.2], [104.2, 104.4, 100, 101], [101, 105, 100.8, 104.6], [104.6, 104.8, 102.4, 102.6], [102.6, 105.6, 102.5, 105], [105, 105, 103, 103.2], [103.2, 105.4, 103, 105.3]];
+  assert.deepEqual(last(rows).got.map((e) => e.line), [105]);
+});
+
+test("a 4H turn's low is the lowest, the candle that closed it counts too", () => {
+  let seen = 0;
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.tf === "4h" && !x.whole && x.dir === 1)) { seen++; assert.ok(b["4h"].find((c) => c.time + H4 === e.turnAt).low >= e.low, "its closing candle went lower"); }
+  assert.ok(seen > 3, `${seen} seen`);
 });
 
 // The answer key: the trader's own order and selections, with the candles behind them. His data, so it stays out of the repo and the
