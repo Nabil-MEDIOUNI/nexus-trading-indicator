@@ -1691,6 +1691,18 @@ def last_position(w):
     return d, side, t, e, s, g, order_of(w, side, t, e, s)[0]
 
 
+def written_order(w):
+    """The day's last order as the decisions hold it, for a trade whose drawing is gone: new ways take the old trade away."""
+    keys = ("entry", "stop", "target")
+    for r in reversed(decided(w["id"])):
+        if r["kind"] == "order" and all(
+            isinstance(r.get(k), (int, float)) for k in keys
+        ):
+            side, t, (e, s, g) = (1 if r.get("side") == "long" else -1), r["moment"], (r[k] for k in keys)  # fmt: skip
+            return r, side, t, e, s, g, order_of(w, side, t, e, s)[0]
+    return None
+
+
 def after(day, side, t, e, s, g, out):
     """What price did after an order that played_to_its_end ended, or None when it is still open or was refused."""
     if out["kind"] not in ("stop", "target", "gone", "off"):
@@ -1717,9 +1729,11 @@ def after_no_trade(w):
 def cmd_after(_a):
     """The look back. It shows what came later, so it waits until nothing is left to decide on the day."""
     w = here()
-    if not any(d["tool"] in ("long", "short") for d in P.drawings(w["id"])["skill"]):
+    drawn = any(d["tool"] in ("long", "short") for d in P.drawings(w["id"])["skill"])
+    found = last_position(w) if drawn else written_order(w)
+    if not found:
         return after_no_trade(w)
-    _, side, t, e, s, g, order = last_position(w)
+    _, side, t, e, s, g, order = found
     out, start = played_to_its_end(w["id"], side, t, e, s, g, order), w["start"]
     done = max(out["end"], moment("d+0 22:00", start, None))
     if w["moment"] < done and w.get("far", 0) < done:

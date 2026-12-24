@@ -1061,6 +1061,18 @@ class ClaudesCommands(base.ServerCase):
         self.said("after")
         self.assertIn("after", self.said("decide", "0", '{"kind": "after", "name": "wrong way"}'))  # fmt: skip
 
+    def test_the_look_back_finds_a_trade_whose_drawing_is_gone(self):
+        """Rounds 14 and 16: new ways took the finished trade away, and the look back said there had been none."""
+        self.school()
+        self.said("step", "1")
+        close = self.t.bars_at(self.t.here(), "15m", 1)[-1][4]
+        order = {"kind": "order", "side": "long", "entry": close, "stop": close - 2, "target": close + 4}  # fmt: skip
+        self.said("decide", f"{close:.2f}", json.dumps([order, {"kind": "end", "result": "-1R"}]))  # fmt: skip
+        self.said("go", "22:00")
+        said = self.said("after")
+        self.assertNotIn("No position on this day", said)
+        self.assertRegex(said, "stop|target")
+
     def test_the_way_back_and_the_close_past_it_in_one_candle_is_a_stop(self):
         """Round 5, the shape of a turn step ran past: the candle dips and closes over the high before it."""
         rows = [[0, 99.63, 99.67, 99.47, 99.59], [1, 99.62, 99.76, 99.59, 99.75], [2, 99.77, 100.21, 99.7, 100.16]]  # fmt: skip

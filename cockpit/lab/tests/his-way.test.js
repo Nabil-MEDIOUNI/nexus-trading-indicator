@@ -160,6 +160,18 @@ test("a place price was in comes before one it only stood near", () => {
   assert.ok(seen > 3, `${seen} seen`);
 });
 
+// chart 1 of round 16 (24 Dec 2026): the 4H supply price stood in was replaced by a newer one inside it at the very close of the turn, and the
+// stop went by a 1H gap
+test("a 4H place that stood at the low still carries the turn when a newer one inside it has just taken its place", () => {
+  let seen = 0;
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.place && x.dir === 1)) {
+    const swept = (z) => b["4h"].some((c) => c.time >= z.end && c.time + H4 <= e.t && c.low < z.lo);
+    const stood = W.pauses(b["4h"], H4).filter((z) => z.dir === 1 && z.knownAt <= e.lowAt && z.brokenAt !== null && z.brokenAt > e.lowAt && z.brokenAt <= e.t && !swept(z) && e.low <= z.hi && e.low >= z.lo);
+    if (stood.length) { seen++; assert.ok(e.place.tf === "4h" && e.place.entered, `${stood[0].lo} to ${stood[0].hi} held the low ${e.low}, the place was ${e.place.tf} ${e.place.lo}`); }
+  }
+  assert.ok(seen > 0, "none seen");
+});
+
 test("no order stands inside a 4H zone against it, however often price was there", () => {
   for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order && !x.whole)) for (const z of W.pauses(b["4h"], H4)) {
     const stands = z.dir !== e.dir && z.knownAt <= e.t && (z.brokenAt === null || z.brokenAt > e.t);

@@ -60,7 +60,7 @@ function pauses(bars, ms, left = LEFT, tall = TALL, atr = C.atrs(bars)) {
       if (up ? c.low < g.lo : c.high > g.hi) brokenAt = t;
       else if (knownAt === null && (up ? c.high - g.hi : g.lo - c.low) >= left * a) knownAt = t;
     }
-    if (knownAt !== null) out.push({ dir, lo: g.lo, hi: g.hi, t: bars[i].time, end: bars[g.leaves].time, knownAt, brokenAt });
+    if (knownAt !== null) out.push({ dir, lo: g.lo, hi: g.hi, t: bars[i].time, end: bars[g.leaves].time, knownAt, brokenAt, sweptAt: brokenAt });
   }
   // over once a newer one inside it is known, never before
   for (const z of out) for (const y of out) if (y.dir === z.dir && y.t >= z.end && y.lo >= z.lo && y.hi <= z.hi && (z.brokenAt === null || y.knownAt < z.brokenAt)) z.brokenAt = y.knownAt;
@@ -140,7 +140,8 @@ function buys(bars, from, use) {
   // the low went through carries nothing (round 4). One that lies over it and ends a little further makes it longer
   function placeOf(turn, t) {
     const off = use.near * atr["4h"][C.count(bars["4h"], TF["4h"], t) - 1];
-    const there = places.filter((p) => p.knownAt <= turn.lowAt && standing(p, t)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || (turn.low <= b.hi) - (turn.low <= a.hi) || b.lo - a.lo)[0];
+    const held = (p) => standing(p, t) || (p.sweptAt !== undefined && p.brokenAt > turn.lowAt && (p.sweptAt === null || p.sweptAt > t)); // a newer one inside it came after the low
+    const there = places.filter((p) => p.knownAt <= turn.lowAt && held(p)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || (turn.low <= b.hi) - (turn.low <= a.hi) || b.lo - a.lo)[0];
     if (!first) return null;
     const lo = Math.max(...there.filter((p) => p.hi > first.lo && p.hi <= first.hi && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
     return { tf: first.tf, what: first.what, lo: lo === -Infinity ? first.lo : lo, hi: first.hi, entered: turn.low <= first.hi };
