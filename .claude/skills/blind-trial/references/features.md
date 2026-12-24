@@ -231,3 +231,13 @@ Written on 24 December 2026 before their results. Seen before: only how often ea
 - **The bar for each**, first half: 100 played trades or more, above 0R a trade, and better than the other turns by t 2.5 counted by whole weeks. `second` is held
   against the other turns at a 4H place, `meet` against the other turns that left a gap. What passes is read once on the second half: above 0R and t 1.65.
 - **Killed by** missing any of these. The quarter of a candle is not changed afterwards.
+
+**Counted, 24 December, 04:43. Neither passes, the second half stays closed.**
+
+| Question | Yes | The others it is held against | Difference |
+|---|---|---|---|
+| `meet` | -0.324R on 112 | -0.047R on 1,403 | -0.277R (t -1.9) |
+| `second` | -0.082R on 1,134 | -0.063R on 1,773 | -0.019R (t -0.3) |
+
+So three prices that meet are no reason to take a turn. They lean the other way, which is not sure either. His sentence stays as how he
+reads an entry, it is no filter in the script.
