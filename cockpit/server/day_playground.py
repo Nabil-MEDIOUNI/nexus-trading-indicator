@@ -342,6 +342,7 @@ def drawings(day_id, see=False):
     return {
         "stamp": stamp(day_id),
         "say": _read(os.path.join(_dir(), "say.json"), {}),
+        "light": _read(os.path.join(_dir(), "light.json"), {}),
         "skill": _read(_file(day_id, "skill"), {}).get("drawings", []),
         "mine": drawing_changes.own_ids(
             _read(_file(day_id, "mine"), {}).get("drawings", [])
@@ -470,10 +471,27 @@ def say(day_id, text):
     )
 
 
+def light(day_id, on, text=None):
+    """The flashlight on the open page (web/chart-light.js): what is talked about, lit, with its words. No target puts it out."""
+    if not isinstance(on, list) or len(on) > 6 or not all(isinstance(g, dict) for g in on):  # fmt: skip
+        raise HttpError(400, "bad_request", "A light: up to 6 things of the chart.")
+    step = {"at": clock.now_ms(), "id": _known(day_id), "on": on}
+    if text is not None:
+        step["say"] = " ".join(str(text).split())[:160]
+    _write(os.path.join(_dir(), "light.json"), step)
+    return step
+
+
+def lit(day_id):
+    """What the page said stood in the light last, read from its chart: names and prices, or why a thing is not there."""
+    p = page()
+    return p.get("lit") if p.get("id") == day_id else None
+
+
 def stamp(day_id):
     """When something for the page changed last: the drawings, the way there, the words."""
     d = _dir()
-    files = (_file(day_id, "skill"), os.path.join(d, "go.json"), os.path.join(d, "say.json"))  # fmt: skip
+    files = (_file(day_id, "skill"), *(os.path.join(d, f"{n}.json") for n in ("go", "say", "light")))  # fmt: skip
     return max(_read(f, {}).get("at", 0) for f in files)
 
 
@@ -481,7 +499,7 @@ def page():
     return _read(os.path.join(_dir(), "page.json"), {})
 
 
-def seen_page(day_id, shown=None):
+def seen_page(day_id, shown=None, lit=None):
     """A page is on the screen, and what it has shown. Written every 2 seconds at the most while nothing new was shown."""
     now = clock.now_ms()
     with _LOCK:
@@ -489,10 +507,13 @@ def seen_page(day_id, shown=None):
             return
         _PAGE["at"] = now
         was = page()
-        kept = was.get("shown", 0) if was.get("id") == day_id else 0
+        mine = was.get("id") == day_id
+        kept = was.get("shown", 0) if mine else 0
+        if lit is None and mine:
+            lit = was.get("lit")
         _write(
             os.path.join(_dir(), "page.json"),
-            {"at": now, "id": day_id, "shown": max(kept, shown or 0)},
+            {"at": now, "id": day_id, "shown": max(kept, shown or 0), "lit": lit},
         )
 
 
@@ -502,7 +523,10 @@ def set_seen(body):
     at = body.get("at")
     if not isinstance(at, int) or isinstance(at, bool):
         raise HttpError(400, "bad_request", "What was shown: its time.")
-    seen_page(_known(body.get("id")), at)
+    lit = body.get("lit")
+    if lit is not None and (not isinstance(lit, list) or len(lit) > 6 or len(json.dumps(lit)) > 4000):  # fmt: skip
+        raise HttpError(400, "bad_request", "What was lit: a short list.")
+    seen_page(_known(body.get("id")), at, lit)
     return {"ok": True}
 
 

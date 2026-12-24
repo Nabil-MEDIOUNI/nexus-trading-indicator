@@ -101,6 +101,10 @@ percent of the balance that day started with. Live starts paused.
   `tools/playground.py where` prints both. No button sends anything to Claude (the trader, 23 Dec 2026). A deleted selection
   gives its letter back. No drawing wears a mark of who made it, and nothing of Claude's ever changes one of his
   (`tests/test_shown_charts.py`).
+- **The flashlight** (`web/chart-light.js`, on every chart): Claude points at a candle, a level, a zone or a part of Nexus and says one line
+  (`tools/playground.py light`). The name and the number are read from what the chart drew, a thing it does not show is never lit and its words are
+  not shown. It is no drawing, takes no click, is in no picture and goes at his click or Escape. Keep it this simple (`e2e/chart-light.spec.js`,
+  `tests/chart-light.test.js`, `tools/light-stress.js`, never on 1111).
 - **The chart's right click menu is one shared piece** (`web/chart-menu.js`): rows, a list at the side of any row, a bin beside
   a row, a field in place of a row. A choice or a name in the menu is a side list or that field, never a new dialog.
 - **The position he sees is the position he holds.** Its right dot, its reach and its body follow the painted box, to where the

@@ -1100,6 +1100,64 @@ def cmd_say(a):
     P.say(here()["id"], " ".join(a.words))
 
 
+LIT = {"candle": "to back part", "volume": "to back", "ema": "which to", "break": "", "swing": "text", "leg": "text", "level": "name", "session": "name", "equal": "", "table": "tf col", "sweep": "name p", "drawing": "id", "price": "p", "box": "to hi lo", "path": "points"}  # fmt: skip
+
+
+def light(w, on, text=None, read=True):
+    """What is talked about, in the light, with its words, and the time to read them. Back comes what the chart says stands there. A thing the
+    chart does not show stops here: Claude never says something of a thing that is not on the chart he looks at."""
+    for g in on:
+        if g.get("on") not in LIT:
+            raise SystemExit(f"A light goes on: {', '.join(LIT)}.")
+        far = max([g.get("t") or 0, g.get("to") or 0] + [p["t"] for p in g.get("points", [])])  # fmt: skip
+        if g["on"] not in ("box", "path") and far >= w["moment"]:
+            raise SystemExit("That is after the replay's moment.")
+    P.light(w["id"], on, text)
+    if not P.watched():
+        return None
+    shown(w)
+    got = P.lit(w["id"]) or []
+    if read and text:
+        time.sleep(min(7, max(3, 0.8 + len(str(text).split()) * 0.3)))
+    gone = [g["missing"] for g in got if g.get("missing")]
+    if gone or len(got) != len(on):
+        raise SystemExit("Not in the light: " + (" ".join(gone) or "the page did not answer."))  # fmt: skip
+    return got
+
+
+def target(words, w):
+    """One thing to light, as words: "ema fast", "level PDH", "candle 14:00 part=body", "table tf=4H col=Swing"."""
+    kind, *rest = words.split()
+    g, first = {"on": kind}, (LIT.get(kind) or "t").split()[0]
+    free = []
+    for x in rest:
+        k, _, v = x.partition("=")
+        if v and k in ("t", "to"):
+            g[k] = moment(v.replace("_", " "), w["start"], w["moment"])
+        elif v and k in ("p", "hi", "lo"):
+            g[k] = float(v)
+        elif v and k == "back":
+            g[k] = int(v)
+        elif v:
+            g[k] = v.replace("_", " ")
+        else:
+            free.append(x)
+    text = " ".join(free)
+    when = re.search(r"(?:d[+-]\d+ )?(?:[A-Z][a-z]{2} )?\d{1,2}:\d{2}$", text)
+    if when:
+        g["t"], text = moment(when[0], w["start"], w["moment"]), text[: when.start()].strip()  # fmt: skip
+    if text:
+        g["part" if kind == "candle" else first] = float(text) if first == "p" else text
+    return g
+
+
+def cmd_light(a):
+    """The flashlight: light "level PDH" "candle 14:00" --say "...". Without a thing it goes out."""
+    w = here()
+    for g in light(w, [target(x, w) for x in a.things], a.say) or []:
+        print(json.dumps(g))
+
+
 def cmd_step(a):
     """The replay one 15m candle after the other. It decides nothing: it stops where the reader has to look."""
     w = here()
@@ -2761,6 +2819,9 @@ def main(argv=None):
     p.add_argument("--say")
     p = sub.add_parser("say")
     p.add_argument("words", nargs="*")
+    p = sub.add_parser("light")
+    p.add_argument("things", nargs="*")
+    p.add_argument("--say")
     p = sub.add_parser("step")
     p.add_argument("n", nargs="?", type=int, default=8)
     p.add_argument("--say")

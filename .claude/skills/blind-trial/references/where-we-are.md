@@ -1,6 +1,10 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 13:30.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 14:25.
+
+## First: the flashlight, then the training waits for his go (his word, 24 December 2026)
+"don't start the training yet. what i would expect from you is highlighting mechanism". It is built: [flashlight.md](flashlight.md). His training prompt
+(number 190 in the archive of his words) starts with concept 1 only on his go: `cockpit/lab/train.py deal candles 5` for a new round, the old one was seen.
 
 ## Now: every concept on charts with him, no positions (his word, 24 December 2026)
 "let's first do examples of every concept first in charts togther without positions yet, let's make sure every aspect is well trainined."

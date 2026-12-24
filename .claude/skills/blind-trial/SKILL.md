@@ -55,6 +55,8 @@ How far a script can be trusted and where he steps in: `references/automation.md
 
 **Before an order:** `references/his-trades.md` first (his entry, stop and target, measured), then `references/confirmation.md` (the card) and `references/legs.md` (reversal, continuation, retracement, how to draw A and B).
 
+**To point at something on his chart, use the flashlight: `references/flashlight.md`. One command, one short line (24 Dec 2026).**
+
 **To train or test reading and drawing, concept by concept, read `references/backbone.md`. It comes before everything else (24 Dec 2026).**
 
 **To read a day with him, to draw, move or play on it, or to run the blind agent, read `references/reading-days.md` first.**

@@ -130,12 +130,15 @@
   async function follow(go, list) {
     followed = go.at;
     if (go.id !== ID) { try { sessionStorage.setItem(GO, `${go.id} ${go.at}`); } catch (e) { /* the page's own view */ } box.leave(); location.assign(go.href.replace("/5m?", `/${go.tf || "5m"}?`).replace(/&t=-?\d+/, `&t=${Math.round((go.moment - parseInt((/[?&]d=([0-9a-z]+)/.exec(go.href) || [])[1] || "", 36) * 60000) / 60000)}`)); return; }
+    if (ChartView.chart.light) ChartView.chart.light.off(); // the light goes out before the chart moves on
     const c = ChartView.chart, t0 = performance.now(), his = () => hand > t0, quick = calm.matches || document.hidden;
     const tf = go.tf && ChartView.view.tf !== go.tf && $("cvTfs").querySelector(`[data-tf="${go.tf}"]`), here = `${ChartView.view.coin}|${go.tf || ChartView.view.tf}`;
     if (c.replay.state().playing) c.replay.pause();
     const step = tf ? 0 : c.tfMs(), n = step ? (go.moment - c.moment()) / step : 0, plays = (k) => k > 0 && k <= SOON && !quick;
     let lift = null;
     if (tf) {
+      // the button first: he sees which timeframe comes, as a teacher's hand goes there
+      if (!quick) { tf.classList.add("pointed"); setTimeout(() => tf.classList.remove("pointed"), 1400); await pause(420); }
       lift = c.curtain(); tf.click();
       for (let i = 0; i < 160 && c.state.ready !== here; i++) await pause(50);
       if (c.state.ready !== here) { lift(); return; } // the candles did not come: the chart says so itself
@@ -161,6 +164,18 @@
     for (let i = 0; i < 160 && (c.state.full !== `${ChartView.view.coin}|${go.tf}` || !c.replay.on || c.moment() !== c.bars.at(-1).time + c.tfMs()); i++) await pause(50); // its replay stands and its history is in: before that the slots still move
     if (hand === 0 && c.moment() === go.moment) await c.camera.to(viewOf(c, go, list), 0);
   }
+  // the flashlight (chart-light.js) and its words come together. {1.price} in the words is what the chart says of the first thing lit, so
+  // the words never say another number than the light stands on. The desk hears what was lit, and what this chart does not show
+  let lighted = 0, lit = null;
+  async function shine(step) {
+    const light = ChartView.chart && ChartView.chart.light; if (!light) return null;
+    for (let i = 0; i < 100 && ChartView.chart.state.full !== `${ChartView.view.coin}|${ChartView.view.tf}`; i++) await pause(50); // Nexus has drawn all it draws here
+    const on = step.on || [], got = on.map((g) => light.find(g)), word = (v) => (typeof v === "number" ? v.toFixed(2) : v == null ? "?" : String(v));
+    if (got.some((g) => g.missing)) { light.off(); unsay(); return on.map((g, i) => (got[i].missing ? { on: g.on, missing: got[i].missing } : { on: g.on, name: got[i].name })); } // one thing is not on this chart: no words of it either
+    if (step.say != null) sayIt(String(step.say).replace(/\{(\d)\.(\w+)\}/g, (all, n, k) => word(got[n - 1] && got[n - 1].facts && got[n - 1].facts[k])));
+    if (!on.length) { light.off(); return []; }
+    const told = await light.show(step); if (told.some((g) => g.missing)) { light.off(); unsay(); } return told;
+  }
   async function run() {
     if (moving) return;
     moving = true;
@@ -171,10 +186,12 @@
           if (j.go && j.go.at > followed && typeof ChartView !== "undefined" && ChartView.chart) { going = true; try { await follow(j.go, list); } finally { going = false; } }
           if (fresh) { fresh = false; await sameView(j.go, list); }
           if (!sending && seen !== skillSeen) { skillSeen = seen; skill = list; paintDrawings(true, true); }
-          if (j.say && j.say.id === ID && j.say.at > opened) sayIt(j.say.text);
+          const lights = j.light && j.light.id === ID && j.light.at > opened ? j.light : null;
+          if (j.say && j.say.id === ID && j.say.at > opened && !(lights && lights.at >= j.say.at)) sayIt(j.say.text);
           const tools = ChartView.tools; for (let i = 0; i < 80 && tools && tools.showing && !document.hidden; i++) await pause(50);
+          if (lights && lights.at !== lighted) { lighted = lights.at; lit = await shine(lights); }
         } catch (e) { /* the next look goes on from what the chart shows */ }
-        post("seen", { id: ID, at: j.stamp || 0 }).catch(() => { /* the next one says it */ });
+        post("seen", { id: ID, at: j.stamp || 0, ...(lit ? { lit } : {}) }).catch(() => { /* the next one says it */ });
       }
     } finally {
       moving = false;
@@ -187,7 +204,7 @@
     reading = true;
     try {
       const r = await fetch(api("drawings") + (document.hidden ? "" : "&see=1"), { cache: "no-store" }); if (!r.ok || sending) return;
-      const j = await r.json(), key = json([j.skill, j.go, j.say]);
+      const j = await r.json(), key = json([j.skill, j.go, j.say, j.light]);
       if (!box.loaded) { mine = box.load(j.mine || []); skillSeen = json(j.skill || []); skill = j.skill || []; paintDrawings(true, false); }
       else box.take(j.mine || []); // another page changed his drawings of this day: taken in when no change of this page is on its way
       if (key !== last || skillSeen === "") { last = key; busyUntil = Date.now() + 60000; want = j; run(); }

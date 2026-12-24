@@ -730,6 +730,49 @@ class ClaudesCommands(base.ServerCase):
             with self.assertRaises(SystemExit, msg=bad):
                 self.t.moment(bad, T0, self.NOW)
 
+    def test_the_light_keeps_what_is_pointed_at_and_goes_out(self):
+        """The flashlight, 24 Dec 2026: one step, its words, and what the page said stood there."""
+        P = day_playground
+        no_page = unittest.mock.patch.object(self.t.P, "watched", lambda: False)
+        no_page.start()
+        self.addCleanup(no_page.stop)
+        self.said("light", "level PDH", "candle 08:00 part=lower_wick", "table tf=4H col=Swing", "--say", "Here  it is.")  # fmt: skip
+        step = P.drawings(self.ID)["light"]
+        self.assertEqual(step["say"], "Here it is.")
+        self.assertEqual(step["on"][0], {"on": "level", "name": "PDH"})
+        eight = self.t.moment("d+0 08:00", self.t.here()["start"], None)
+        self.assertEqual(step["on"][1], {"on": "candle", "t": eight, "part": "lower wick"})  # fmt: skip
+        self.assertEqual(step["on"][2], {"on": "table", "tf": "4H", "col": "Swing"})
+        self.said("light")
+        self.assertEqual(P.drawings(self.ID)["light"]["on"], [])
+
+    def test_no_light_after_the_moment_nor_on_a_thing_without_a_name(self):
+        for thing in ("candle 23:00", "moon", "candle 08:00 to=23:00"):
+            with self.subTest(thing), self.assertRaises(SystemExit):
+                self.said("light", thing)
+
+    def test_words_never_stand_for_a_thing_the_chart_did_not_show(self):
+        T = self.t
+        w = T.here()
+        for answer in ([{"on": "level", "missing": "The chart shows no level PWH."}], [], None):  # fmt: skip
+            with self.subTest(answer), unittest.mock.patch.multiple(T.P, watched=lambda: True, lit=lambda _id, a=answer: a), unittest.mock.patch.object(T, "shown"), self.assertRaises(SystemExit):  # fmt: skip
+                T.light(
+                    w, [{"on": "level", "name": "PWH"}], "Last week's high.", read=False
+                )
+
+    def test_the_desk_keeps_a_short_list_of_what_was_lit_and_only_of_this_day(self):
+        P = day_playground
+        P.seen_page(self.ID, 5, [{"on": "level", "price": 1.5}])
+        self.assertEqual(P.lit(self.ID), [{"on": "level", "price": 1.5}])
+        P.seen_page(
+            self.ID, 6
+        )  # the next sign of the page says nothing of a light: the last one stays
+        self.assertEqual(P.lit(self.ID), [{"on": "level", "price": 1.5}])
+        self.assertIsNone(P.lit("bbbbbbbb10"))
+        for on in ("x", [{}] * 7, ["level"]):
+            with self.subTest(on), self.assertRaises(P.HttpError):
+                P.light(self.ID, on)
+
     def test_he_is_told_where_and_a_day_seen_further_says_so(self):
         out = self.said("where")
         self.assertIn(f"Day {self.ID}, 5m, at d+0 Tue 09:00 Berlin", out)

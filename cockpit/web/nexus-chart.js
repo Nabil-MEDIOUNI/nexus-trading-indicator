@@ -323,6 +323,7 @@
     self.moveAlertLine = (id, price) => { const x = alertById.get(id); if (x) x.applyOptions({ price }); };
     // the y of a price in the chart's own box (the alert tags sit on their lines)
     self.yOfPrice = (p) => series.priceToCoordinate(p);
+    self.yOfVolume = (v) => volume.priceToCoordinate(v); // the top of a volume bar
     // The newest candle scrolled out of view: the tag on the price scale is the last visible candle's close then, not the
     // price now. It goes grey, with no line and no countdown, so nobody (and no picture) reads it as the live price (23 Dec 2026)
     let aside = false;

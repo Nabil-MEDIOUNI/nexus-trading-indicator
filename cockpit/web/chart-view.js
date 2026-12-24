@@ -258,6 +258,7 @@ const ChartView = (function () {
       return NexusConfirm(pos ? "Delete the position?" : "Delete this drawing?", pos ? "The trade's position leaves the chart, and its review with it: the talk and the lock. Draw a new one to start fresh." : "It leaves the chart. Undo brings it back.", pos ? "Delete position" : "Delete drawing");
     };
     tools = DrawTools.attach(chartObj, { toolbar: $("dtBar"), menu: $("dtMenu"), link: copyDrawingLink, canLink: linkable, key: chartKey, whenIn, templates: openTemplates, confirmRemove, when: momentWords, locked: (d) => { if (review && review.on.note && d.id === POS) review.on.note("The position is locked: unlock it to move or remove it."); else toast("This drawing is locked. Unlock it to delete it.", true); }, onTool: (t) => rail.onTool(t), erasable: (d) => !(review && isPos(d)), risk: () => { const p = review ? tradePosition() : null; return p && p.entry !== p.stop ? Math.abs(p.entry - p.stop) : null; } });
+    chartObj.light = ChartLight.attach(chartObj, $("cvChart"), { view: () => ({ drawings: tools.list, nameOf: tools.nameOf }) }); // the flashlight: what is talked about, lit on any chart
     // a chart of the lab (lab-view.js) keeps its drawings with the lab, one set per day it shows: never in the coin's saved drawings
     if (window.NexusLab && window.NexusLab.memory) { toolsCoin = view.coin; tools.setMemory(window.NexusLab.memory, view.coin); }
     // a day of the playground keeps its drawings with the day (day-playground.js): never in the coin's saved drawings

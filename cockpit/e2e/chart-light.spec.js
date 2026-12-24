@@ -1,0 +1,105 @@
+// The flashlight (web/chart-light.js, the trader, 24 Dec 2026): Claude points at a candle, a level, a zone and says a line, so he sees what it sees.
+// The light stands on the right thing, its words carry the chart's own number, it takes no click, follows the chart, and goes at a click, at Escape
+// and when the chart moves on. What `find` answers is in tests/chart-light.test.js, random days of a real desk in tools/light-stress.js.
+const { test, expect, seedBlind, blindUrl, BLIND_ID, ALGO } = require("./fixtures");
+const fs = require("fs"), path = require("path");
+
+test.use({ system: false });
+const DAY = blindUrl(600, "15m"), SHIFT = Date.parse("2024-03-05T00:00Z") - Date.parse("2026-09-18T00:00Z"), KEY = { "5m": ["m5", 3e5], "15m": ["m15", 9e5], "1h": ["h1", 36e5], "4h": ["h4", 144e5], "1d": ["d", 864e5] };
+test.beforeEach(async ({ page, app }) => {
+  seedBlind(app);
+  await page.route(/\/api\/playground\/candles\?/, (route) => {
+    const u = new URL(route.request().url()).searchParams, [key, ms] = KEY[u.get("tf")] || [], from = +u.get("from"), to = +u.get("to");
+    const candles = key ? ALGO[key].map((b) => ({ ...b, time: b.time + SHIFT })).filter((b) => b.time >= from && b.time + ms <= to).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]) : [];
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
+  });
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.state.full === "BLIND|15m" && ChartView.chart.bars.length > 30);
+});
+const dir = (app) => { const d = path.join(app.dir, "playground"); fs.mkdirSync(path.join(d, "drawings"), { recursive: true }); return d; };
+const write = (app, name, o) => fs.writeFileSync(path.join(dir(app), `${name}.json`), JSON.stringify({ at: Date.now(), id: BLIND_ID, ...o }));
+const show = (page, on) => page.evaluate((on) => ChartView.chart.light.show({ on }), on);
+// how dark the veil is at a place of the chart, 0 to 1. null: there is no veil
+const dark = (page, x, y) => page.evaluate(([x, y]) => { const c = document.querySelector(".cv-light"); if (!c) return null; const d = c.width / c.clientWidth; return c.getContext("2d").getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data[3] / 255; }, [x, y]);
+const candle = (page, back) => page.evaluate((k) => { const c = ChartView.chart, b = c.bars.at(-1 - k); return { x: c.xOf(b.time), y: c.series.priceToCoordinate((b.high + b.low) / 2), close: b.close, high: b.high, low: b.low, open: b.open, t: b.time }; }, back);
+
+test("the desk's words and light come together, the number is the chart's, and the desk hears what stood there", async ({ page, app }) => {
+  const at = await candle(page, 6); write(app, "light", { on: [{ on: "candle", t: at.t }], say: "It closed at {1.close}." });
+  await expect(page.locator(".play-say")).toHaveText(`It closed at ${at.close.toFixed(2)}.`, { timeout: 5000 }); await page.waitForFunction(() => ChartView.chart.light.on);
+  await expect.poll(() => { try { return JSON.parse(fs.readFileSync(path.join(dir(app), "page.json"), "utf8")).lit; } catch (e) { return null; } }, { timeout: 8000 }).toMatchObject([{ on: "candle", high: at.high, low: at.low, close: at.close, t: at.t }]);
+  const now = await candle(page, 6); expect(await dark(page, now.x, now.y)).toBeLessThan(0.06); expect(await dark(page, 200, 500)).toBeGreaterThan(0.3);
+});
+
+test("a thing that is not on the chart: no light, no words, and the desk hears why", async ({ page, app }) => {
+  await page.evaluate(() => { window.__said = 0; new MutationObserver(() => { if (document.querySelector(".play-say.on")) __said++; }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] }); });
+  write(app, "light", { on: [{ on: "candle", back: 2 }, { on: "level", name: "XYZ" }], say: "The level XYZ." });
+  await expect.poll(() => { try { return JSON.parse(fs.readFileSync(path.join(dir(app), "page.json"), "utf8")).lit; } catch (e) { return null; } }, { timeout: 8000 }).toMatchObject([{ on: "candle" }, { on: "level", missing: "The chart shows no level XYZ." }]);
+  await expect(page.locator(".cv-light")).toHaveCount(0); expect(await page.evaluate(() => __said), "the words never stood there, not for a moment").toBe(0);
+});
+
+test("the light follows the chart when he drags it, takes no click of his, and goes at his click and at Escape", async ({ page }) => {
+  await show(page, [{ on: "candle", back: 12 }]); const box = await page.locator("#cvChart").boundingBox(), was = await candle(page, 12);
+  await page.mouse.move(box.x + 300, box.y + 400); await page.mouse.down(); await page.mouse.move(box.x + 180, box.y + 400, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(700);
+  const now = await candle(page, 12); expect(was.x - now.x).toBeGreaterThan(60); expect(await dark(page, now.x, now.y)).toBeLessThan(0.06); expect(await dark(page, was.x, was.y)).toBeGreaterThan(0.2);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".cv-light")).pointerEvents)).toBe("none");
+  await page.mouse.click(box.x + 300, box.y + 400); await expect(page.locator(".cv-light")).toHaveCount(0);
+  await show(page, [{ on: "ema" }]); await expect(page.locator(".cv-light")).toHaveCount(1); await page.keyboard.press("Escape"); await expect(page.locator(".cv-light")).toHaveCount(0);
+});
+
+test("the light is out before the chart changes its timeframe, and a tour never leaves two canvases", async ({ page, app }) => {
+  for (let i = 0; i < 8; i++) page.evaluate((k) => { ChartView.chart.light.show({ on: [{ on: "candle", back: k }] }); }, i); // asked again before the last one stands
+  await show(page, [{ on: "candle", back: 3 }]); await expect(page.locator(".cv-light")).toHaveCount(1); expect(await page.evaluate(() => ChartView.chart.light.tags.length)).toBe(1);
+  write(app, "go", { href: DAY, moment: Date.parse("2024-03-05T09:00Z"), tf: "1h", fit: 60 * 36e5 }); await page.waitForFunction(() => ChartView.chart.state.tf === "1h", null, { timeout: 8000 }); await expect(page.locator(".cv-light")).toHaveCount(0);
+});
+
+test("a tour never widens the view step after step, and what is in view already moves nothing", async ({ page }) => {
+  const span = () => page.evaluate(() => { const v = ChartView.chart.chart.timeScale().getVisibleLogicalRange(); return v.to - v.from; }), first = await span();
+  await show(page, [{ on: "candle", back: 2 }]); expect(await span()).toBeCloseTo(first, 3);
+  for (const back of [2, 260, 3, 280, 2, 300]) await show(page, [{ on: "candle", back: Math.min(back, await page.evaluate(() => ChartView.chart.bars.length - 3)) }]);
+  expect(await span()).toBeLessThanOrEqual(Math.max(first * 2, 190) + 2);
+});
+
+test("the light is in no picture he copies", async ({ page }) => {
+  await page.waitForTimeout(300); const pic = () => page.evaluate(() => ChartView.chart.shot().toDataURL()), before = await pic(); await show(page, [{ on: "candle", back: 3 }]); expect(await pic()).toBe(before);
+});
+
+for (const width of [1440, 1024, 390]) test(`at ${width} wide every tag stays on the chart, off the table, the legend and the lit things`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(300);
+  for (const on of [[{ on: "candle", back: 2 }], [{ on: "ema" }], [{ on: "swing" }, { on: "leg" }], [{ on: "session" }], [{ on: "volume" }]]) {
+    const told = await show(page, on); if (told.some((g) => g.missing)) continue;
+    const bad = await page.evaluate(() => {
+      const el = document.getElementById("cvChart"), o = el.getBoundingClientRect(), r = (id) => { const e = document.getElementById(id); if (!e || !e.offsetWidth) return null; const b = e.getBoundingClientRect(); return { x1: b.left - o.left, x2: b.right - o.left, y1: b.top - o.top, y2: b.bottom - o.top }; };
+      const hit = (a, b) => a && b && a.x1 < b.x2 - 0.5 && a.x2 > b.x1 + 0.5 && a.y1 < b.y2 - 0.5 && a.y2 > b.y1 + 0.5, T = ChartView.chart.light.tags;
+      return T.flatMap((t) => [t.at, t.loupe]).filter(Boolean).filter((q) => q.x1 < 0 || q.y1 < 0 || q.x2 > el.clientWidth || q.y2 > el.clientHeight || hit(q, r("cvTable")) || hit(q, r("cvLegend")) || T.some((t) => hit(q, t.lit))).length;
+    });
+    expect(bad, on[0].on).toBe(0);
+  }
+});
+
+test("a level's tag stands beside a way that crosses it, never on it", async ({ page, app }) => {
+  const at = await candle(page, 0), name = await page.evaluate(() => ChartView.chart.state.overlay.levels[0].text); await show(page, [{ on: "level", name }]);
+  // the way goes right through where the tag stands without it
+  const pts = await page.evaluate(() => { const c = ChartView.chart, t = c.light.tags[0].at, y = (t.y1 + t.y2) / 2, p = (v) => c.series.coordinateToPrice(v), b = c.bars.at(-1).time; const T = (x) => { let k = b - 200 * 9e5; while (c.xOf(k) == null || c.xOf(k) < x) k += 9e5; return k; }; return [{ t: T(t.x1 - 20), p: p(y + 4) }, { t: T(t.x2 + 10), p: p(y - 4) }]; });
+  fs.writeFileSync(path.join(dir(app), "drawings", `${BLIND_ID}.skill.json`), JSON.stringify({ at: Date.now(), drawings: [{ id: "way", tool: "path", at: at.t, seen: at.t, locked: true, template: null, style: { text: "A. up" }, way: "A", points: pts }] }));
+  await page.waitForFunction(() => ChartView.tools.list.some((d) => d.id === "way")); await show(page, [{ on: "level", name }]);
+  const on = await page.evaluate((pts) => {
+    const c = ChartView.chart, t = c.light.tags[0].at, [a, b] = pts.map((p) => ({ x: c.xOf(p.t), y: c.series.priceToCoordinate(p.p) })); if (!t) return "no tag"; let n = 0;
+    for (let k = 0; k <= 200; k++) { const x = a.x + ((b.x - a.x) * k) / 200, y = a.y + ((b.y - a.y) * k) / 200; if (x > t.x1 && x < t.x2 && y > t.y1 && y < t.y2) n++; } return n;
+  }, pts); expect(on).toBe(0);
+});
+
+// the trader's picture, 24 Dec 2026: way B was lit beside itself. The price scale had moved, B with it, the light had not
+test("the light stands on the thing after every way he can move the chart: the price scale, the wheel, a drag up, a new size", async ({ page, app }) => {
+  const at = await candle(page, 0), pts = [{ t: at.t, p: at.close }, { t: at.t + 10 * 9e5, p: at.close * 0.997 }, { t: at.t + 20 * 9e5, p: at.close * 0.999 }];
+  fs.writeFileSync(path.join(dir(app), "drawings", `${BLIND_ID}.skill.json`), JSON.stringify({ at: Date.now(), drawings: [{ id: "way", tool: "path", at: at.t, seen: at.t, locked: true, template: null, style: { text: "B. down" }, way: "B", points: pts }] }));
+  await page.waitForFunction(() => ChartView.tools.list.some((d) => d.id === "way")); await show(page, [{ on: "drawing", id: "way" }, { on: "ema" }]); await page.waitForTimeout(500);
+  // how far the light's own violet line is from the drawing, in pixels, and the light from the thing
+  const off = () => page.evaluate((pts) => { const c = ChartView.chart, l = c.light.tags[0].lit, x = pts.map((p) => c.xOf(p.t)), y = pts.map((p) => c.series.priceToCoordinate(p.p)); return Math.max(Math.abs(l.x1 + 9 - Math.min(...x)), Math.abs(l.x2 - 9 - Math.max(...x)), Math.abs(l.y1 + 9 - Math.min(...y)), Math.abs(l.y2 - 9 - Math.max(...y))); }, pts);
+  const b = await page.locator("#cvChart").boundingBox(), scale = b.x + b.width - 25, go = async (x, y, x2, y2) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x2, y2, { steps: 7 }); await page.mouse.up(); };
+  const moves = {
+    "the price scale pulled": () => go(scale, b.y + 200, scale, b.y + 330), "the price scale pushed": () => go(scale, b.y + 330, scale, b.y + 150), "a drag up": () => go(b.x + 300, b.y + 400, b.x + 320, b.y + 300),
+    "the wheel": async () => { await page.mouse.move(b.x + 400, b.y + 300); await page.mouse.wheel(0, 240); }, "the window smaller": () => page.setViewportSize({ width: 1100, height: 700 }), "the price scale set back": () => page.evaluate(() => { ChartView.chart.chart.priceScale("right").applyOptions({ autoScale: true }); }),
+    "a range set by code": () => page.evaluate(() => { const s = ChartView.chart.chart.priceScale("right"), v = s.getVisibleRange(); s.applyOptions({ autoScale: false }); s.setVisibleRange({ from: v.from - (v.to - v.from), to: v.to }); }),
+    "only the height, higher": () => page.setViewportSize({ width: 1100, height: 780 }), "only the height, lower": () => page.setViewportSize({ width: 1100, height: 640 }), // his: a bar of the browser came or went
+  };
+  for (const [name, move] of Object.entries(moves)) { await move(); await page.waitForTimeout(350); expect(await off(), name).toBeLessThan(1.5); }
+});
