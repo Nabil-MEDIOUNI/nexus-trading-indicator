@@ -319,3 +319,13 @@ through it, and misses the winners that leave. Readers noted it in rounds 10, 11
 - The same turns, stop and target, entered at the close that made the turn, where that still pays 1R. Two looks: his whole way, and every turn with no place or reason asked.
 - **The bar**, first half: 100 trades or more, above 0R a trade, better than random by t 2.5 by days. Then once on the second half: above 0R, t 1.65.
 - **Killed by** missing any of these. It is not how he enters (both his trades waited), so even a pass is told to him as a difference, never put in his name.
+
+**Counted, 24 December, 05:39. Neither passes, the second half stays closed.**
+
+| First half | On the way back | At the close |
+|---|---|---|
+| His whole way | -0.106R on 1,297, better than random by -0.066R (t -1.4) | -0.046R on 1,097, by -0.027R (t -0.5) |
+| Every turn | -0.098R on 1,963, by -0.078R (t -1.9) | -0.117R on 1,722, by -0.100R (t -2.4) |
+
+So the orders that never fill are not where the money is. **The 15m turn is closed as a source of money**: its place, reason, entry, stop, 34 yes or no questions, the news
+and the other markets were all counted. The script stays, it reads as he does. The next idea must be another kind of trade, not one more filter.

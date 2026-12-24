@@ -178,6 +178,9 @@ Proposed to him: the stop behind the turn's own high or low. Until his word the 
 | The break after a failed turn at a 4H place | Counted at 04:57: +0.097R on 222, t 1.2, misses the bar, a clue (`features.md`) |
 | The turn only when five of the seven markets point its way | Counted at 04:58: +0.106R on 996 against -0.159R, t 2.465 where 2.5 was asked. Misses (`features.md`). The same reason on 4H breaks, counted at 05:09: no difference (t 0.2), so the clue got weaker |
 
+**24 December, 05:40, where the money stands.** Eight ideas counted since 04:39, none passes (`features.md`, from "His clean setup" on). No more filters on the 15m turn. A fresh agent
+looks through all records for another kind of trade, its bar comes before its count. The rounds in Chrome go on: script against reader, 30 new charts since round 11.
+
 ## Open
 
 - The chart, seen by readers on 24 December: BOS and ChoCH names cover candles, session edges and EMA ends on 15m and 1H. New York Lunch is nearly white. A window made narrow leaves the candles at its left edge (390 px).
