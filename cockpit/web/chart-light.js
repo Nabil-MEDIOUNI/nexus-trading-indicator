@@ -6,7 +6,7 @@
 //   step   { on: [target, ...] }                       up to 6 targets, each with an optional tag of its own (tag: "" for none)
 //   target { on: "candle", t, to, part }               one candle or a run. part: body, upper wick, lower wick, high, low, open, close
 //          { on: "ema", which: fast|slow|both, t, to } { on: "break", t, how } { on: "swing", t, text, how } { on: "leg", t } { on: "inner", t }  a point of the dashed swings, the chart's own under 1H. The newest one without t
-//          { on: "level", name } { on: "session", name, t } { on: "equal", t } { on: "volume", t, to } { on: "table", tf, col }
+//          { on: "level", name } { on: "session", name, t, side }  side high or low: the line of that side, as far as it runs, { on: "equal", t } { on: "volume", t, to } { on: "table", tf, col }
 //          { on: "sweep", name|p, t }                  what went past a level: from the level to the candle's end
 //          { on: "drawing", id } { on: "price", p } { on: "box", t, to, hi, lo } { on: "path", points: [{ t, p }] }
 "use strict";
@@ -160,6 +160,10 @@
     }
     if (g.on === "session") {
       const l = on.sessions ? ov.sessions.boxes.filter((x) => !g.name || x.name.toLowerCase().startsWith(session(g.name))).sort((p, q) => p.t1 - q.t1) : [], x = newest(l, g.t, (q) => q.t1 <= g.t && q.t2 >= g.t);
+      if (x && g.side) { // one side's line: it starts at the candle that made it, and ends where price touched it (concept 3)
+        const high = g.side === "high", y = high ? x.top : x.bottom, s = ov.sessions.lines.find((q) => q.key === x.key && q.kind === g.side && q.y === y && q.t1 >= x.t1 && q.t1 <= x.t2);
+        return s ? { kind: "line", pts: [{ t: s.t1, p: s.y }, { t: s.t2, p: s.y }], room: high ? -1 : 1, name: `${x.name} ${g.side} ${px(s.y)}`, facts: { word: `${x.name} ${g.side}`, price: s.y, t: s.t1, end: s.t2 } } : no(`The chart shows no line of the ${x.name} ${g.side} there.`);
+      }
       return x ? { kind: "box", t: x.t1, to: x.t2, hi: x.top, lo: x.bottom, name: `${x.name} ${px(x.bottom)} to ${px(x.top)}`, facts: { word: x.name, high: x.top, low: x.bottom, t: x.t1 } } : no(`The chart shows no session ${g.name || ""} there.`);
     }
     if (g.on === "sweep") {

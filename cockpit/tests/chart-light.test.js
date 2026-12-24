@@ -11,7 +11,7 @@ function chart(more = {}) {
   const overlay = {
     ema: bars.map((b, i) => ({ t: b.time, fast: 100 + i, slow: 101 })), breaks: [{ t1: t(0), t2: t(1), y: 99, dir: -1, isChoch: true }, { t1: t(1), t2: t(3), y: 100.5, dir: 1, isChoch: false }],
     swings: { labels: [{ t: t(0), y: 103, text: "High", isHigh: true }, { t: t(2), y: 96, text: "Low", isHigh: false }], live: { t1: t(2), y1: 96, t2: t(3), y2: 101, text: "LH", isHigh: true } },
-    levels: [{ text: "PDH", y: 102.2, t1: t(0), t2: t(4) }], equal: [{ t1: t(0), t2: t(3), y1: 101, y2: 101.004, text: "EQH" }], sessions: { boxes: [{ name: "London", t1: t(0), t2: t(1), top: 103, bottom: 97 }], lines: [] },
+    levels: [{ text: "PDH", y: 102.2, t1: t(0), t2: t(4) }], equal: [{ t1: t(0), t2: t(3), y1: 101, y2: 101.004, text: "EQH" }], sessions: { boxes: [{ key: "London", name: "London", t1: t(0), t2: t(1), top: 103, bottom: 97 }], lines: [{ key: "London", kind: "high", t1: t(1), t2: t(3), y: 103 }] },
   };
   return { bars, tf: "15m", state: { overlay, ...more.state }, tfMs: () => TF, shown: () => ({ ...ALL, ...more.shown }), barAt: (x) => [...bars].reverse().find((b) => b.time <= x) || null, ...more.chart };
 }
@@ -104,4 +104,10 @@ test("a tag never lies on a lit thing or outside, takes the place with the fewes
   const was = { x1: 180, x2: 340, y1: 120, y2: 280 }, stays = (c, a = at) => { const p = place(a, 160, 160, pane, [a], c, [], () => a, was); return p.x1 === 180 && p.y1 === 120; };
   assert.ok(stays([])); assert.ok(!stays([{ x1: 200, x2: 206, y1: 0, y2: 400 }])); assert.ok(!stays([], { x1: 690, x2: 710, y1: 190, y2: 210 }));
   const name = { x1: 300, x2: 500, y1: 150, y2: 190 }, all = [{ x1: 0, x2: 800, y1: 195, y2: 400 }], b2 = place(at, 120, 26, pane, [at], all, [name]); assert.ok(b2.x2 <= name.x1 || b2.x1 >= name.x2 || b2.y2 <= name.y1 || b2.y1 >= name.y2);
+});
+
+test("one line of a session: from the candle that made it to where it ends, and none for a side the chart does not draw", () => {
+  const got = find(c, { on: "session", name: "London", side: "high" });
+  assert.deepEqual(got.pts, [{ t: t(1), p: 103 }, { t: t(3), p: 103 }]); assert.equal(got.name, "London high 103.00"); assert.equal(got.facts.end, t(3));
+  assert.ok(find(c, { on: "session", name: "London", side: "low" }).missing);
 });

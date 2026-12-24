@@ -1,0 +1,316 @@
+"""The played round of levels and sessions (concept 3, the plan: blind-trial skill, references/plans/levels.md). Say it, then play it.
+
+  python cockpit/lab/levels.py open       the next chart: its closed candles in numbers. One day gives five, from the 5m up to the daily
+  python cockpit/lab/levels.py say FILE   what the reader says there: written down, judged, shown, then the chart plays on
+  python cockpit/lab/levels.py score      the charts so far, and the situations seen
+
+FILE holds {"over": [PRICE, NAMES] or null, "under": [PRICE, NAMES] or null, "session": NAME or null, "did": [[NAME, HOW], ...],
+"last": the newest candle read}.
+over, under: the nearest level that stands above and below the last close, with all its names. A running session's high and low are not
+levels yet. session: the one open at the last candle. did: what the candles since the last stop did to the levels said then, in time's
+order: HOW is touched, wick or closed. NAMES as the chart has them: P4HH, P4HL, PDH, PDL, PWH, PWL, "Asia high", "New York PM low".
+The chart stops when a candle reaches a price the READER named, or after twelve candles, never because of what the code knows. The script
+answers every close from the candles up to it. The judge reads the raw minutes alone (levels-check.js), with today's clock rule, for a
+blind day stands in an old year."""
+
+import json
+import os
+import random
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import played as R  # noqa: E402
+import train as T  # noqa: E402
+
+G, B, P, MIN = T.G, T.B, T.P, T.MIN
+TFS, CHART, DONE = T.TFS, "levels-chart.json", "levels-played.jsonl"
+MOST, LONG, PACE = (
+    12,
+    5,
+    0.45,
+)  # candles between two stops, stops of one chart, seconds a candle stands
+WORDS = {"touched": "touched {n} to the tick", "wick": "went past {n} and closed back", "closed": "closed past {n}"}  # fmt: skip
+SPAN = {
+    "5m": 9,
+    "15m": 12,
+    "1h": 20,
+    "4h": 40,
+    "1d": 60,
+}  # days of minutes the judge reads
+
+
+def bars(day, tf, moment):
+    """What the script reads: its timeframe and those the levels come from."""
+    w = {"id": day, "moment": moment}
+    return {k: [c[:5] for c in G.bars_at(w, k, 1000 if k == tf else 80)] for k in dict.fromkeys((tf, "1h", "4h", "1d", "1w"))}  # fmt: skip
+
+
+def readings(day, tf, moments):
+    """The script and the judge at each close, both cut at it."""
+    b = bars(day, tf, moments[-1])
+    raw = T.minutes(day, moments[-1] - SPAN[tf] * 1440 * MIN, moments[-1])
+    got = json.loads(G.ask_node({"tf": tf, "moments": moments, "bars": b, "minutes": [c[:5] for c in raw]}, os.path.join("..", "lab", "levels-ask.js")))  # fmt: skip
+    return got["script"], got["judge"]
+
+
+def want(read, did):
+    near = lambda x: [x["p"], sorted(x["names"])] if x else None  # noqa: E731
+    return {"over": near(read["over"]), "under": near(read["under"]), "session": read["session"], "did": did}  # fmt: skip
+
+
+def judge(truth, said, room):
+    """What is wrong in an answer. room: how far a price by eye may be off."""
+    out = []
+    for k in ("over", "under"):
+        a, b = truth[k], said.get(k)
+        if (a is None) != (b is None) or (a and (abs(a[0] - b[0]) > room + 1e-9 or a[1] != sorted(b[1]))):  # fmt: skip
+            out.append(k)
+    if truth["session"] != said.get("session"):
+        out.append("session")
+    if truth["did"] != [list(x) for x in said.get("did") or []]:
+        out.append("did")
+    return out
+
+
+def met(before, cs):
+    """What each candle did to the two levels said at the stop before: [name, how], and the candle of each."""
+    out, at = [], []
+    for c in cs:
+        for side, k, s in (("over", 2, 1), ("under", 3, -1)):
+            x = before[side]
+            if x and c[k] * s >= x["p"] * s:
+                how = "touched" if c[k] == x["p"] else "closed" if c[4] * s > x["p"] * s else "wick"  # fmt: skip
+                for name in sorted(x["names"]):
+                    out.append([name, how])
+                at.append((c, side, x, how))
+    return out, at
+
+
+def stop_at(cs, over, under):
+    for n, c in enumerate(cs[:MOST], 1):
+        if (over is not None and c[2] >= over) or (under is not None and c[3] <= under):
+            return n
+    return min(MOST, len(cs))
+
+
+def light_of(name):
+    """How the flashlight finds a level by its name."""
+    if name.startswith("P"):
+        return {"on": "level", "name": name}
+    who, side = name.rsplit(" ", 1)
+    return {"on": "session", "name": who, "side": side}
+
+
+def ends(name):
+    """What ends a level, for who listens."""
+    if name.startswith("P"):
+        return f"stays until the next {dict(P4='4H candle', PD='day', PW='week')[name[:2]]}"  # fmt: skip
+    return "ends at the first touch"
+
+
+def say_near(read, side):
+    x = read[side]
+    if not x:
+        return f"No level {side} price."
+    return f"{side.capitalize()} price: {' and '.join(sorted(x['names']))} {x['p']:.2f}, {ends(sorted(x['names'])[0])}."  # fmt: skip
+
+
+def words(read):
+    open_ = f"{read['session']} is open." if read["session"] else ""
+    return " ".join(x for x in (say_near(read, "over"), say_near(read, "under"), open_) if x)  # fmt: skip
+
+
+def show(w, read):
+    """Both levels in the light, each read back from the chart: the price and the name it shows."""
+    on, bad = [], []
+    for side in ("over", "under"):
+        x = read[side]
+        if x:
+            on.append((light_of(sorted(x["names"])[0]), x))
+    if not on:
+        G.tell(w, words(read))
+        return bad
+    got = T.seen(w, [g for g, _ in on], words(read))
+    for (g, x), told in zip(on, got, strict=True):
+        if abs(told.get("price", 1e9) - x["p"]) > 1e-6 or told.get("word") not in x["names"]:  # fmt: skip
+            bad.append(f"Nexus shows {told.get('word')} {told.get('price')}, it was {x}")  # fmt: skip
+    return bad
+
+
+def tell(w, tf, was, now, cs, off):
+    """The stretch just played: the candle that met a level, then what stands now."""
+    bad = []
+    _, at = met(was, cs) if was else ([], [])
+    for c, side, x, how in at[
+        -2:
+    ]:  # the stop is the first meeting, one candle can take both sides
+        name = sorted(x["names"])[0]
+        named = " and ".join(sorted(x["names"]))
+        stays = name.startswith("P")
+        part = None if how == "closed" else "high" if side == "over" else "low"
+        line = f"This candle {WORDS[how].format(n=named)}. " + ("The level stays." if stays else "Its line ends here.")  # fmt: skip
+        T.seen(w, [{"on": "candle", "t": c[0], **({"part": part} if part else {})}], line)  # fmt: skip
+        if not stays:
+            told = T.seen(w, [light_of(name)], line)[0]
+            if told.get("end") != c[0]:
+                bad.append(f"the line of {name} ends at {told.get('end')}, it was {c[0]}")  # fmt: skip
+    if off:
+        G.tell(w, f"I missed {off}. " + words(now))
+    return bad
+
+
+def lines_of(reads, cs, step):
+    """The situations of the plan these closes held, by the judge."""
+    out = set()
+    for a, b, c in zip(reads, reads[1:], cs, strict=False):
+        for side in ("over", "under"):
+            x = a[side]
+            if x and len(x["names"]) > 1:
+                out.add("two names at one price")
+        for _, side, x, how in met(a, [c])[1]:
+            out.add(f"{'a period level' if x['names'][0].startswith('P') else 'a session line'} {how} {side}")  # fmt: skip
+        if a["session"] != b["session"]:
+            out.add(f"{b['session']} opens" if b["session"] else f"{a['session']} is over")  # fmt: skip
+        for p, name in (("P4", "a new 4H"), ("PD", "a new day"), ("PW", "a new week")):
+            row = lambda r: [x for x in r["list"] if x[0].startswith(p)]  # noqa: B023, E731
+            if row(a) != row(b):
+                out.add(name)
+        if b["running"] and a["running"] and b["running"] != a["running"]:
+            out.add("a running session moves its high or low")
+        if b["session"] is None:
+            out.add("no session open")
+    if any(b[0] - a[0] > step for a, b in zip(cs, cs[1:], strict=False)):
+        out.add("missing candles")
+    return sorted(out)
+
+
+def done():
+    try:
+        with open(T.path(DONE), encoding="utf-8") as f:
+            return [json.loads(x) for x in f]
+    except FileNotFoundError:
+        return []
+
+
+def candles(day, tf, now):
+    """The candles a reader needs: those of the last two days on a chart with sessions, the last sixty on the others. Above the timeframe the
+    4H, day and week candles as they stood, so every name can be found by reading."""
+    step = G.TF_MIN[tf] * MIN
+    many = {"5m": 340, "15m": 200, "1h": 60, "4h": 24, "1d": 24}[tf]
+    print(f"{tf}. Candle (its open, UTC), high, low, close:")
+    print(R.numbers(R.rows(day, tf, now - many * step, now)))
+
+
+def open_chart():
+    T.planned("levels")
+    r = T.kept(CHART)
+    if r and not r.get("end"):
+        print("The chart is still being played.")
+    elif r and r["tf"] != TFS[-1]:
+        tf = TFS[TFS.index(r["tf"]) + 1]
+        step = G.TF_MIN[tf] * MIN
+        r = {"id": r["id"], "tf": tf, "moment": -(-r["moment"] // step) * step, "stops": []}  # fmt: skip
+    else:
+        day = P.day("random", school=True)["id"]
+        r = {"id": day, "tf": TFS[0], "moment": B.start(B.one(day)) + random.SystemRandom().randrange(5 * 12, 20 * 12) * 5 * MIN, "stops": []}  # fmt: skip
+    T.kept(CHART, r)
+    w = {"id": r["id"], "moment": r["moment"], "start": B.start(B.one(r["id"]))}
+    P.save_skill(r["id"], [])
+    T.move(w, r)
+    n = len(done()) + 1
+    P.say(r["id"], f"Chart {n}, {G.NAMES.get(r['tf'], r['tf'].upper())}. I look for the nearest level over and under price.")  # fmt: skip
+    print(f"Chart {n}.", end=" ")
+    candles(r["id"], r["tf"], r["moment"])
+
+
+def misread(off, truth):
+    out = [say_near({k: truth[k] and {"p": truth[k][0], "names": truth[k][1]}}, k) for k in ("over", "under") if k in off]  # fmt: skip
+    return " ".join(out + [f"the {'open session' if k == 'session' else 'meeting'}" for k in ("session", "did") if k in off])  # fmt: skip
+
+
+def say(file):
+    r = T.kept(CHART)
+    if not r or r.get("end"):
+        raise SystemExit("No chart is open: open.")
+    with open(file, encoding="utf-8") as f:
+        said = json.load(f)
+    if r["stops"] and r["stops"][-1]["moment"] == r["moment"]:
+        said = r["stops"].pop()["said"]
+        print("Answered before: the first answer stands.")
+    day, tf, now, step = r["id"], r["tf"], r["moment"], G.TF_MIN[r["tf"]] * MIN
+    lack = [k for k in ("over", "under", "session", "did", "last") if k not in said]
+    if lack:
+        raise SystemExit(f"Say it whole first: {', '.join(lack)}.")
+    last = R.stamp(R.rows(day, tf, now - 1000 * step, now)[-1][0])
+    if said["last"] != last:
+        raise SystemExit(f"Read up to the newest candle first. The answer ends at {said['last']}.")  # fmt: skip
+    begun = r.get("begun", now)
+    cs = R.rows(day, tf, begun, now) if r["stops"] else []
+    script, truth = readings(day, tf, [begun, *(c[0] + step for c in cs)])
+    unit = T.average(day, tf, now)
+    right = want(truth[-1], met(truth[0], cs)[0])
+    got = want(script[-1], met(script[0], cs)[0])
+    off, off2 = judge(right, said, T.EYE * unit), judge(right, got, 0)
+    if script[-1]["list"] != truth[-1]["list"]:
+        off2.append("a level further off")
+    w = {"id": day, "moment": now, "start": B.start(B.one(day))}
+    one = {"moment": now, "said": said, "script": got, "truth": right, "eye_wrong": off, "script_wrong": off2, "lines": lines_of(truth, cs, step), "chart_wrong": []}  # fmt: skip
+    r["stops"].append(one)
+    T.kept(CHART, r)  # the verdict is kept before anybody reads it
+    print(f"Said: {'right' if not off else 'WRONG ' + ', '.join(f'{k} {said[k]}, it was {right[k]}' for k in off)}. Script: {'right' if not off2 else 'WRONG ' + str(off2)}.")  # fmt: skip
+    print("Seen: " + (", ".join(one["lines"]) or "nothing yet"))
+    over = (right["did"] and len(r["stops"]) > 2) or len(r["stops"]) > LONG
+    ahead = [] if over else R.rows(day, tf, now, now + 60 * step)
+    ahead = ahead[: stop_at(ahead, *(said[k] and said[k][0] for k in ("over", "under")))]  # fmt: skip
+    print("The chart is done." if over else f"Next {len(ahead)}:\n" + R.numbers(ahead), flush=True)  # fmt: skip
+    one["chart_wrong"] = tell(w, tf, script[0] if cs else None, script[-1], cs, misread(off, right))  # fmt: skip
+    one["chart_wrong"] += show(w, script[-1])
+    print(f"Nexus on the chart: {one['chart_wrong'] or 'the same'}.", flush=True)
+    if over:
+        r["end"] = True
+        T.kept(CHART, r)
+        eye, scr, bad = (any(x[k] for x in r["stops"]) for k in ("eye_wrong", "script_wrong", "chart_wrong"))  # fmt: skip
+        with open(T.path(DONE), "a", encoding="utf-8") as f:
+            f.write(json.dumps({**r, "eye": not eye, "script": not scr, "chart": not bad}) + "\n")  # fmt: skip
+        return
+    r["begun"], r["moment"] = now, ahead[-1][0] + step
+    G.light(w, [])
+    reads = readings(day, tf, [c[0] + step for c in ahead])[0]
+    told = script[-1]["session"]
+    P.say(day, words(script[-1]) + " I press play.")
+    for c, x in zip(ahead, reads, strict=True):
+        P.send_to(day, c[0] + step, tf)
+        G.shown({**w, "moment": c[0] + step})
+        if x["session"] != told:
+            P.say(day, f"{x['session']} opens. Its high and low move until it is over." if x["session"] else f"{told} is over. Its high and low are levels now.")  # fmt: skip
+            told = x["session"]
+        time.sleep(PACE)
+    T.kept(CHART, r)
+
+
+def score():
+    got = done()
+    last = got[-20:]
+    print(f"Played charts: {len(got)}. The last {len(last)}: eye {sum(x['eye'] for x in last)}, script {sum(x['script'] for x in last)}, Nexus as said {sum(x['chart'] for x in last)}, drawing faults {sum(bool(x.get('fault')) for x in last)}.")  # fmt: skip
+    seen = {}
+    for x in got:
+        for s in x["stops"]:
+            for k in s["lines"]:
+                seen[k] = seen.get(k, 0) + 1
+    for k in sorted(seen):
+        print(f"  {k}: {seen[k]}")
+
+
+if __name__ == "__main__":
+    T.desk()
+    do = sys.argv[1] if len(sys.argv) > 1 else ""
+    if do == "open":
+        open_chart()
+    elif do == "say":
+        say(sys.argv[2])
+    elif do == "score":
+        score()
+    else:
+        raise SystemExit(__doc__)

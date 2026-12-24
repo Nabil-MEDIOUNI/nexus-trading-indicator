@@ -1,0 +1,66 @@
+"""The played round of levels and sessions (lab/levels.py): what is said is judged, the chart never stops for what the code knows."""
+
+import os
+import sys
+import unittest
+
+import test_server  # noqa: F401  its paths, never the trader's data
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lab"))  # fmt: skip
+import levels  # noqa: E402
+
+NEAR = {"over": {"p": 101.0, "names": ["Asia high", "PDH"]}, "under": {"p": 99.0, "names": ["London low"]}}  # fmt: skip
+
+
+def c(o, h, l, x, t=0):  # noqa: E741
+    return [t, o, h, l, x]
+
+
+class Judging(unittest.TestCase):
+    TRUTH = {"over": [101.0, ["Asia high", "PDH"]], "under": None, "session": "London", "did": [["PDH", "wick"]]}  # fmt: skip
+
+    def test_a_right_answer_in_any_order_of_names(self):
+        said = {**self.TRUTH, "over": [101.0, ["PDH", "Asia high"]]}
+        self.assertEqual(levels.judge(self.TRUTH, said, 0), [])
+
+    def test_each_part_said_wrong_is_found(self):
+        for k, wrong in (("over", [101.2, ["Asia high", "PDH"]]), ("over", [101.0, ["PDH"]]), ("over", None), ("under", [98, ["PDL"]]), ("session", None), ("did", [["PDH", "touched"]]), ("did", [])):  # fmt: skip
+            self.assertEqual(levels.judge(self.TRUTH, {**self.TRUTH, k: wrong}, 0.05), [k], wrong)  # fmt: skip
+
+
+class Meeting(unittest.TestCase):
+    def test_touched_wick_and_closed_on_both_sides(self):
+        for candle, want in (
+            (c(100, 101.0, 100, 100.5), [["Asia high", "touched"], ["PDH", "touched"]]),
+            (c(100, 101.1, 100, 100.5), [["Asia high", "wick"], ["PDH", "wick"]]),
+            (c(100, 101.1, 100, 101.05), [["Asia high", "closed"], ["PDH", "closed"]]),
+            (c(100, 100.9, 98.9, 99.5), [["London low", "wick"]]),
+            (c(100, 100.99, 99.01, 100), []),
+        ):
+            self.assertEqual(levels.met(NEAR, [candle])[0], want)
+
+    def test_one_candle_can_take_both(self):
+        got = levels.met(NEAR, [c(100, 101.5, 98.5, 100)])[0]
+        self.assertEqual([x[0] for x in got], ["Asia high", "PDH", "London low"])
+
+    def test_the_chart_stops_at_what_the_reader_named_a_touch_is_enough(self):
+        cs = [c(100, 100.5, 99.5, 100), c(100, 101.0, 99.5, 100), c(100, 100, 100, 100)]  # fmt: skip
+        self.assertEqual(levels.stop_at(cs, 101.0, None), 2)
+        self.assertEqual(levels.stop_at(cs, None, None), 3)
+        self.assertEqual(levels.stop_at(cs * 9, 105, 90), levels.MOST)
+
+
+class Words(unittest.TestCase):
+    def test_a_period_stays_and_a_session_ends_at_a_touch(self):
+        self.assertEqual(levels.say_near(NEAR, "under"), "Under price: London low 99.00, ends at the first touch.")  # fmt: skip
+        self.assertIn("stays until the next day", levels.ends("PDH"))
+        self.assertIn("stays until the next 4H candle", levels.ends("P4HL"))
+        self.assertIn("stays until the next week", levels.ends("PWL"))
+
+    def test_the_light_finds_a_level_by_its_name(self):
+        self.assertEqual(levels.light_of("PDH"), {"on": "level", "name": "PDH"})
+        self.assertEqual(levels.light_of("New York PM low"), {"on": "session", "name": "New York PM", "side": "low"})  # fmt: skip
+
+
+if __name__ == "__main__":
+    unittest.main()
