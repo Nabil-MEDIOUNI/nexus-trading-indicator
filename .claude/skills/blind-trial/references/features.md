@@ -310,3 +310,12 @@ Written on 24 December 2026 before any count. `news`: the day of a planned rate 
 
 **Counted, 24 December, 05:23. Neither is a reason to stay out.** News days -0.098R on 373, other days -0.063R (t -0.4). The day before the jobs report -0.114R on 148,
 others -0.064R (t -0.3). A model's word on whether the news is good or bad is not tested by this: that needs the headlines of the past, each with its time.
+
+## His turn entered at its close, not on the way back
+
+Written on 24 December 2026 before any count (`reader_count.py FILE --now --card='{"rule":"his"}'`). The reason: a limit on the way back takes every losing turn, price comes back
+through it, and misses the winners that leave. Readers noted it in rounds 10, 11 and 13, and `docs/lab-facts.md` found it on other setups.
+
+- The same turns, stop and target, entered at the close that made the turn, where that still pays 1R. Two looks: his whole way, and every turn with no place or reason asked.
+- **The bar**, first half: 100 trades or more, above 0R a trade, better than random by t 2.5 by days. Then once on the second half: above 0R, t 1.65.
+- **Killed by** missing any of these. It is not how he enters (both his trades waited), so even a pass is told to him as a difference, never put in his name.
