@@ -41,9 +41,10 @@ test("a market upside down gives the same answers", () => {
   const over = (v) => 2048 - v;
   for (const { low, orders } of runs.slice(0, 8)) {
     const b = withVolume(low.map((c) => ({ ...c, open: over(c.open), high: over(c.low), low: over(c.high), close: over(c.close) })));
-    for (const { e, got } of orders) {
+    for (const { e } of orders) {
+      const got = F.reader(withVolume(low), e.dir, 0)(e); // the smallest gap is a part of the price, and the price is another one here
       const o = e.order, u = { ...e, dir: -e.dir, line: over(e.line), low: over(e.low), half: over(e.half), gapAt: e.gapAt === null ? null : over(e.gapAt), place: e.place && { ...e.place, lo: over(e.place.hi), hi: over(e.place.lo) }, order: { ...o, entry: over(o.entry) } };
-      assert.deepEqual(F.reader(b, -e.dir)(u), got);
+      assert.deepEqual(F.reader(b, -e.dir, 0)(u), got);
     }
   }
 });

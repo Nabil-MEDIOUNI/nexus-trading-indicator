@@ -2,7 +2,7 @@
 // find the entry and Sl/Tp", "know when to skip the day and when to take the trade". The list was written before any of it was
 // counted (lab/feature_count.py), so no question is there because it once looked good.
 //
-//   reader(bars, dir) -> (turn) -> { name: true | false }     turn: one of lab/his-way.js, dir its side
+//   reader(bars, dir) -> (turn) -> { name: true | false }     turn: one of lab/his-way.js, dir its side, gap: its smallest gap
 //   LIST              -> [[name, what it asks of a buy]]      a sell is asked the same on the market turned over
 // Only candles closed at the turn's t are read: later ones change no answer (lab/tests/features.test.js).
 "use strict";
@@ -54,7 +54,7 @@ function chopped(b) {
 
 const over = (b) => ({ ...b, open: -b.open, high: -b.low, low: -b.high, close: -b.close });
 
-function reader(given, dir) {
+function reader(given, dir, gap = W.HIS.gap) {
   const bars = dir === 1 ? given : Object.fromEntries(Object.entries(given).map(([tf, b]) => [tf, b.map(over)]));
   const low = bars["15m"], h1 = bars["1h"], lows1 = C.swings(h1, H, false), once = {};
   const kept = (name, make) => (once[name] ||= make());
@@ -68,7 +68,7 @@ function reader(given, dir) {
   const range = kept("range", () => C.atrs(bars["1d"])), size = kept("size", () => ({ "15m": C.atrs(low), "4h": C.atrs(bars["4h"]) }));
 
   // every turn the market made on this side, with its place: what a second one at the same place is asked against
-  const turns = () => kept("turns", () => W.turns({ bars, from: low[0].time, use: { place: false, reason: false } }).filter((e) => e.dir === 1 && e.place && e.place.tf === "4h"));
+  const turns = () => kept("turns", () => W.turns({ bars, from: low[0].time, use: { gap, place: false, reason: false } }).filter((e) => e.dir === 1 && e.place && e.place.tf === "4h"));
 
   return (turn) => {
     const s = dir, t = turn.t, price = (p) => s * p, at = price(turn.low), entry = price(turn.order.entry);
