@@ -62,7 +62,7 @@ Look at every three in a row from the newest back, both ways up and down: the fi
    Check every close against both edges as they stand by then: each wick of the pause moves them. The far edge starts at the far wick of the candle that came in, so the very next close can already end it.
 4. It counts once price went half an average candle (`ask` says how big) away from the near edge. The leaving
    candle's own wick counts, and the newest closed candle may be the one that leaves. A zone taller than 2.5 average candles is none.
-5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it and has itself gone its half candle. Look for tiny ones too: one candle and the next can be enough. Once over, it stays over.
+5. It is over when a wick goes through its far edge, or when a newer one (its leaving candle came later) lies wholly inside it and has itself gone its half candle. Look for tiny ones too: one candle and the next can be enough. Once over, it stays over, even when the newer zone breaks later.
 Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price, both from the last 200 closed candles.
 Many a miss was a nearer one not seen: go back from the newest candle, and ask at each strong close which pause it left. Price may stand inside. `null` when there is none.
 
@@ -112,6 +112,9 @@ Before you settle on a 1H place, go through every 1H close since its leaving can
 | 24 Dec, 01:25 | ema | 7 | 20 of 20 | 20 of 20 | **Passed**, but price between the two never came up |
 | 24 Dec, 01:33 | draw | 8 | | 19 of 20 | **Passed**. A tiny newer supply inside the drawn one not seen (1H). No C mark on a candle in any picture |
 | 24 Dec, 01:37 | topdown | 9 | 0 of 10 | 6 of 10 | Not passed. Daily, 4H and bias right 10 of 10. Three slips on small 1H zones, one on the 4H's average candle, which `ask` did not print. In 4 of 10 a target touched the place price stood in: left out from now on |
+| 24 Dec, 01:59 | topdown | 10 | 0 of 20 | 20 of 20 | **Passed** on 20 days. By eye the directions 15 and 17 of 20, the edges never: the numbers settle every place |
+
+**Step 4, top down, is passed.** What the reader found weak for trading, open for step 5: a target 0.04 away, one 0.21 tall, one 9 percent away, and no place on the side of the bias.
 
 **Step 2, drawing, is passed**: 15m 9, 1H 7, 4H 4 questions.
 

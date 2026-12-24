@@ -100,6 +100,9 @@ and on Fridays was tried too (TRIED.md, row 36) and failed on the second span of
 **Skip a chopping day** holds when the turns taken in chop earn less than the others with t minus 2.5 or lower on the first half, and then, asked once, with t minus 1.65 or lower on the second half with
 the turns in chop under 0. Anything else is a no, and the second half is not opened for it.
 
+**The result (24 December 2026, 01:59): no.** First half, 4,087 trades: in chop minus 0.007R on 1,156, the others minus 0.059R on 2,931, t plus 0.8. The sign is the other way round. The second half was not
+opened for it. So none of the reasons to stay out that were counted holds yet. The news and the day before the US jobs report are not counted.
+
 What this cannot say: how he chooses. He takes few of these turns. The count takes all of them.
 
 ## The lead: enter at the 4H close that breaks a 4H swing (23 December 2026, 23:33)
