@@ -1429,6 +1429,25 @@ class HisZones(unittest.TestCase):
             # the touch came before the replay's moment: it still counts
             self.assertEqual(playground.next_event({**w, "moment": 15 * 60000}, 10**9)[1], "holds")  # fmt: skip
 
+    def test_a_way_through_a_zone_comes_back_to_the_edge_it_broke(self):
+        # the trader, 24 Dec 2026: "the way you draw has to be flawless ... apply all improvements to any chart or condition"
+        legs = tool().way_legs
+        zone = {"lo": 95.01, "hi": 99.64, "side": "demand"}
+        down = [p for _, p in legs(99.98, 91.32, {**zone, "touched": False})]
+        self.assertEqual([down[0], down[1], down[-2], down[-1]], [99.98, 99.64, 95.01, 91.32])  # fmt: skip
+        self.assertLess(down[2], 95.01)
+        up = [p for _, p in legs(99.98, 105.77, {**zone, "touched": False})]
+        self.assertEqual(up[1], 99.64)
+        self.assertGreater(up[3], 99.64)
+        # from inside it: the step back of the way that holds stays out of it
+        self.assertGreaterEqual(legs(96, 101, {**zone, "touched": True})[-2][1], 99.64)
+        # a supply is the same turned over
+        over = {"lo": 100.36, "hi": 104.99, "side": "supply", "touched": False}
+        for (_, p), q in zip(legs(100.02, 108.68, over), down, strict=True):
+            self.assertAlmostEqual(p, 200 - q)
+        # without a zone: half of the first leg back
+        self.assertEqual([p for _, p in legs(100, 110)], [100, 106.2, 103.1, 110])
+
     def test_an_outline_across_a_box_goes(self):
         playground = tool()
         got = playground.picture_of(self.near())

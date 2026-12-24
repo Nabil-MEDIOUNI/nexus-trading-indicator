@@ -61,3 +61,6 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 15 | A no on the card written down as a doubt, and the order set anyway | 2 (round 3, one each) | Is any answer of lines 1 to 5 a no or unclear? Then there is no order | |
 | 16 | A small, slow turn against the 4H taken as control changed | 2 (round 3, both stopped) | Is it two average candles high? Did it leave fast? | The size: the script, 23 Dec |
 | 17 | A turn that was over used up its high, so the fresh one from there was not seen | 2 (the script, rounds 1 and 3) | | The script, 23 Dec |
+| 29 | "Price is at the zone" said while price was only near it (his picture, 24 Dec) | 1 (the script) | Is a candle in it, and did price stay by it since? | The script and `lab/ways.py`, 24 Dec |
+| 30 | A way that breaks a zone stepped back into the middle of it | every chart at a zone before 24 Dec (164 of 164 asked) | Does it come back to the edge it broke, the retest? And does the way that holds stay out of the zone? | The script and `lab/ways.py`, 24 Dec |
+| 31 | A drawing fixed for one chart only | before | Did `python cockpit/lab/ways.py` ask it on random charts, and does it fail on the old drawing? | `lab/ways.py`, 24 Dec |

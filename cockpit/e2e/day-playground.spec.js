@@ -282,6 +282,27 @@ test("a way that leaves the view keeps its name, at the edge it leaves by", asyn
   expect(hits).toBe(0);
 });
 
+test("a page opened again keeps the wide view Claude showed, its ways in it", async ({ page, app }) => {
+  const at = Date.now() - 60000, end = NINE; // shown a minute ago, before this page opened
+  fs.mkdirSync(path.join(app.dir, "playground", "drawings"), { recursive: true });
+  fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at, id: BLIND_ID, href: DAY, moment: end, tf: "15m", fit: 190 * 900000, zones: true }));
+  await page.goto(app.url + blindUrl(540).replace("/5m?", "/15m?")); // 09:00
+  const off = () => page.evaluate(() => { const c = ChartView.chart; if (!NexusPlay.loaded || !c || c.bars.length < 60 || c.state.full !== c.state.ready) return 999; const r = c.chart.timeScale().getVisibleLogicalRange(), v = c.lastView(190 * 900000, 0.4); return Math.max(Math.abs(r.from - v.from), Math.abs(r.to - v.to)); });
+  await expect.poll(off, { timeout: 9000 }).toBeLessThan(2); await page.waitForTimeout(700); expect(await off()).toBeLessThan(2);
+});
+
+// 24 Dec 2026, "the way you draw has to be flawless": a corner of A stood on the name P4HH
+test("a level's name steps past a way that crosses it", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && ChartView.chart.layer.labelLayout.some((l) => /^P(DH|DL|4HH|4HL|WH|WL)/.test(l.text)));
+  const at = await page.evaluate(() => { const c = ChartView.chart, l = c.layer.labelLayout.find((x) => /^P(DH|DL|4HH|4HL|WH|WL)/.test(x.text)), b = c.bars, step = b.at(-1).time - b.at(-2).time, gap = c.xOf(b.at(-1).time) - c.xOf(b.at(-2).time); return { text: l.text, now: c.moment(), step, n: Math.round(((l.left + l.right) / 2 - c.xOf(b.at(-1).time)) / gap), p: c.series.coordinateToPrice((l.top + l.bottom) / 2), last: b.at(-1).close, hi: c.series.coordinateToPrice((l.top + l.bottom) / 2 - 60) }; });
+  expect(at.n).toBeGreaterThan(4);
+  const dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [{ id: "skill-A", tool: "path", at: at.now, seen: at.now, locked: true, template: null, way: "A", style: { text: "A. up" }, points: [{ t: at.now, p: at.last }, { t: at.now + (at.n - 5) * at.step, p: at.hi }, { t: at.now + at.n * at.step, p: at.p }, { t: at.now + (at.n + 5) * at.step, p: at.hi }] }] }));
+  await page.waitForFunction(() => NexusPlay.still && !ChartView.tools.showing && ChartView.tools.list.some((d) => d.way && ChartView.tools.nameOf(d)));
+  const r = await page.evaluate(async (text) => { const c = ChartView.chart; c.layer.set(c.layer.items || []); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const l = c.layer.labelLayout.find((x) => x.text === text), d = ChartView.tools.list.find((x) => x.way), P = d.points.map((p) => ({ x: c.xFree(p.t, true), y: c.series.priceToCoordinate(p.p) })); let on = 0; for (let i = 1; i < P.length; i++) for (let k = 0; k <= 400; k++) { const x = P[i - 1].x + ((P[i].x - P[i - 1].x) * k) / 400, y = P[i - 1].y + ((P[i].y - P[i - 1].y) * k) / 400; if (x > l.left && x < l.right && y > l.top && y < l.bottom) on++; } return on; }, at.text);
+  expect(r).toBe(0);
+});
+
 test("a way's name pushed back by the Nexus table never lies on its own leg", async ({ page, app }) => {
   await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && document.getElementById("cvTable").offsetWidth > 50);
   // the way leaves the view by the top, a little left of the table

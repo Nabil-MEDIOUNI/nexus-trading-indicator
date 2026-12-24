@@ -922,8 +922,19 @@ const DrawTools = (function () {
       return d.tool === "note" ? P.slice(0, 1) : P;
     }
 
-    // the room the positions and the letters of selected candles take: the Nexus names are drawn first and stand clear of it
-    nc.taken = () => inPane("main", () => onPane().filter((d) => shownNow(d) && paneOf(d) === "main").map((d) => {
+    // the room the positions, the letters of selected candles and the ways (A, B) take: the Nexus names are drawn first and stand clear
+    // of it. A way is a row of small boxes along its legs, for the names of the levels only (`way`)
+    const legBoxes = (d) => {
+      const P = pixelsOf(d), out = [];
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i]; if ([a.x, a.y, b.x, b.y].some((v) => v == null || !Number.isFinite(v))) continue;
+        const n = Math.min(80, Math.ceil(Math.abs(b.y - a.y) / 8) || 1);
+        for (let k = 0; k < n; k++) { const y = (m) => a.y + ((b.y - a.y) * m) / n, x = (m) => a.x + ((b.x - a.x) * m) / n; out.push({ x1: x(k) - 2, x2: x(k + 1) + 2, y1: Math.min(y(k), y(k + 1)) - 2, y2: Math.max(y(k), y(k + 1)) + 2, way: true }); }
+      }
+      return out;
+    };
+    nc.taken = () => inPane("main", () => onPane().filter((d) => shownNow(d) && paneOf(d) === "main").flatMap((d) => {
+      if (d.way) return legBoxes(d);
       if (isPosition(d) && d.points.length > 2) {
         const x1 = xAt(d.points[0].t), x2 = xAt(positionLook(d).end), ys = d.points.slice(0, 3).map((p) => ser().priceToCoordinate(p.p));
         return [x1, x2, ...ys].some((v) => v == null) ? null : { x1, x2, y1: Math.min(...ys), y2: Math.max(...ys) };

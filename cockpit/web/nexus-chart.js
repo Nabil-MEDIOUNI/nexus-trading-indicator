@@ -167,6 +167,7 @@
           // a level's name goes past a position that covers it, its line with it. A swing's name goes over or under a letter
           // (the trader, 24 Dec 2026: "nothing overlap the other in any capacity")
           for (const b of taken) {
+            if (b.way && !right) continue;
             if (left >= b.x2 || left + w <= b.x1 || top >= b.y2 || top + h <= b.y1) continue;
             if (!right) { if (b.y2 - b.y1 < 40) top = it.above ? b.y1 - h - 2 : b.y2 + 2; else if (x0 <= b.x1 + w) left = b.x1 - w - 3; continue; }
             const to = b.x2 + 6; if (to + w > W / hr) continue; // no room past it (a phone): it stays on its light backing, never on the candles

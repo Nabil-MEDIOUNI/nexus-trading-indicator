@@ -1427,9 +1427,28 @@ def touched(rows, zone, room):
     return False
 
 
+def way_legs(price, goal, held=None):
+    """The corners of a way, [(share of its time, price)], the same on every chart (lab/ways.py asks it on random ones). Price comes to
+    the zone first when it is only near it. A zone that holds: a leg away from it, half of it back, never into the zone again. A zone
+    that breaks: right through it, back to the edge it broke, the retest, and on (24 Dec 2026: B stepped back into the middle)."""
+    up = goal > price
+    s = 1 if up else -1
+    if not held:
+        return [(0, price), (0.4, price + 0.62 * (goal - price)), (0.62, price + 0.31 * (goal - price)), (1, goal)]  # fmt: skip
+    demand = held["side"] == "demand"
+    near_edge, far_edge = (held["hi"], held["lo"]) if demand else (held["lo"], held["hi"])  # fmt: skip
+    first = [] if held.get("touched", True) else [(0.1, near_edge)]
+    if up != demand and s * (goal - far_edge) > 0:  # through it
+        turn, back = far_edge + 0.55 * (goal - far_edge), far_edge
+    else:
+        base = near_edge if s * (near_edge - price) > 0 or first else price
+        turn, back = base + 0.62 * (goal - base), base + 0.31 * (goal - base)
+    return [(0, price), *first, (0.4, turn), (0.62, back), (1, goal)]
+
+
 def both_ways(w, near, price, tf, names=None):
-    """A and B, always both (the trader, 24 Dec 2026: "is there a bug now you only draw A without B?"): a leg out, half of it back, the
-    leg on to the zone's near edge, as long as price needs for it at the pace of the last candles. Where no zone stands in reach it
+    """A and B, always both (the trader, 24 Dec 2026: "is there a bug now you only draw A without B?"): a leg out, a step back, the leg
+    on to the zone's near edge (way_legs), as long as price needs for it at the pace of the last candles. Where no zone stands in reach it
     says so. names: { way: (the goal it goes to, its words) } at a zone price came into."""
     keep(w, [d for d in on_day(w) if not d.get("way") or d.get("was")])
     goals = near["goals"]
@@ -1449,13 +1468,7 @@ def both_ways(w, near, price, tf, names=None):
             to += ", little room"
         # past the names Nexus writes at its lines (PDH, PDL), 25 candles after the last one: two names never on each other
         n = min(40, max(26, round(abs(far) / (0.45 * near["m15"]) * 15 / TF_MIN[tf])))
-        turn = price + 0.62 * far
-        legs = ((0, price), (0.4, turn), (0.62, turn - 0.5 * 0.62 * far), (1, g["p"]))
-        if held and not held.get(
-            "touched", True
-        ):  # first price comes to the zone, then it holds or breaks
-            edge = held["hi"] if held["side"] == "demand" else held["lo"]
-            legs = (legs[0], (0.1, edge), *legs[1:])
+        legs = way_legs(price, g["p"], held)
         pts = [{"t": w["moment"] + round(k * n) * step, "p": p} for k, p in legs]
         d = made("path", pts, w["moment"], f"{name}. {words}, {to}", seen=w["moment"], way=name, h4=near["h4"], held=held, goal=box and {**box, "side": side})  # fmt: skip
         d["style"].update(color=WAY, width=2, dash=0)

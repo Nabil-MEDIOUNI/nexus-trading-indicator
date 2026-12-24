@@ -117,7 +117,7 @@
   function viewOf(c, go, list) {
     const v = c.lastView(go.fit, 0.4), end = c.bars.at(-1); if (!v || !go.zones) return { ...v, auto: true };
     let lo = Infinity, hi = -Infinity; for (const b of c.bars) if (b.time >= end.time - go.fit) { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); }
-    const most = (hi - lo) * 1.6, tf = go.tf, held = (d) => (d.vis || {})[tf] !== false && ((d.zone || d.way) && !(d.at > go.moment) || (["long", "short"].includes(d.tool) && d.at <= go.moment && d.at > go.moment - go.fit));
+    const most = (hi - lo) * 1.7, tf = go.tf, held = (d) => (d.vis || {})[tf] !== false && ((d.zone || d.way) && !(d.at > go.moment) || (["long", "short"].includes(d.tool) && d.at <= go.moment && d.at > go.moment - go.fit));
     const grown = (d) => { const p = d.points.slice(0, 3).map((q) => q.p); return [Math.min(lo, ...p), Math.max(hi, ...p)]; };
     let left = list.filter(held);
     while (left.length) {
@@ -154,6 +154,13 @@
   }
 
   // what the desk holds now, shown: the way there first, then the drawings with their words, then the desk hears that it stands
+  // a page opened again at the moment and timeframe Claude showed keeps that view, wide, its ways in it (24 Dec 2026: a reload cut A and B off)
+  let fresh = true;
+  async function sameView(go, list) {
+    const c = typeof ChartView !== "undefined" && ChartView.chart; if (!c || !go || go.id !== ID || !go.fit || go.at > followed || go.tf !== ChartView.view.tf) return;
+    for (let i = 0; i < 160 && (c.state.full !== `${ChartView.view.coin}|${go.tf}` || !c.replay.on || c.moment() !== c.bars.at(-1).time + c.tfMs()); i++) await pause(50); // its replay stands and its history is in: before that the slots still move
+    if (hand === 0 && c.moment() === go.moment) await c.camera.to(viewOf(c, go, list), 0);
+  }
   async function run() {
     if (moving) return;
     moving = true;
@@ -162,6 +169,7 @@
         const j = want; want = null; const list = j.skill || [], seen = json(list);
         try {
           if (j.go && j.go.at > followed && typeof ChartView !== "undefined" && ChartView.chart) { going = true; try { await follow(j.go, list); } finally { going = false; } }
+          if (fresh) { fresh = false; await sameView(j.go, list); }
           if (!sending && seen !== skillSeen) { skillSeen = seen; skill = list; paintDrawings(true, true); }
           if (j.say && j.say.id === ID && j.say.at > opened) sayIt(j.say.text);
           const tools = ChartView.tools; for (let i = 0; i < 80 && tools && tools.showing && !document.hidden; i++) await pause(50);
