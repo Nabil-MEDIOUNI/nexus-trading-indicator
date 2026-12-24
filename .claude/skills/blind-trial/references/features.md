@@ -244,3 +244,12 @@ reads an entry, it is no filter in the script.
 
 **The script since 04:50** (his Thursday read as he did, no second zone behind the stop): -0.106R a trade on 1,297, random -0.039R, better by -0.066R (t -1.4).
 Before: -0.095R on 1,252. Changed because his own trade says so, not for the money, and no edge either way.
+
+## The break after a failed turn (`cockpit/lab/failed.js`)
+
+Written on 24 December 2026 before any count. The prompter's third idea, and the B of a place: a 15m turn closed at a 4H zone, then a 15m candle closes through its
+far edge. Who loses: those who took the turn. The entry is that close, the stop behind the whole zone, the target before the next 4H zone, 1R or more.
+
+- **The bar**, first half: 100 trades or more, above 0R a trade, better than random entries by t 2.5 counted by days, and better than the breaks no turn came
+  before. What passes is read once on the second half: above 0R and t 1.65.
+- **Killed by** missing any of these. Nearest known: every break at once, +0.180R on 529, the best of over twenty looks.
