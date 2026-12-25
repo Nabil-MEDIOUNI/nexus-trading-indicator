@@ -191,6 +191,11 @@ class Dealing(unittest.TestCase):
         self.assertEqual(levels.D.rare_day([monday + k * day for k in (1, 1, 2, 2, 3, 3, 4, 4)], lambda: next(deals), lambda k: monday + k * day), 2)  # fmt: skip
         deals = iter([2, 1, 0, 3])
         self.assertEqual(levels.D.rare_day([monday + k * day for k in (1, 1, 2, 2, 3, 3, 4)], lambda: next(deals), lambda k: monday + k * day), 0)  # fmt: skip
+        # a day dealt before and never opened comes first, and nothing new is dealt for it (25 Dec 2026: the calm days ran out)
+        never = lambda: self.fail("a new day was dealt")  # noqa: E731
+        held = [monday + k * day for k in (1, 1, 2, 2, 3, 3, 4)]
+        self.assertEqual(levels.D.rare_day(held, never, lambda k: monday + k * day, spare=[1, 0, 2]), 0)  # fmt: skip
+        self.assertIn(levels.D.rare_day(held, never, lambda k: monday + k * day, spare=[1, 2]), (1, 2))  # fmt: skip
 
     def test_the_turns_are_asked_at_once_and_are_the_same_one_by_one(self):
         ts = [1029362100000 + 300000 * k for k in range(-60, 60)]

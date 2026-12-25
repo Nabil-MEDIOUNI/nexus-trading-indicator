@@ -154,8 +154,54 @@ def _dealable(coin, dates):
     return [d for d in dates if first <= d <= last] if first else []
 
 
-def day(go="random", day_id=None, school=False):
-    """The day asked: a random one of every market, or the same unnamed market's previous or next day."""
+def _away(r, rows, near):
+    """No row of the same market stands within so many days of this one."""
+    ord_of = lambda x: datetime.date.fromisoformat(x["date"]).toordinal()  # noqa: E731
+    return not any(x["coin"] == r["coin"] and abs(ord_of(x) - ord_of(r)) <= near for x in rows)  # fmt: skip
+
+
+def unopened(played=()):
+    """The ids of the calm days dealt that no page ever showed (it would hold their drawings). A round that looks for a rare weekday deals
+    more than it opens, and the days it passed over were lost: 30 of 422 (25 Dec 2026)."""
+    rows = blind_days.rows()
+    had = [rows[x] for x in played if x in rows]
+    return [
+        k
+        for k, r in rows.items()
+        if r.get("stretch")
+        and not os.path.exists(_file(k, "skill"))
+        and not os.path.exists(_file(k, "mine"))
+        and _away(r, had, SCHOOL_NEAR)
+    ]
+
+
+def _again(p, named, played):
+    """A calm day shown before, for a round that has not had it: under a new id and the other way up, the one shown least first. The calm days
+    ran out on 25 Dec 2026 with seven concepts to train, and a wilder day is one Claude may name. played: the ids of the round's own days,
+    none of them or of the days around them comes back to it. A day near one he played himself never does."""
+    rows, had = list(blind_days.rows().values()), {}
+    mine = [r for r in rows if r.get("id") in set(played) or not r.get("stretch")]
+    for r in rows:
+        if r.get("stretch"):
+            had.setdefault((r["coin"], r["date"]), []).append(r)
+    free = [
+        k
+        for k, of in had.items()
+        if k[1] not in named
+        and k[1] in _dealable(k[0], p.get(k[0], []))
+        and _away(of[0], mine, NEAR)
+    ]
+    random.SystemRandom().shuffle(free)
+    for c, d in sorted(free, key=lambda k: len(had[k])):
+        r = blind_days.make(c, d, "school", school=True, way=-1 if had[(c, d)][-1]["stretch"] > 0 else 1)  # fmt: skip
+        if r:
+            return r
+    return None
+
+
+def day(go="random", day_id=None, school=False, played=()):
+    """The day asked: a random one of every market, or the same unnamed market's previous or next day. played: the days a training round
+    has had (_again)."""
     p, rnd = pool(), random.SystemRandom()
     if go == "random":
         named = _dates_named()
@@ -168,6 +214,9 @@ def day(go="random", day_id=None, school=False):
                     r = blind_days.make(c, d, "school" if school else "random", school=school, way=way)  # fmt: skip
                     if r:
                         return _answer(r)
+        r = _again(p, named, played) if school else None
+        if r:
+            return {**_answer(r), "again": True}
         if school and p:
             raise HttpError(409, "no_day", "No calm training day is left. Every one was shown.")  # fmt: skip
         raise HttpError(

@@ -312,7 +312,11 @@ def open_chart():
         tfs = [tf for tf in TFS if any(k[0] == tf for k in lack)] or TFS
         tf, same = D.next_tf(got, tfs)
         same = same and bool(r) and G.TF_MIN[tf] >= G.TF_MIN[r["tf"]]
-        day = r["id"] if same else P.day("random", school=True)["id"]
+        day = (
+            r["id"]
+            if same
+            else P.day("random", school=True, played={x["id"] for x in got})["id"]
+        )
         first = r["moment"] if same else B.start(B.one(day)) + 60 * MIN
         r = {"id": day, "tf": tf, "moment": pick(day, tf, first, lack), "stops": []}
     T.kept("structure-chart.json", r)

@@ -239,7 +239,11 @@ def open_chart():
         print("The chart is still being played.")
     else:
         tf, same = D.next_tf(done(), TFS)
-        day = r["id"] if r and same else P.day("random", school=True)["id"]
+        day = (
+            r["id"]
+            if r and same
+            else P.day("random", school=True, played={x["id"] for x in done()})["id"]
+        )
         first = r["moment"] if r and same else B.start(B.one(day)) + 60 * MIN
         r = {"id": day, "tf": tf, "moment": pick(day, tf, first, seen), "stops": []}
     T.kept(CHART, r)

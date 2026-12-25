@@ -78,4 +78,6 @@ count is met. But charts 23, 40, 44 and 48 had drawing faults that were mended a
 **Chart 68, 25 December 2026, 05:47: the twenty begin again.** My reading was right, the script and the judge were both wrong: one shared step kept
 New York AM's line alive after its first touch, because the stop came one candle late at a new 4H. The wrong candle was lit, a drawing fault. Now
 a kill zone's line lives only while each reading itself lists it, and a period's level that was closed past is met from its other side. All 238 stops
-were read again: in the exam only charts 29 and 68 change. Charts 49 to 67 were clean. The next twenty are 69 to 88.
+were read again: in the exam only charts 29 and 68 change. Charts 49 to 67 were clean. Chart 69 then
+showed the last chart's words on the way there, a drawing fault (mistakes, row 94), so the next twenty are 70 to 89. After chart 85 the calm days
+ran out: 78 dealt days had never been opened, and they come first now (row 95).

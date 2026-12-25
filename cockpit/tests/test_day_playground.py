@@ -414,7 +414,7 @@ class SchoolDay(base.ServerCase):
             asked.append((date, way))
             return {"id": "ab" * 5, "date": date, "shift": 0} if date == calm else None
 
-        def deal(rows, school=True):
+        def deal(rows, school=True, played=()):
             asked.clear()
             with (
                 unittest.mock.patch.object(day_playground, "MARKETS", ["BTC"]),
@@ -430,7 +430,7 @@ class SchoolDay(base.ServerCase):
                 ),  # fmt: skip
                 unittest.mock.patch.object(blind_days, "make", make),
             ):
-                return day_playground.day("random", school=school)
+                return day_playground.day("random", school=school, played=played)
 
         calm = "2024-03-29"  # one of thirty: twenty tries miss it one time in three
         for _ in range(12):
@@ -450,6 +450,39 @@ class SchoolDay(base.ServerCase):
         with self.assertRaises(no_day):
             deal([seen], school=False)
         self.assertTrue(all(w is None for _, w in asked), "his own days keep their distance")  # fmt: skip
+        # every calm day was shown: one of another concept comes back the other way up, never to the round that had it (25 Dec 2026)
+        shown = [{**seen, "id": "one", "date": calm}]
+        self.assertTrue(deal(shown, played=["other"])["again"])
+        self.assertEqual(asked[-1], (calm, -1))
+        for rows, played in (
+            (shown, ["one"]),  # this round had it
+            (shown + [{**seen, "id": "two", "date": "2024-04-05"}], ["two"]),
+            (shown + [{**seen, "id": "his", "stretch": None}], []),  # near his own
+        ):
+            with self.assertRaisesRegex(no_day, "No calm training day is left"):
+                deal(rows, played=played)
+        with self.assertRaises(no_day):
+            deal(shown, school=False)
+
+    def test_a_day_dealt_and_passed_over_is_kept_for_the_next_chart(self):
+        row = {"coin": "BTC", "date": "2024-03-20", "stretch": 2.0}
+        rows = {
+            "opened": row,
+            "spare": {**row, "date": "2024-06-20"},
+            "near": {**row, "date": "2024-03-25"},
+            "his": {**row, "date": "2024-08-20", "stretch": None},
+        }
+        with (
+            tempfile.TemporaryDirectory() as home,
+            unittest.mock.patch.object(day_playground.shared, "JOURNAL_DIR", home),
+            unittest.mock.patch.object(blind_days, "rows", lambda: rows),
+        ):
+            path = day_playground._file("opened", "skill")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("{}")
+            self.assertEqual(day_playground.unopened(), ["spare", "near"])
+            self.assertEqual(day_playground.unopened(["opened"]), ["spare"])
 
     def test_claude_may_look_at_a_school_day_and_at_no_other_blind_one(self):
         t = tool()

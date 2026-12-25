@@ -393,8 +393,8 @@ def open_chart():
             or CYCLE
         )
         tf, same = D.next_tf(got, cycle)
-        midnight = lambda d: B.start(B.one(d))  # noqa: E731
-        day = r["id"] if r and same else D.rare_day([midnight(d) for d in {x["id"] for x in got}], lambda: P.day("random", school=True)["id"], midnight)  # fmt: skip
+        midnight, had = lambda d: B.start(B.one(d)), {x["id"] for x in done()}  # noqa: E731
+        day = r["id"] if r and same else D.rare_day([midnight(d) for d in {x["id"] for x in got}], lambda: P.day("random", school=True, played=had)["id"], midnight, spare=P.unopened(had))  # fmt: skip
         first = r["moment"] if r and same else B.start(B.one(day)) + 60 * MIN
         r = {"id": day, "tf": tf, "moment": pick(day, tf, first, D.counted(got)), "stops": []}  # fmt: skip
     T.kept(CHART, r)

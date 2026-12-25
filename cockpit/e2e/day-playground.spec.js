@@ -193,6 +193,16 @@ test("no words on the way: the last chart's are gone before this one comes, and 
   const { late, moved } = await page.evaluate(() => ({ late: __late, moved: __moved })); expect(moved).toBeGreaterThan(10); expect(late).toBe(0);
 });
 
+test("words of another timeframe are gone on the way, when the new ones are already written", async ({ page, app }) => {
+  // 25 Dec 2026, chart 69 of the levels: the empty words, the way and the new words came within 5 ms, so the page never saw the empty ones
+  const t = told(app); await opened(page, app); const words = page.locator(".play-say"); t.say("Over price: P4HL 97.96."); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });
+  await page.evaluate(() => { const from = ChartView.chart.moment(); window.__late = 0; window.__moved = 0; const look = () => { if (ChartView.chart.moment() !== from) { __moved++; const w = document.querySelector(".play-say.on"); if (w && w.textContent.startsWith("Over price")) __late++; } requestAnimationFrame(look); }; look(); });
+  const other = (await page.evaluate(() => ChartView.view.tf)) === "15m" ? "5m" : "15m";
+  t.go({ moment: NINE, tf: other, fit: 100 * 900000 }); t.say("Chart 69. I look for the nearest level.");
+  await expect(words).toHaveText("Chart 69. I look for the nearest level.", { timeout: 15000 });
+  const { late, moved } = await page.evaluate(() => ({ late: __late, moved: __moved })); expect(moved).toBeGreaterThan(5); expect(late).toBe(0);
+});
+
 test("the words stand under the candles, and go when he moves the replay himself", async ({ page, app }) => {
   const t = told(app); await opened(page, app); await page.waitForTimeout(50);
   t.say("The 4H supply is near."); const words = page.locator(".play-say"); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });

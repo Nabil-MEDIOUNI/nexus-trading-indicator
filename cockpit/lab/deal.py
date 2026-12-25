@@ -29,12 +29,20 @@ def weekday(start):
     return time.gmtime(start / 1000 + 43200).tm_wday
 
 
-def rare_day(seen, deal, start, tries=4):
-    """A day of a weekday the charts hold least. seen: the starts of the days played so far. deal() gives a day, start(day) its midnight."""
+def rare_day(seen, deal, start, tries=4, spare=()):
+    """A day of a weekday the charts hold least. seen: the starts of the days played so far. deal() gives a day, start(day) its midnight.
+    spare: the days dealt before and never opened. They come first, and one passed over here is one of them the next time."""
     n = [sum(weekday(s) == w for s in seen) for w in range(5)]
+    rare = lambda day: n[weekday(start(day))] <= sorted(n)[1]  # noqa: E731
+    spare = random.SystemRandom().sample(list(spare), len(spare))
+    for day in spare:
+        if rare(day):
+            return day
+    if spare:
+        return spare[0]
     for _ in range(tries):
         day = deal()
-        if n[weekday(start(day))] <= sorted(n)[1]:
+        if rare(day):
             break
     return day
 

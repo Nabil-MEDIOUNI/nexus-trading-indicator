@@ -192,6 +192,8 @@
         const j = want; want = null; const list = j.skill || [], seen = json(list);
         try {
           if (j.say && j.say.id === ID && !j.say.text) unsay(); // before the way there: the last chart's words stood under the next one while it came (25 Dec 2026)
+          // the desk's empty words can be written over before this page looks (25 Dec 2026, chart 69 of the levels): words of another timeframe go too, but the ones it says now
+          if (j.go && j.go.id === ID && j.go.at > followed && typeof ChartView !== "undefined" && j.go.tf !== ChartView.view.tf && !(j.say && j.say.id === ID && words && words.textContent === say(j.say.text))) unsay();
           if (j.go && j.go.at > followed && typeof ChartView !== "undefined" && ChartView.chart) { going = true; try { await follow(j.go, list); } finally { going = false; } }
           if (fresh) { fresh = false; await sameView(j.go, list); }
           if (!sending && seen !== skillSeen) { skillSeen = seen; skill = list; paintDrawings(true, true); }
