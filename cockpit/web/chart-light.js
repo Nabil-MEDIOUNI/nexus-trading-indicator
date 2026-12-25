@@ -422,7 +422,9 @@
         const got = list.map((g) => ({ g, f: late && g.on === "table" ? { missing: "The Nexus table is still on its way." } : find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
         if (!good.length) { self.off(); return told; }
         const at = step.clear, e = el.getBoundingClientRect(); await reach(good, at && { x1: at.left - e.left, x2: at.right - e.left, y1: at.top - e.top }, () => mine === going); if (mine !== going) return told;
-        for (const x of good) { const b = shape(x.f), a = b && wrap(b), P = pane(); if (x.f.kind !== "dom" && x.f.kind !== "price" && (!a || a.x2 < P.x1 || a.x1 > P.x2 || a.y2 < P.y1 || a.y1 > P.y2)) told[got.indexOf(x)] = { on: x.g.on, missing: "That lies outside the view." }; }
+        // where a thing stands is known once a frame was painted: on a screen that rests nobody can say it lies outside (26 Dec 2026)
+        const painted = await new Promise((ok) => { requestAnimationFrame(() => ok(true)); setTimeout(() => ok(false), 1000); }); if (mine !== going) return told;
+        if (painted) for (const x of good) { const b = shape(x.f), a = b && wrap(b), P = pane(); if (x.f.kind !== "dom" && x.f.kind !== "price" && (!a || a.x2 < P.x1 || a.x1 > P.x2 || a.y2 < P.y1 || a.y1 > P.y2)) told[got.indexOf(x)] = { on: x.g.on, missing: "That lies outside the view." }; }
         const was = lit.filter((x) => x.s).map((x) => wrap(x.s)).pop(); from = was ? { x: (was.x1 + was.x2) / 2, y: (was.y1 + was.y2) / 2 } : null;
         lit = good.map((x) => ({ f: x.f, tag: x.g.tag != null ? String(x.g.tag).slice(0, 60) : x.f.own && nameBox(x.f) ? "" : x.f.name })); want = DARK; sig = ""; t0 = performance.now(); if (done) { const d = done; done = null; d(); }
         const stands = new Promise((ok) => { done = ok; }); wake(); await Promise.race([stands, new Promise((ok) => setTimeout(ok, 6000))]); // a page behind another paints nothing

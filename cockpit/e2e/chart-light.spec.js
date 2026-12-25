@@ -40,7 +40,7 @@ test("the desk's words and light come together, the number is the chart's, and t
 
 test("on a screen that paints nothing the light still answers, out of view too", async ({ page }) => { // 26 Dec 2026: the show broke off on an idle laptop
   const got = await page.evaluate(async () => {
-    const c = ChartView.chart, n = c.bars.length; await c.camera.to({ from: n - 40, to: n + 10 }, 0); const far = c.bars[n - 90];
+    const c = ChartView.chart, n = c.bars.length; await c.camera.to({ from: n - 40, to: n + 10 }, 0); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const far = c.bars[n - 90];
     window.requestAnimationFrame = () => 0; const t0 = performance.now();
     const told = await Promise.race([c.light.show({ on: [{ on: "candle", t: far.time }] }), new Promise((ok) => setTimeout(() => ok("no answer"), 12000))]);
     const slid = await Promise.race([c.camera.to({ from: n - 60, to: n + 10 }, 450), new Promise((ok) => setTimeout(() => ok("no end"), 4000))]); // the glide has its own end
