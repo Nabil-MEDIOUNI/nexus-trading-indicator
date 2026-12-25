@@ -529,3 +529,22 @@ test("a replay whose chart reaches far past its moment never shows a candle afte
   expect(await page.evaluate(() => window.__late.slice(0, 5))).toEqual([]);
   expect(await page.evaluate(() => ChartView.chart.bars[ChartView.chart.bars.length - 1].time)).toBe(at - 300000);
 });
+
+test("several candles between two painted frames move the view as far as one a frame: the newest keeps its place", async ({ page }) => {
+  // 25 Dec 2026, the training at night: Chrome painted nothing while the screen was dark, only the last of the candles moved the
+  // view, and after a few stretches the newest candle stood under the Nexus table
+  const { fakeCoins } = require("./fake-coins");
+  await fakeCoins(page);
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z", at = ASOF - 10 * 86400000 - (ASOF % 300000);
+  await page.goto(`/chart/PEPE/5m?at=${iso(at)}&cut=${iso(at + 7 * 86400000)}`);
+  await page.waitForFunction((m) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.replay.state().moment === m && ChartView.chart.state.full, at, { timeout: 20000 });
+  await page.waitForTimeout(1000);
+  const seen = await page.evaluate(async () => {
+    const c = ChartView.chart, frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), gap = () => c.replayView().gap, out = [gap()];
+    for (let i = 0; i < 12; i++) c.replay.step(1); // no frame between them
+    out.push(gap()); await frame(); await frame(); out.push(gap());
+    c.replay.step(8); await frame(); await frame(); out.push(gap());
+    return out;
+  });
+  for (const g of seen) expect(Math.abs(g - seen[0]), JSON.stringify(seen)).toBeLessThan(0.6);
+});

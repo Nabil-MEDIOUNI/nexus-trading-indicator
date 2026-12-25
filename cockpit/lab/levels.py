@@ -15,12 +15,12 @@ blind day stands in an old year."""
 
 import json
 import os
-import random
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import deal as D  # noqa: E402
 import played as R  # noqa: E402
 import train as T  # noqa: E402
 
@@ -31,6 +31,40 @@ MOST, LONG, PACE = (
     5,
     0.45,
 )  # candles between two stops, stops of one chart, seconds a candle stands
+CYCLE = (
+    "5m",
+    "15m",
+    "1h",
+    "5m",
+    "15m",
+    "4h",
+    "5m",
+    "15m",
+    "1d",
+    "5m",
+    "15m",
+)  # kill zones stand on the 5m and 15m alone
+AHEAD, SPREAD = 40, {"5m": 330, "15m": 200, "1h": 110, "4h": 80, "1d": 60}
+ZONES = ("Asia", "London", "New York AM", "New York Lunch", "New York PM")
+# what has to happen live before the concept can be passed (the critic, 25 Dec 2026)
+NEED = {
+    "a session line taken over": 10,
+    "a session line taken under": 10,
+    "session touched over": 1,
+    "session touched under": 1,
+    **{f"{z} {w}": 2 for z in ZONES for w in ("opens", "ends", "taken")},
+    "midnight ends a kill zone's line": 5,
+    "a new 4H": 5,
+    "a new day": 5,
+    "a new week": 3,
+    "two names at one price": 5,
+    **{
+        f"{p} {how} {side}": 2
+        for p in ("P4", "PD")
+        for how in ("wick", "closed")
+        for side in ("over", "under")
+    },
+}
 WORDS = {"touched": "touched {n} {p:.2f} to the tick", "wick": "went {s} {n} {p:.2f} and closed back", "closed": "closed {s} {n} {p:.2f}"}  # fmt: skip
 SPAN = {
     "5m": 9,
@@ -161,19 +195,20 @@ def words(read):
 
 
 def show(w, read):
-    """Both levels in the light, each read back from the chart: the price and the name it shows."""
+    """Both levels in the light, each read back from the chart: its price under every name it has (the critic, 25 Dec 2026: of two names at
+    one price only the first was looked at)."""
     on, bad = [], []
     for side in ("over", "under"):
         x = read[side]
         if x:
-            on.append((light_of(sorted(x["names"])[0]), x))
+            on += [(light_of(n), n, x["p"]) for n in sorted(x["names"])]
     if not on:
         G.tell(w, words(read))
         return bad
-    got = T.seen(w, [g for g, _ in on], words(read))
-    for (g, x), told in zip(on, got, strict=True):
-        if abs(told.get("price", 1e9) - x["p"]) > 1e-6 or told.get("word") not in x["names"]:  # fmt: skip
-            bad.append(f"Nexus shows {told.get('word')} {told.get('price')}, it was {x}")  # fmt: skip
+    got = T.seen(w, [g for g, *_ in on], words(read))
+    for (_, name, p), told in zip(on, got, strict=True):
+        if abs(told.get("price", 1e9) - p) > 1e-6 or told.get("word") != name:
+            bad.append(f"Nexus shows {told.get('word')} {told.get('price')}, it was {name} {p}")  # fmt: skip
     return bad
 
 
@@ -197,29 +232,37 @@ def tell(w, tf, reads, cs, off, since):
     return bad
 
 
-def lines_of(reads, cs, step):
-    """The situations of the plan these closes held, by the judge."""
-    out = set()
+def happened(tf, reads, cs, since):
+    """What these closes held, by the judge, and only what the answer has to say (the critic, 25 Dec 2026: "seen" ticked meetings nobody was
+    asked about)."""
+    out = []
+    for _, side, x, how in met(reads, cs, since)[1]:
+        for n in x["names"]:
+            who = n[:2] if n.startswith("P") else "session"
+            out += [f"{who} {how} {side}", *([] if who != "session" else [f"a session line taken {side}", n.rsplit(" ", 1)[0] + " taken"])]  # fmt: skip
     for a, b, c in zip(reads, reads[1:], cs, strict=False):
-        for side in ("over", "under"):
-            x = a[side]
-            if x and len(x["names"]) > 1:
-                out.add("two names at one price")
-        for _, side, x, how in met([a, b], [c], c[0])[1]:
-            out.add(f"{'a period level' if x['names'][0].startswith('P') else 'a session line'} {how} {side}")  # fmt: skip
         if a["session"] != b["session"]:
-            out.add(f"{b['session']} opens" if b["session"] else f"{a['session']} is over")  # fmt: skip
-        for p, name in (("P4", "a new 4H"), ("PD", "a new day"), ("PW", "a new week")):
-            row = lambda r: [x for x in r["list"] if x[0].startswith(p)]  # noqa: B023, E731
-            if row(a) != row(b):
-                out.add(name)
-        if b["running"] and a["running"] and b["running"] != a["running"]:
-            out.add("a running session moves its high or low")
-        if b["session"] is None:
-            out.add("no session open")
-    if any(b[0] - a[0] > step for a, b in zip(cs, cs[1:], strict=False)):
-        out.add("missing candles")
-    return sorted(out)
+            out += [f"{x['session']} {w}" for x, w in ((a, "ends"), (b, "opens")) if x["session"]]  # fmt: skip
+        row = lambda r, p: [x for x in r["list"] if x[0].startswith(p)]  # noqa: E731
+        out += [name for p, name in (("P4", "a new 4H"), ("PD", "a new day"), ("PW", "a new week")) if row(a, p) != row(b, p)]  # fmt: skip
+        lived = [x for x in a["list"] if not x[0].startswith("P")]
+        if lived and day_of(c[0] + G.TF_MIN[tf] * MIN) != day_of(c[0]):
+            out.append("midnight ends a kill zone's line")
+    for side in ("over", "under"):
+        x = reads[-1][side]
+        out += ["two names at one price"] if x and len(x["names"]) > 1 else []
+        out += [f"nothing {side} price"] if not x else []
+    return out
+
+
+def edge(tf, t):
+    """Whether a period or a session changes at this very moment: what stood is over, and Nexus draws the new one with the next candle. A stop
+    never stands there, so what the next candle can meet and what the chart shows are the same."""
+    spans = {"1d": [7 * 1440]}.get(tf, [1440] if tf == "4h" else [240, 1440])
+    if any((t - (4 * 1440 * MIN if x == 7 * 1440 else 0)) % (x * MIN) == 0 for x in spans):  # fmt: skip
+        return True
+    clock = json.loads(G.ask_node({"zones": [t - 1, t]}, os.path.join("..", "lab", "levels-ask.js")))  # fmt: skip
+    return G.TF_MIN[tf] < 60 and (clock[0] != clock[1] or day_of(t - 1) != day_of(t))
 
 
 def done():
@@ -239,18 +282,29 @@ def candles(day, tf, now):
     print(R.numbers(R.rows(day, tf, now - many * step, now)))
 
 
+def pick(day, tf, first, seen):
+    """A moment on this day from first on (deal.py), never one where a period changes."""
+    step = G.TF_MIN[tf] * MIN
+    cs = R.rows(day, tf, first, first + (SPREAD[tf] + AHEAD) * step)
+    ms = [c[0] + step for c in cs]
+    if len(ms) <= AHEAD + 1:
+        return -(-first // step) * step
+    read, free = readings(day, tf, ms)[1], ms[: len(ms) - AHEAD]
+    held = [happened(tf, read[i : i + AHEAD], cs[i + 1 : i + AHEAD], m) for i, m in enumerate(free)]  # fmt: skip
+    ok = [(m, h) for m, h in zip(free, held, strict=True) if not edge(tf, m)]
+    return D.pick([m for m, _ in ok], [h for _, h in ok], {k for k, n in NEED.items() if seen.get(k, 0) < n})  # fmt: skip
+
+
 def open_chart():
     T.planned("levels")
-    r = T.kept(CHART)
+    r, got = T.kept(CHART), exam()
     if r and not r.get("end"):
         print("The chart is still being played.")
-    elif r and r["tf"] != TFS[-1]:
-        tf = TFS[TFS.index(r["tf"]) + 1]
-        step = G.TF_MIN[tf] * MIN
-        r = {"id": r["id"], "tf": tf, "moment": -(-r["moment"] // step) * step, "stops": []}  # fmt: skip
     else:
-        day = P.day("random", school=True)["id"]
-        r = {"id": day, "tf": TFS[0], "moment": B.start(B.one(day)) + random.SystemRandom().randrange(5 * 12, 20 * 12) * 5 * MIN, "stops": []}  # fmt: skip
+        tf, same = D.next_tf(got, CYCLE)
+        day = r["id"] if r and same else P.day("random", school=True)["id"]
+        first = r["moment"] if r and same else B.start(B.one(day)) + 60 * MIN
+        r = {"id": day, "tf": tf, "moment": pick(day, tf, first, D.counted(got)), "stops": []}  # fmt: skip
     T.kept(CHART, r)
     w = {"id": r["id"], "moment": r["moment"], "start": B.start(B.one(r["id"]))}
     P.save_skill(r["id"], [])
@@ -292,14 +346,17 @@ def say(file):
     if script[-1]["list"] != truth[-1]["list"]:
         off2.append("a level further off")
     w = {"id": day, "moment": now, "start": B.start(B.one(day))}
-    one = {"moment": now, "said": said, "script": got, "truth": right, "eye_wrong": off, "script_wrong": off2, "lines": lines_of(truth, cs, step), "chart_wrong": []}  # fmt: skip
+    one = {"moment": now, "said": said, "script": got, "truth": right, "eye_wrong": off, "script_wrong": off2, "happened": happened(tf, truth, cs, begun) if cs else [], "chart_wrong": []}  # fmt: skip
     r["stops"].append(one)
     T.kept(CHART, r)  # the verdict is kept before anybody reads it
     print(f"Said: {'right' if not off else 'WRONG ' + ', '.join(f'{k} {said[k]}, it was {right[k]}' for k in off)}. Script: {'right' if not off2 else 'WRONG ' + str(off2)}.")  # fmt: skip
-    print("Seen: " + (", ".join(one["lines"]) or "nothing yet"))
+    print("Happened: " + (", ".join(one["happened"]) or "nothing yet"))
     over = (right["did"] and len(r["stops"]) > 2) or len(r["stops"]) > LONG
     ahead = [] if over else R.rows(day, tf, now, now + 60 * step)
-    ahead = ahead[: stop_at(ahead, *(said[k] and said[k][0] for k in ("over", "under")))]  # fmt: skip
+    n = stop_at(ahead, *(said[k] and said[k][0] for k in ("over", "under")))
+    while n < len(ahead) and edge(tf, ahead[n - 1][0] + step):
+        n += 1
+    ahead = ahead[:n]
     print("The chart is done." if over else f"Next {len(ahead)}:\n" + R.numbers(ahead), flush=True)  # fmt: skip
     one["chart_wrong"] = tell(w, tf, script, cs, misread(off, right), begun)  # fmt: skip
     one["chart_wrong"] += show(w, script[-1])
@@ -326,17 +383,13 @@ def say(file):
     T.kept(CHART, r)
 
 
+def exam():
+    """The charts that count: from the one the critic's repairs began with."""
+    return [x for x in done() if x["stops"] and "happened" in x["stops"][0]]
+
+
 def score():
-    got = done()
-    last = got[-20:]
-    print(f"Played charts: {len(got)}. The last {len(last)}: eye {sum(x['eye'] for x in last)}, script {sum(x['script'] for x in last)}, Nexus as said {sum(x['chart'] for x in last)}, drawing faults {sum(bool(x.get('fault')) for x in last)}.")  # fmt: skip
-    seen = {}
-    for x in got:
-        for s in x["stops"]:
-            for k in s["lines"]:
-                seen[k] = seen.get(k, 0) + 1
-    for k in sorted(seen):
-        print(f"  {k}: {seen[k]}")
+    D.show(exam(), NEED)
 
 
 if __name__ == "__main__":

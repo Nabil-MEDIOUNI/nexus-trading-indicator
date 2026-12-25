@@ -178,7 +178,7 @@
   async function shine(step) {
     const light = ChartView.chart && ChartView.chart.light; if (!light) return null;
     for (let i = 0; i < 100 && ChartView.chart.state.full !== `${ChartView.view.coin}|${ChartView.view.tf}`; i++) await pause(50); // Nexus has drawn all it draws here
-    const on = step.on || [], got = on.map((g) => light.find(g)), word = (v) => (typeof v === "number" ? v.toFixed(2) : v == null ? "?" : String(v));
+    const on = step.on || []; await light.ready(on); const got = on.map((g) => light.find(g)), word = (v) => (typeof v === "number" ? v.toFixed(2) : v == null ? "?" : String(v));
     if (got.some((g) => g.missing)) { light.off(); unsay(); return on.map((g, i) => (got[i].missing ? { on: g.on, missing: got[i].missing } : { on: g.on, name: got[i].name })); } // one thing is not on this chart: no words of it either
     const line = step.say == null ? null : String(step.say).replace(/\{(\d)\.(\w+)\}/g, (all, n, k) => word(got[n - 1] && got[n - 1].facts && got[n - 1].facts[k])); if (line != null) sayIt(line);
     if (!on.length) { light.off(); return []; }

@@ -54,6 +54,19 @@ test("the light follows the chart when he drags it, takes no click of his, and g
   await show(page, [{ on: "ema" }]); await expect(page.locator(".cv-light")).toHaveCount(1); await page.keyboard.press("Escape"); await expect(page.locator(".cv-light")).toHaveCount(0);
 });
 
+test("the Nexus table is read once it is of the moment on the chart, never with the rows of the candle before", async ({ page, app }) => {
+  const got = await page.evaluate(async () => {
+    const el = document.getElementById("cvTable"), light = ChartView.chart.light, own = el.dataset.for, html = el.innerHTML; await light.show({ on: [{ on: "table", tf: "1h", col: "swing" }] });
+    const row = () => [...el.querySelectorAll("tr")].find((r) => r.cells[0].textContent.trim() === "1H").cells[2], was = row().textContent.trim(), old = was === "▲" ? "▼" : "▲", says = { "▲": "up", "▼": "down" };
+    row().textContent = old; el.dataset.for = own.replace(/\d+$/, "1"); setTimeout(() => { el.innerHTML = html; el.dataset.for = own; }, 500); // the rows of another moment, then its own
+    const [told] = await light.show({ on: [{ on: "table", tf: "1h", col: "swing" }] }); return { says: told.says, was: says[was] };
+  });
+  expect(got.was).toBeTruthy(); expect(got.says).toBe(got.was);
+  await page.evaluate(() => { const el = document.getElementById("cvTable"), own = el.dataset.for, html = el.innerHTML, cell = [...el.querySelectorAll("tr")].find((r) => r.cells[0].textContent.trim() === "1H").cells[2]; cell.textContent = cell.textContent.trim() === "▲" ? "▼" : "▲"; el.dataset.for = own.replace(/\d+$/, "1"); setTimeout(() => { el.innerHTML = html; el.dataset.for = own; }, 4000); });
+  write(app, "light", { on: [{ on: "table", tf: "1h" }], say: "The 1H swing is {1.swing}." });
+  await expect(page.locator(".play-say")).toHaveText(`The 1H swing is ${got.was}.`, { timeout: 9000 });
+});
+
 test("the light is out before the chart changes its timeframe, and a tour never leaves two canvases", async ({ page, app }) => {
   for (let i = 0; i < 8; i++) page.evaluate((k) => { ChartView.chart.light.show({ on: [{ on: "candle", back: k }] }); }, i); // asked again before the last one stands
   await show(page, [{ on: "candle", back: 3 }]); await expect(page.locator(".cv-light")).toHaveCount(1); expect(await page.evaluate(() => ChartView.chart.light.tags.length)).toBe(1);

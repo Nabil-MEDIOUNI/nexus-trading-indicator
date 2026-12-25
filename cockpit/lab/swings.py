@@ -186,7 +186,12 @@ def pick(day, tf, first, seen):
         return -(-first // step) * step
     ms = [c[0] + step for c in cs]
     read, free = readings(day, tf, ms)[1], ms[: len(ms) - AHEAD]
-    held = [happened(read[i : i + AHEAD], cs[i + 1 : i + AHEAD], m, ms[i + AHEAD - 1]) for i, m in enumerate(free)]  # fmt: skip
+    held = []
+    for i, m in enumerate(
+        free
+    ):  # what happens before the chart ends, at the second point that stands
+        n = next((k for k in range(1, AHEAD) if len(stood(read[i + k], m, ms[i + k])) > 1), AHEAD - 1)  # fmt: skip
+        held.append(happened(read[i : i + n + 1], cs[i + 1 : i + n + 1], m, ms[i + n]))
     return D.pick(free, held, {k for k, n in NEED.items() if seen.get(k, 0) < n})
 
 

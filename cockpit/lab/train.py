@@ -327,7 +327,7 @@ def move(w, s):
     G.shown(w)
 
 
-def seen(w, on, words, wait=20):
+def seen(w, on, words, wait=60):
     """The light's answer. A page still on its way to the day has not answered yet: waited for, never taken for a wrong chart (24 Dec 2026)."""
     end = time.time() + wait
     while (told := G.light(w, on, words)) is None:

@@ -245,6 +245,12 @@
       timeScale: { borderVisible: false, barSpacing: THEME.barSpacing, rightOffset: 10, timeVisible: true, secondsVisible: false, tickMarkFormatter: opts.blind ? blindTick : tickFormat },
       localization: { timeFormatter: opts.blind ? blindTime : timeFormat },
     });
+    // the view asked last counts from the moment it is asked. The library takes it only at the next painted frame and says the old one
+    // until then, so of several candles in one frame (a fast play, a dark screen) only the last moved the view, and the newest candle
+    // crept to the right, under the Nexus table (25 Dec 2026)
+    const axis = chart.timeScale(), setAxis = axis.setVisibleLogicalRange.bind(axis); let asked = null;
+    axis.setVisibleLogicalRange = (to) => { asked = { to, was: axis.getVisibleLogicalRange() }; setAxis(to); };
+    const viewAsked = () => { const r = axis.getVisibleLogicalRange(); if (asked && r && asked.was && r.from === asked.was.from && r.to === asked.was.to) return asked.to; asked = null; return r; };
     const series = chart.addSeries(LWC.CandlestickSeries, { upColor: THEME.up, downColor: THEME.down, borderUpColor: THEME.border, borderDownColor: THEME.border, wickUpColor: THEME.wick, wickDownColor: THEME.wick, priceLineVisible: true, lastValueVisible: true });
     // TradingView's built-in Volume as the trader has it (read through the MCP 2026-10-03): #26a69a up, #ef5350 down, 50 percent
     // transparent, colored by the candle's own open and close, average hidden, in the price pane on its own scale (bottom quarter)
@@ -336,11 +342,11 @@
     // a candle taken off (the backward play): the view moves back one slot exactly when a step forward from here would have
     // moved it on (followNew), so a step forward and a step back leave the view where it was
     function followBack() {
-      const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), lastL = base() + state.bars.length - 1;
+      const ts = axis, r = viewAsked(), lastL = base() + state.bars.length - 1;
       if (r && lastL >= r.from - 1 && lastL <= r.to - 1 + 0.5) ts.setVisibleLogicalRange({ from: r.from - 1, to: r.to - 1 });
     }
     function followNew() {
-      const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), lastL = base() + state.bars.length - 1;
+      const ts = axis, r = viewAsked(), lastL = base() + state.bars.length - 1;
       if (r && lastL - 1 >= r.from && lastL - 1 <= r.to + 0.5) ts.setVisibleLogicalRange({ from: r.from + 1, to: r.to + 1 });
       keepFuture();
     }
@@ -666,7 +672,7 @@
     };
     self.viewNow = () => viewNow();
     self.priceAuto = () => chart.priceScale("right").options().autoScale;
-    self.replayView = () => { const lr = chart.timeScale().getVisibleLogicalRange(); return rp.on && lr ? { width: lr.to - lr.from, gap: lr.to - (base() + rp.i) } : null; };
+    self.replayView = () => { const lr = viewAsked(); return rp.on && lr ? { width: lr.to - lr.from, gap: lr.to - (base() + rp.i) } : null; };
     function freeze() {
       const old = el.querySelector(".cv-freeze"); if (old) old.remove();
       if (coverEl) { const c = coverEl; coverEl = null; clearTimeout(coverTimer); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => c.remove()))); return; } // the cover is the picture: off with the new candles in place
@@ -1389,7 +1395,7 @@
     // to: { from, to } in candles of the chart, { lo, hi } in prices or auto. His hand on the chart ends it where it is
     const easeOf = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2);
     // a forming candle gave way to the full one, or grew: no new slot, so the view goes back the one it was moved on
-    const slotBack = () => { const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(); if (r) ts.setVisibleLogicalRange({ from: r.from - 1, to: r.to - 1 }); };
+    const slotBack = () => { const r = viewAsked(); if (r) axis.setVisibleLogicalRange({ from: r.from - 1, to: r.to - 1 }); };
     const cam = { raf: 0, done: null };
     const camEnd = (whole) => { cancelAnimationFrame(cam.raf); const d = cam.done; cam.done = null; if (d) d(whole); };
     for (const type of ["wheel", "pointerdown", "touchstart"]) el.addEventListener(type, () => camEnd(false), { capture: true, passive: true });

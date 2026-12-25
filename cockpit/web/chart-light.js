@@ -393,11 +393,19 @@
       // moved sideways the scale fits itself to other candles: what stood clear of the words may lie under them now (24 Dec 2026)
       if (goal.to != null && !twice) { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); if (live()) await reach(list, clear, live, true); }
     }
+    // the Nexus table comes a moment after the candles, and shows the rows of the moment before until then (25 Dec 2026: the light read the swing
+    // of the candle before). False: it did not come
+    async function tableHere(live) {
+      const el = document.getElementById("cvTable"), end = performance.now() + 6000, own = () => !el || !el.dataset.for || (el.dataset.stage === "full" && el.dataset.for.endsWith(`|${c.tf}|${c.moment && c.moment() != null ? c.moment() : "live"}`));
+      while (!own() && live() && performance.now() < end) await new Promise((ok) => setTimeout(ok, 40));
+      return own();
+    }
     const self = {
       get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.said || x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, frame: x.frame && { ...x.frame }, lit: x.s && { ...wrap(x.s) } })); },
       // the answer: what stands in the light, read from the chart, and what the chart does not show. Resolves once it stands
       async show(step) {
-        const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), got = list.map((g) => ({ g, f: find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
+        const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), late = list.some((g) => g.on === "table") && !(await tableHere(() => mine === going)); if (mine !== going) return [];
+        const got = list.map((g) => ({ g, f: late && g.on === "table" ? { missing: "The Nexus table is still on its way." } : find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
         if (!good.length) { self.off(); return told; }
         const at = step.clear, e = el.getBoundingClientRect(); await reach(good, at && { x1: at.left - e.left, x2: at.right - e.left, y1: at.top - e.top }, () => mine === going); if (mine !== going) return told;
         for (const x of good) { const b = shape(x.f), a = b && wrap(b), P = pane(); if (x.f.kind !== "dom" && x.f.kind !== "price" && (!a || a.x2 < P.x1 || a.x1 > P.x2 || a.y2 < P.y1 || a.y1 > P.y2)) told[got.indexOf(x)] = { on: x.g.on, missing: "That lies outside the view." }; }
@@ -408,6 +416,8 @@
       },
       off() { going++; lit = []; stood = null; want = 0; if (done) { const d = done; done = null; d(); } if (cv) wake(); },
       find: (g) => find(c, g, view()),
+      // before words are filled with what the table says
+      ready: (list) => (list.some((g) => g.on === "table") ? tableHere(() => true) : Promise.resolve(true)),
     };
     // his click on the chart or Escape puts the light out: he wants to look himself. A drag moves the chart, and the light goes with it
     let down = null; el.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; }, true);
