@@ -191,8 +191,24 @@ class Telling(unittest.TestCase):
     def test_the_very_next_candle_is_one_candle_later(self):
         """25 Dec 2026, chart 7: the next candle closed back, and the words said "a few candles later"."""
         back = c(0, 102, 99, 100)
-        self.assertIn("one candle later", taken.one_candle(back, [], [["PDH", "late", 101]], True)[1])  # fmt: skip
-        self.assertIn("a few candles later", taken.one_candle(back, [], [["PDH", "late", 101]])[1])  # fmt: skip
+
+        def say(ago):
+            return taken.one_candle(back, [], [["PDH", "late", 101]], ago, "15m")[1]
+
+        self.assertEqual(say([1]), "Swept: price is back under PDH, one candle later.")
+        self.assertEqual(
+            say([3]), "Swept late: price is back under PDH, 3 candles later."
+        )
+        # 26 Dec 2026, chart 16: 38 candles were called a few
+        self.assertEqual(say([38]), "Swept late: price is back under PDH, 9 hours and 30 minutes later.")  # fmt: skip
+        self.assertEqual(say([3, 38]), "Swept late: price is back under PDH.")
+
+    def test_how_late_comes_from_the_reader_for_its_own_side(self):
+        said = []
+        r = {**read(did=[("PDL", "late", 99), ("PDH", "late", 101), ("EQH", "late", 101)]), "ago": [1, 4, 4]}  # fmt: skip
+        with mock.patch.object(taken.T, "seen", lambda w, on, line: said.append(line) or [{}]):  # fmt: skip
+            taken.tell({}, "5m", [read(), r], [c(0, 102, 98, 100)], "")
+        self.assertEqual(said, ["Swept late: price is back under PDH and EQH, 4 candles later.", "Swept: price is back over PDL, one candle later."])  # fmt: skip
 
     def test_a_turn_is_shown_where_it_came_first(self):
         """His 236: one timeframe down, only for a turn that took a level, only when that one had turned too."""

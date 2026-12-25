@@ -2,6 +2,7 @@
 // (sweeps-check.js and turns-check.js, from the raw minutes, on today's clock rule: a blind day stands in an old year). One shape for both.
 //   stdin { tf, moments: [t], bars: { tf: [[t, o, h, l, c]] }, minutes: [[t, o, h, l, c]] }
 //   -> { script, judge, marks }   script and judge: one a moment { over, under, rest, did: [[name, how, price]], open: [[name, price]], turn, vees }
+//   ago: how many candles after it closed past each late level price came back
 //   turn.first: the first CHoCH the same way since its point, on the timeframe below (first.js). turn.took: each level swept with its price
 //   vees: the wicks closed back at this candle or the one before, read one timeframe down (vees.js, vees-check.js)
 "use strict";
@@ -9,7 +10,7 @@ const { TF } = require("./levels.js"), S = require("./sweeps.js"), N = require("
 const by = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]), names = (l) => l.map((x) => x.name).sort(), took = (l) => l.map((x) => [x.name, x.p]).sort(by);
 
 const side = (x) => (x === "high" ? "over" : "under");
-const row = (r, open, turn, vees) => ({ vees, over: r.over, under: r.under, rest: r.rest.map((x) => [x.name, x.p]).sort(by), did: [...r.met.map((x) => [x.name, x.how, x.p]), ...r.back.map((x) => [x.name, "late", x.p])], open: open.map((x) => [x.name, x.p]).sort(by), turn });
+const row = (r, open, turn, vees) => ({ vees, over: r.over, under: r.under, rest: r.rest.map((x) => [x.name, x.p]).sort(by), did: [...r.met.map((x) => [x.name, x.how, x.p]), ...r.back.map((x) => [x.name, "late", x.p])], ago: r.back.map((x) => x.candles), open: open.map((x) => [x.name, x.p]).sort(by), turn });
 function ask({ tf, moments, bars, minutes }) {
   const b = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 }))])), marks = M.events(b[tf], tf, ["equal"]);
   const walk = new Map(W.walk(minutes, tf, K.byRule).map((x) => [x.t + TF[tf], x])), turns = J.turns(minutes, tf, K.byRule), low = V.LOWER[tf], breaks = M.events(b[low], low, ["internal"]), vees = Q.vees(minutes, tf, K.byRule);

@@ -443,12 +443,27 @@ def lines(c, tf, taken_now):
     return [{"on": "path", "tag": f"{named(who)} {p:.2f}", "points": [{"t": c[0] - back, "p": p}, {"t": c[0], "p": p}]} for p, who in list(at.items())[:3]]  # fmt: skip
 
 
-def one_candle(c, met, late, next_one=False, tf="5m"):
+def back_words(ago, tf):
+    """How long price stood past a level before it came back. A count nobody can picture is told by the clock (26 Dec 2026, chart 16: 38 candles
+    were called a few). Levels closed past at different candles are told without one."""
+    if len(set(ago)) != 1:
+        return "Swept late", ""
+    n = ago[0]
+    if n == 1:
+        return "Swept", ", one candle later"
+    return (
+        "Swept late",
+        f", {n} candles later" if n <= 10 else f", {lasted(n, tf)} later",
+    )
+
+
+def one_candle(c, met, late, ago=(), tf="5m"):
     """What one candle did, in one short line, and what is lit: the candle and the levels. met: [name, how, p] of one side, the furthest first."""
     s = 1 if side_of((met or late)[0][0]) == "over" else -1
     names = lambda l: named(x[0] for x in l)  # noqa: E731, E741
     if not met:
-        return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, late)], f"Price is back {'under' if s == 1 else 'over'} {names(late)}: swept, {'one candle' if next_one else 'a few candles'} later."  # fmt: skip
+        how, when = back_words(ago, tf)
+        return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, late)], f"{how}: price is back {'under' if s == 1 else 'over'} {names(late)}{when}."  # fmt: skip
     how, p = met[0][1], met[0][2]
     same = [x for x in met if x[1] == how]
     way = "over" if s == 1 else "under"
@@ -625,13 +640,13 @@ def tell(w, tf, reads, cs, off):
     bad = []
     news = [(c, r) for r, c in zip(reads[1:], cs, strict=True) if r["did"]]
     for c, r in news[-3:]:
-        before = reads[next(k for k, x in enumerate(reads) if x is r) - 1]["did"]
+        after = iter(r.get("ago", []))
+        old = [(x[0], next(after, 0)) for x in r["did"] if x[1] == "late"]
         for side in ("over", "under"):
             mine = [x for x in r["did"] if side_of(x[0]) == side]
             met, late = [x for x in mine if x[1] != "late"], [x for x in mine if x[1] == "late"]  # fmt: skip
             if mine:
-                next_one = bool(late) and [late[0][0], "past"] in [x[:2] for x in before]  # fmt: skip
-                on, line = one_candle(c, met, late, next_one, tf)
+                on, line = one_candle(c, met, late, [n for name, n in old if side_of(name) == side], tf)  # fmt: skip
                 T.seen(w, on, line)
     turns, now = told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]), spoken(reads)  # fmt: skip
     for c, t in turns:
