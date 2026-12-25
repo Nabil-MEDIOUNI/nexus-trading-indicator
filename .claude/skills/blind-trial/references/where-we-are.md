@@ -1,6 +1,6 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 23:33.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 26 December 2026, 00:00.
 
 **He said "continue" (231, 25 December, 22:09).** The training goes on without a question.
 
@@ -28,9 +28,12 @@ a period's edge. A screenshot with every answer: a dark screen stops the page.
 **Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
 44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is `lab/taken.py`, with its tests since 25 December, 22:10. Its first charts are warm up. In `tmp`: `tk.py` plays it, `nx.sh tk` opens the next.
 
-**The warm up stands at 6 charts (25 December, 23:29):** the script right on all, Claude missed one stop on charts 2, 4 and 6, twice for a newer small turn: write down every
-small turn of the stretch in order first. The V is read one timeframe down and must come back over its level (his 233 and 234, the critic's first round). Chart 7 is next (15m).
-Then the exam: `FIRST` in `lab/taken.py`, kill zone lines first. **His 235: the critic starts by a trigger**, `.claude/hooks/critic.py status`, its brief `.claude/agents/cockpit-critic.md`.
+**The warm up stands at 10 charts (26 December, 00:01):** the script right on all 10, Claude on 5 (charts 1, 3, 5, 8, 10). Misses: a newer small turn skipped (2, 4,
+6), a name's spelling (7, now accepted), the week before last forgotten in `open` (9). So before each answer, in writing: every small turn of the stretch in order, and
+each period twice, its present pair and the one before. Charts 8 and 9 showed a V over a 1H level and two daily wicks at last week's levels. Chart 11 is next (15m).
+Then the exam: `FIRST` in `lab/taken.py`, kill zone lines first. **His 236: every concept from high to low**, the count and sources in [plans/liquidity.md](plans/liquidity.md)
+(last section), a turn is now shown where it came first (`lab/first.js`). **His 235: the critic starts by a trigger**, `.claude/hooks/critic.py status`, its brief
+`.claude/agents/cockpit-critic.md`. Its second round (the look, desk 3) was started at 23:51, its report comes to `plans/critic/2026-12-26-look.md`: mend it at once.
 
 - Every answer goes candle by candle from the numbers, the swing too. No change in `cockpit/web` while a play runs: the page loads anew.
 - The training desks: 1192 (he watches it) and 1193 (spare), data in `C:/Users/nabil/.claude/jobs/cfa99a0e/desk`. `desks.py` in that job's `tmp` starts both
