@@ -175,7 +175,9 @@ class Telling(unittest.TestCase):
         for word in taken.OPEN:
             self.assertIn("turn", taken.wick_words(wick(0, word)))
         self.assertIn("did not hold", taken.wick_words(wick(0, lost=T0 + 2 * STEP)))
-        self.assertEqual(taken.lasted(9, "15m"), "2 hours 15")
+        self.assertEqual(taken.lasted(9, "15m"), "2 hours and 15 minutes")
+        # as the buttons over the chart say them (25 Dec 2026, chart 8: "The 1h CHoCH")
+        self.assertEqual([taken.tf_name(x) for x in ("1m", "5m", "15m", "1h", "4h", "1d")], ["1m", "5m", "15m", "1H", "4H", "daily"])  # fmt: skip
         self.assertEqual(taken.lasted(3, "1h"), "3 hours")
 
     def test_a_break_the_chart_no_longer_draws_is_never_named(self):

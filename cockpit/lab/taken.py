@@ -457,12 +457,17 @@ def turn_words(t, lit=True):
     return f"{named(t['swept'])} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
 
+def tf_name(tf):
+    """A timeframe as its button says it: 1H, not 1h."""
+    return "daily" if tf == "1d" else G.NAMES.get(tf, tf.upper())
+
+
 def lasted(n, tf):
     """A stretch of the clock in words: 4 minutes, 2 hours."""
     m = n * G.TF_MIN[tf]
     if m < 120:
         return f"{m} minute{'' if m == 1 else 's'}"
-    return f"{m // 60} hours" + (f" {m % 60}" if m % 60 else "")
+    return f"{m // 60} hours" + (f" and {m % 60} minutes" if m % 60 else "")
 
 
 def wick_words(v, lit=True):
@@ -471,7 +476,7 @@ def wick_words(v, lit=True):
     up = v["side"] == "over"
     there, back = ("up", "down") if up else ("down", "up")
     end = "high" if up else "low"
-    head = f"{'Over' if up else 'Under'} {named(v['levels'])}, on {v['low']}:"
+    head = f"{'Over' if up else 'Under'} {named(v['levels'])}, on {tf_name(v['low'])}:"
     if v["word"] == "waiting":
         return f"{head} no turn {back} yet.\nThe next candle may still bring it."
     if v["word"] == "failed":
@@ -556,7 +561,7 @@ def first_words(t, tf, at, lit=True):
     one, way = t["first"], "up" if t["dir"] == 1 else "down"
     early = (at - one["at"]) // (G.TF_MIN[one["tf"]] * MIN)
     when = f"{lasted(early, one['tf'])} earlier" if early else "at the same close"
-    return f"On {one['tf']} it turned {way} first, {when}.\nThe {tf} {'CHoCH' if lit else 'turn'} grew out of this one."  # fmt: skip
+    return f"On {tf_name(one['tf'])} it turned {way} first, {when}.\nThe {tf_name(tf)} {'CHoCH' if lit else 'turn'} grew out of this one."  # fmt: skip
 
 
 def came_first(w, tf, turns):
