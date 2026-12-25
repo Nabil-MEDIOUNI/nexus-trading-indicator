@@ -27,6 +27,16 @@ HOUR = 3600000
 FULL = 288  # the 5 minute candles of a 24 hour Berlin day
 
 
+class Words(unittest.TestCase):
+    def test_the_words_under_the_candles_are_whole_or_refused_never_cut(self):
+        # 25 Dec 2026: "Asia is ope" stood on the chart
+        line = "Over price, 103.49: P4HH, stays until the next 4H candle and PDH, stays until the next day. Under price: P4HL 99.42, stays until the next 4H candle. Asia is open."  # fmt: skip
+        self.assertEqual(day_playground.one_line(line), line)
+        self.assertEqual(day_playground.one_line(" Over  price.\n\n Under price. "), "Over price.\nUnder price.")  # fmt: skip
+        with self.assertRaises(day_playground.HttpError):
+            day_playground.one_line("a" * (day_playground.LETTERS + 1))
+
+
 class DayPlayground(base.ServerCase):
     def setUp(self):
         super().setUp()

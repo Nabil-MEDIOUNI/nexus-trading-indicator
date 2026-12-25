@@ -50,4 +50,22 @@
 7. **How it can fool us:** swept late is only known later, so the word at the close and the word later are kept apart. The limits of the V are ours, no source has a number. A sweep turned nothing by itself on any timeframe (counted, features.md): this concept names what happened, it is no reason for a trade.
 8. **What he sees:** the level lit, play, the candle going past it, what lies past the level lit alone, the word, then the two arms of the V once the CHoCH closed.
 
+## The played round (written 25 December 2026, 05:25, before its first line of code)
+
+- **Decided:** a level met after its period was replaced is no news, as in the round of levels. One that price had closed past while it lived is
+  watched until it is replaced once more, a session's until midnight.
+- **Said at each stop:** the nearest level that still STANDS over and under (every name). What each candle since the last stop did: candle, name,
+  touched, swept, past or late. Which levels price is past now and has not come back over. Each CHoCH of the stretch: way, line, point, the levels
+  swept on the way to its point, and V, no V or no level.
+- **What is given and what is asked.** Given: the candles, the average candle, the marks EQH and EQL as Nexus drew them with both prices (Nexus is the
+  foundation), older ones with how far price went since. Asked: whether they still stand. Nothing on the screen or in the numbers says so before.
+- **The chart stops** when a candle reaches a price the reader named, else after twelve candles. Never at a close where a period or session changes.
+  It ends after a CHoCH that had taken a level, from the third stop on, or after five stretches.
+- **Must happen live before it can pass** (counted, with every timeframe twice in the last 20): swept, over and under, 5 each. Past, 5 each. Late, 3 each. Touched, 1 each.
+  One candle at two prices of a side 3. A period's 4H, day and week level taken 3, 3 and 1, a session's 5, equal highs 3, equal lows 3. A
+  used level met again with nothing to tell 5. A CHoCH with a level swept and a V 3 up and 3 down, with another shape 3, with no level 5.
+- **How it can fool us:** the reader sees that Nexus ends a session's line at its first touch, a true help, he sees it too. The period's lines stay, so
+  they have to be read. The limits of the V are checked by arithmetic, so near the limit a wrong average candle decides: it is printed for each candle.
+- **Marked wrong by the chart** when Nexus shows another price for a level, another CHoCH, or no such pair.
+
 **The exam:** the years first, no difference allowed. Then 20 charts on 5m, 15m, 1h and 4h, 19 by Claude, 20 by the script, no drawing fault.

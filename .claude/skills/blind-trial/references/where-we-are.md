@@ -1,6 +1,6 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 03:20.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 05:25.
 
 ## The training (his words 190, all of it holds)
 
@@ -17,11 +17,11 @@ with 0 different, 1,294 lights with 0 faults, his own trades as before (4 of 6).
 20, structure 19 of 20, the script 20 and 20, no drawing fault. The critic agreed to both.
 **229: now only the concepts, by Claude and by the scripts. Then the mixes, then setups and a system together. His page is the theory of the tools.**
 **Concept 3, levels and sessions, is being played:** `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). Its exam counts from
-chart 14, with everything that has to happen live counted. A screenshot with every answer: a dark screen stops the page.
+chart 14, with everything that has to happen live counted. Charts 14 to 59 were all read right, but four had drawing faults: the 20 clean ones begin after chart 48. A screenshot with every answer: a dark screen stops the page.
 **His words 224 and 225: a level has an age.** The last 4H, yesterday, last week, and only today's kill zones, until midnight in Berlin. Read [his-tools.md](his-tools.md)
 (the tools tab of his page) before every concept.
 **Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
-44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is still to be written.
+44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is `lab/taken.py`, written on 25 December at 05:30 and not played yet.
 
 - Every answer goes candle by candle from the numbers, the swing too. No change in `cockpit/web` while a play runs: the page loads anew.
 - The training desks: 1192 (he watches it) and 1193 (spare), data in `C:/Users/nabil/.claude/jobs/cfa99a0e/desk`. `desks.py` in that job's `tmp` starts both

@@ -3,6 +3,7 @@ twenty tries, and an answer that stays the same proves nothing. So a day gives t
 close two times of three and anywhere one time of three, the reader is never told which, and the score counts what happened live."""
 
 import random
+import time
 
 
 def next_tf(got, cycle, day_charts=2):
@@ -14,6 +15,28 @@ def next_tf(got, cycle, day_charts=2):
             break
         same += 1
     return cycle[n % len(cycle)], bool(got) and same < day_charts
+
+
+def thin(got, tfs, of=20, least=2):
+    """The timeframes the last charts hardly hold. The critic, 25 December 2026: twenty clean charts without a 1H and a 4H among them say nothing
+    of those two."""
+    last = [x["tf"] for x in got[-(of - 1) :]]
+    return [x for x in tfs if last.count(x) < least]
+
+
+def weekday(start):
+    """0 for Monday, of a shown day's Berlin midnight."""
+    return time.gmtime(start / 1000 + 43200).tm_wday
+
+
+def rare_day(seen, deal, start, tries=4):
+    """A day of a weekday the charts hold least. seen: the starts of the days played so far. deal() gives a day, start(day) its midnight."""
+    n = [sum(weekday(s) == w for s in seen) for w in range(5)]
+    for _ in range(tries):
+        day = deal()
+        if n[weekday(start(day))] <= sorted(n)[1]:
+            break
+    return day
 
 
 def pick(free, held, lack, rnd=None):
@@ -36,7 +59,7 @@ def counted(got, key="happened"):
     return out
 
 
-def show(got, need, of=20):
+def show(got, need, of=20, tfs=()):
     """The last charts, then what happened live. A stop where nothing happened stands apart: who only repeats the answer before is right there."""
     last = got[-of:]
     print(f"Charts: {len(got)} of {len({x['id'] for x in got})} days. The last {len(last)}: eye {sum(x['eye'] for x in last)}, script {sum(x['script'] for x in last)}, Nexus as said {sum(x['chart'] for x in last)}, drawing faults {sum(bool(x.get('fault')) for x in last)}.")  # fmt: skip
@@ -45,6 +68,10 @@ def show(got, need, of=20):
     print(f"Stops: {len(stops)}. Something happened at {len(live)}, read right at {sum(not s['eye_wrong'] for s in live)}. Nothing at {len(stops) - len(live)}, read right at {sum(not s['eye_wrong'] for s in stops if not s.get('happened'))}.")  # fmt: skip
     seen = counted(got)
     lack = [k for k, n in need.items() if seen.get(k, 0) < n]
+    for x in tfs:
+        n = sum(g["tf"] == x for g in last)
+        lack += [f"{x} charts among the last {of}"] if n < 2 else []
+        print(f"  {x} among the last {len(last)}: {n} of 2")
     for k, n in need.items():
         print(f"  {k}: {seen.get(k, 0)} of {n}")
     for k in sorted(set(seen) - set(need)):

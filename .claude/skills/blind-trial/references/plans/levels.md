@@ -65,3 +65,12 @@ counts from chart 10 to chart 29.
 - A stop never stands at the very close where a period or session changes. There Nexus still draws the old pair, the next candle meets the new one. `next` in
   `levels.js` says the new one, judged by the years and not in play.
 - A clock change week cannot be picked by hand on a blind day: the years hold it (row 19), and it is asked when one comes.
+
+**The critic's fifth look, 25 December 2026, 05:08: not passed.** Its own judge gave the same answer at all 161 stops of charts 14 to 59, and every live
+count is met. But charts 23, 40, 44 and 48 had drawing faults that were mended and never written into the record, and the last 20 held no 1H and no
+4H. So the 20 begin again after chart 48, each timeframe at least twice among them, with weekdays hardly seen dealt first (`deal.py` `thin`, `rare_day`).
+- Chart 28 stands: yesterday's hours were printed before the answer was given.
+- Before chart 40 the words while playing named a session that opened, a help for the clock's answer. Not since.
+- Never played, held by the years alone: yesterday's or last week's level touched to the tick, a gap in the data at a period's edge.
+- The levels' lines reach 20 candles of the timeframe past the newest one. The Pine source takes the gap between the last two candles, so after quiet
+  minutes its lines run far too long. Ours differs on purpose. No price and no name changes.

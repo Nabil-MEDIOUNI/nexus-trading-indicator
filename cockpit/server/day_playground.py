@@ -468,9 +468,21 @@ FRESH = 6000  # ms: a page on the screen asks every second, one that was closed 
 _PAGE = {"at": 0}
 
 
+LETTERS = 240  # three lines under the candles
+
+
+def one_line(text):
+    """The words under the candles, whole or refused. They were cut at 160 letters without a word, in the middle of one: "Asia is ope"
+    (25 Dec 2026, chart 16 of the levels). A line break stays: one line for what is over price, one for what is under it."""
+    text = "\n".join(x for x in (" ".join(y.split()) for y in str(text or "").splitlines()) if x)  # fmt: skip
+    if len(text) > LETTERS:
+        raise HttpError(400, "bad_request", f"{len(text)} letters are too many to read under the chart. Say it in {LETTERS}: {text}")  # fmt: skip
+    return text
+
+
 def say(day_id, text):
     """The one line under the candles: what happens and why. An empty one takes it away."""
-    text = " ".join(str(text or "").split())[:160]
+    text = one_line(text)
     _write(
         os.path.join(_dir(), "say.json"),
         {"at": clock.now_ms(), "id": _known(day_id), "text": text},
@@ -483,7 +495,7 @@ def light(day_id, on, text=None):
         raise HttpError(400, "bad_request", "A light: up to 6 things of the chart.")
     step = {"at": clock.now_ms(), "id": _known(day_id), "on": on}
     if text is not None:
-        step["say"] = " ".join(str(text).split())[:160]
+        step["say"] = one_line(text)
     _write(os.path.join(_dir(), "light.json"), step)
     return step
 

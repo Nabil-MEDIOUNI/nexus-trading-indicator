@@ -3,6 +3,7 @@
 import os
 import sys
 import unittest
+import unittest.mock
 
 import test_server  # noqa: F401  its paths, never the trader's data
 
@@ -14,6 +15,9 @@ NEAR = {"over": {"p": 101.0, "names": ["Asia high", "PDH"]}, "under": {"p": 99.0
 
 def c(o, h, l, x, t=0):  # noqa: E741
     return [t, o, h, l, x]
+
+
+FAR = {"over": {"p": 101.0, "names": ["PDH"]}, "under": None, "list": [["PDH", 101.0]]}  # fmt: skip
 
 
 class Judging(unittest.TestCase):
@@ -51,6 +55,31 @@ class Clock(unittest.TestCase):
         self.assertEqual(levels.clock("1h", [a, a], [c(1, 1, 1, 1, t - 3600000)], t - 3600000), [])  # fmt: skip
         # no candle at midnight itself: the next one says it
         self.assertEqual(levels.clock("5m", [a, a], [c(1, 1, 1, 1, t + 600000)], t - 300000), ["midnight"])  # fmt: skip
+
+
+class Reading(unittest.TestCase):
+    def test_the_judge_gets_its_days_before_the_first_moment_however_many_follow(self):
+        # 25 Dec 2026: chart 22, the first daily one, broke: 60 days back from the last of 99 moments began after the first
+        day, asked = 86400000, []
+        moments = [day * (1000 + n) for n in range(99)]
+        with unittest.mock.patch.object(levels, "bars", lambda *a: {}), unittest.mock.patch.object(levels.T, "minutes", lambda d, a, b: asked.append((a, b)) or []), unittest.mock.patch.object(levels.G, "ask_node", lambda *a: '{"script": [], "judge": []}'):  # fmt: skip
+            levels.readings("x", "1d", moments)
+        self.assertEqual(asked, [(moments[0] - 60 * day, moments[-1])])
+
+
+class Telling(unittest.TestCase):
+    def test_what_the_clock_did_is_told_midnight_and_a_new_period_too(self):
+        self.assertEqual(levels.news("5m", ["midnight", "a new 4H"]), "Midnight in Berlin: the kill zone lines of the day are dead.\nA new 4H candle began: P4HH and P4HL are the last one's now.")  # fmt: skip
+        self.assertEqual(levels.news("15m", ["London opens"]), "London opened: its high and low still move.")  # fmt: skip
+        self.assertEqual(levels.news("15m", ["London opens", "London ends"]), "London is over: its high and low are levels now.")  # fmt: skip
+        self.assertEqual(levels.news("5m", []), "")
+
+    def test_a_chart_without_session_lines_is_told_of_its_periods_only(self):
+        self.assertEqual(levels.news("4h", ["Asia opens", "Asia ends", "a new day"]), levels.PAIR["a new day"])  # fmt: skip
+
+    def test_the_longest_news_can_be_read_under_the_chart(self):
+        every = ["midnight", "New York AM ends", "New York Lunch ends", *levels.PAIR]
+        self.assertLessEqual(len(levels.news("5m", every)), 240)  # fmt: skip
 
 
 class Meeting(unittest.TestCase):
@@ -93,19 +122,81 @@ class Meeting(unittest.TestCase):
         self.assertEqual(levels.stop_at(cs * 9, 105, 90), levels.MOST)
 
 
+class Dealing(unittest.TestCase):
+    """25 Dec 2026: a chart was dealt for what lay 40 candles ahead, and was over before it had come."""
+
+    def flat(self, n):
+        t = 1029362100000 - 3600000 * 6  # 14 August 2002, 17:55 in Berlin
+        return [c(100, 100.1, 99.9, 100, t + 300000 * k) for k in range(n)]
+
+    def held(self, cs):
+        with unittest.mock.patch.object(levels, "happened", lambda tf, read, part, since: [x[2] for x in part]):  # fmt: skip
+            return levels.played("5m", cs, [FAR] * len(cs), 0, [False] * len(cs))
+
+    def test_a_chart_where_nothing_is_met_lasts_five_stretches(self):
+        self.assertEqual(len(self.held(self.flat(99))), levels.LONG * levels.MOST)
+
+    def test_it_ends_at_the_second_stop_where_a_level_was_met(self):
+        cs = self.flat(99)
+        for k in (2, 5, 9):
+            cs[k][2] = 101.5
+        self.assertEqual(len(self.held(cs)), 5)
+
+    def test_a_stop_never_stands_where_a_period_turns(self):
+        cs, seen = self.flat(20), []
+        turns = [k == 12 for k in range(20)]
+        with unittest.mock.patch.object(levels, "happened", lambda tf, read, part, since: seen.append(len(part)) or []):  # fmt: skip
+            levels.played("5m", cs, [FAR] * 20, 0, turns)
+        self.assertEqual(seen[0], 13)
+
+    def test_a_timeframe_is_dealt_only_for_what_it_can_show(self):
+        self.assertEqual([x for x in levels.TFS if levels.can("a new week", x)], ["1d"])
+        self.assertEqual([x for x in levels.TFS if levels.can("New York PM taken", x)], ["5m", "15m"])  # fmt: skip
+        self.assertEqual([x for x in levels.TFS if levels.can("PD wick over", x)], ["5m", "15m", "1h", "4h"])  # fmt: skip
+
+    def test_a_timeframe_the_last_twenty_hardly_hold_comes_first(self):
+        # the critic, 25 Dec 2026: the last 20 charts held no 1H and no 4H
+        got = [{"id": str(k // 2), "tf": x} for k, x in enumerate(["1h", "4h"] * 2 + ["5m", "15m", "1d"] * 7)]  # fmt: skip
+        self.assertEqual(levels.D.thin(got, levels.TFS), ["1h", "4h"])
+        self.assertEqual(levels.D.thin(got + [{"id": "z", "tf": "1h"}] * 2, levels.TFS), ["4h"])  # fmt: skip
+
+    def test_a_weekday_hardly_seen_is_dealt(self):
+        monday, day = 1029103200000, 86400000  # 12 August 2002, midnight in Berlin
+        deals = iter([3, 4, 0, 1])
+        got = levels.D.rare_day([monday + k * day for k in (1, 1, 2, 2, 3, 4)], lambda: next(deals), lambda k: monday + k * day)  # fmt: skip
+        self.assertEqual(got, 3)
+        deals = iter([2, 1, 0, 3])
+        self.assertEqual(levels.D.rare_day([monday + k * day for k in (1, 1, 2, 2, 3, 3, 4, 4)], lambda: next(deals), lambda k: monday + k * day), 2)  # fmt: skip
+        deals = iter([2, 1, 0, 3])
+        self.assertEqual(levels.D.rare_day([monday + k * day for k in (1, 1, 2, 2, 3, 3, 4)], lambda: next(deals), lambda k: monday + k * day), 0)  # fmt: skip
+
+    def test_the_turns_are_asked_at_once_and_are_the_same_one_by_one(self):
+        ts = [1029362100000 + 300000 * k for k in range(-60, 60)]
+        many = levels.edges("5m", ts)
+        self.assertEqual([levels.edge("5m", t) for t in ts[55:70]], many[55:70])
+        self.assertTrue(many[ts.index(1029362400000)])  # midnight in Berlin
+        self.assertIn(False, many)
+
+
 class Words(unittest.TestCase):
     def test_a_period_stays_and_a_session_ends_at_a_touch(self):
-        self.assertEqual(levels.say_near(NEAR, "under"), "Under price: London low 99.00, ends at a touch or at midnight.")  # fmt: skip
-        self.assertIn("stays until the next day", levels.ends("PDH"))
-        self.assertIn("stays until the next 4H candle", levels.ends("P4HL"))
-        self.assertIn("stays until the next week", levels.ends("PWL"))
+        self.assertEqual(levels.say_near(NEAR, "under"), "Under price: London low 99.00, until a touch or midnight.")  # fmt: skip
+        self.assertIn("until the next day", levels.ends("PDH"))
+        self.assertIn("until the next 4H candle", levels.ends("P4HL"))
+        self.assertIn("until the next week", levels.ends("PWL"))
 
     def test_two_names_at_one_price_each_with_its_own_end(self):
         both = {"over": None, "under": {"p": 99.01, "names": ["P4HL", "Asia low"]}}
-        self.assertEqual(levels.say_near(both, "under"), "Under price, 99.01: Asia low, ends at a touch or at midnight and P4HL, stays until the next 4H candle.")  # fmt: skip
+        self.assertEqual(levels.say_near(both, "under"), "Under price, 99.01: Asia low until a touch, P4HL until the next 4H.")  # fmt: skip
         self.assertEqual(levels.after(both["under"]), "Asia low ends here. P4HL stays.")  # fmt: skip
         self.assertEqual(levels.after({"p": 99.01, "names": ["P4HL", "PDL"]}), "P4HL and PDL stay.")  # fmt: skip
         self.assertEqual(levels.after({"p": 99.01, "names": ["Asia low"]}), "Its line ends here.")  # fmt: skip
+
+    def test_a_line_a_side_and_one_for_the_open_session(self):
+        # chart 44: "New York Lunch is open." stood behind the lower level and broke before its last word
+        read = {"over": None, "under": {"p": 96.4, "names": ["New York AM low"]}, "session": "New York Lunch"}  # fmt: skip
+        self.assertEqual(levels.words(read).split("\n"), ["No level over price.", "Under price: New York AM low 96.40, until a touch or midnight.", "New York Lunch is open."])  # fmt: skip
+        self.assertEqual(len(levels.words({**read, "session": None}).split("\n")), 2)
 
     def test_the_light_finds_a_level_by_its_name(self):
         self.assertEqual(levels.light_of("PDH"), {"on": "level", "name": "PDH"})

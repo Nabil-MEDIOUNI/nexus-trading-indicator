@@ -72,3 +72,12 @@ test("previous-period levels do not depend on the forming higher-timeframe candl
   assert.deepStrictEqual(closedOnly, full);
   assert.deepStrictEqual(full.map((l) => l.text), ["P4HH", "P4HL", "PDH", "PDL"]);
 });
+
+test("a quiet stretch before the last candle does not stretch the levels' lines", () => {
+  // 25 Dec 2026: after 15 silent minutes on the 5m the lines ran 60 candles ahead instead of 20, and their names lay under the table
+  const cap = JSON.parse(fs.readFileSync(path.join(DIR, "JTOUSD-15.json"), "utf8")), MIN15 = 15 * 60000;
+  const bars = (rows) => rows.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
+  const chart = { tfMin: 15, candles: bars(cap.candles), h1: bars(cap.htf["60"]), h4: bars(cap.htf["240"]), d: bars(cap.htf.D), w: bars(cap.htf.W) };
+  const n = chart.candles.length, last = chart.candles[n - 1].time, quiet = chart.candles.filter((_, i) => i !== n - 2 && i !== n - 3);
+  for (const candles of [chart.candles, quiet]) for (const l of O.overlay({ ...chart, candles }).levels) assert.equal(l.t2 - last, 20 * MIN15, l.text);
+});

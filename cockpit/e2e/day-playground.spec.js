@@ -183,6 +183,16 @@ test("commands one after the other, faster than the page can play: it ends at th
   await expect.poll(() => t.seen().shown || 0, { timeout: 5000 }).toBeGreaterThan(at - 1000); // the command waits for this
 });
 
+test("no words on the way: the last chart's are gone before this one comes, and a line break stays", async ({ page, app }) => {
+  // 25 Dec 2026, chart 23 of the levels: "Over price: PWL" of a daily chart stood under a 5m one until it had arrived
+  const t = told(app); await opened(page, app); const words = page.locator(".play-say"); t.say("Over price: PWH.\nUnder price: PWL."); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });
+  expect(await words.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; })).toBe(2);
+  await page.evaluate(() => { const from = ChartView.chart.moment(); window.__late = 0; window.__moved = 0; const look = () => { if (ChartView.chart.moment() !== from) { __moved++; if (document.querySelector(".play-say.on")) __late++; } requestAnimationFrame(look); }; look(); });
+  t.say(""); t.go({ moment: NINE, tf: "5m", fit: 100 * 300000 });
+  await expect(page.locator("#rpTime")).toHaveText("Tue 09:00", { timeout: 15000 });
+  const { late, moved } = await page.evaluate(() => ({ late: __late, moved: __moved })); expect(moved).toBeGreaterThan(10); expect(late).toBe(0);
+});
+
 test("the words stand under the candles, and go when he moves the replay himself", async ({ page, app }) => {
   const t = told(app); await opened(page, app); await page.waitForTimeout(50);
   t.say("The 4H supply is near."); const words = page.locator(".play-say"); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });

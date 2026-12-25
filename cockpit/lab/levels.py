@@ -86,7 +86,8 @@ def bars(day, tf, moment):
 def readings(day, tf, moments):
     """The script and the judge at each close, both cut at it."""
     b = bars(day, tf, moments[-1])
-    raw = T.minutes(day, moments[-1] - SPAN[tf] * 1440 * MIN, moments[-1])
+    # back from the first moment: from the last one, a daily chart picked 99 days ahead had no minutes at its first ones (25 Dec 2026)
+    raw = T.minutes(day, moments[0] - SPAN[tf] * 1440 * MIN, moments[-1])
     got = json.loads(G.ask_node({"tf": tf, "moments": moments, "bars": b, "minutes": [c[:5] for c in raw]}, os.path.join("..", "lab", "levels-ask.js")))  # fmt: skip
     return got["script"], got["judge"]
 
@@ -178,8 +179,8 @@ def light_of(name):
 def ends(name):
     """What ends a level, for who listens."""
     if name.startswith("P"):
-        return f"stays until the next {dict(P4='4H candle', PD='day', PW='week')[name[:2]]}"  # fmt: skip
-    return "ends at a touch or at midnight"
+        return f"until the next {dict(P4='4H candle', PD='day', PW='week')[name[:2]]}"  # fmt: skip
+    return "until a touch or midnight"
 
 
 def say_near(read, side):
@@ -190,7 +191,8 @@ def say_near(read, side):
     names = sorted(x["names"])
     if len(names) == 1:
         return f"{side.capitalize()} price: {names[0]} {x['p']:.2f}, {ends(names[0])}."  # fmt: skip
-    return f"{side.capitalize()} price, {x['p']:.2f}: " + " and ".join(f"{n}, {ends(n)}" for n in names) + "."  # fmt: skip
+    short = lambda n: ends(n).replace(" or midnight", "").replace(" candle", "")  # noqa: E731  # one line a side (chart 40)
+    return f"{side.capitalize()} price, {x['p']:.2f}: " + ", ".join(f"{n} {short(n)}" for n in names) + "."  # fmt: skip
 
 
 def after(x):
@@ -210,7 +212,7 @@ def after(x):
 
 def words(read):
     open_ = f"{read['session']} is open." if read["session"] else ""
-    return " ".join(x for x in (say_near(read, "over"), say_near(read, "under"), open_) if x)  # fmt: skip
+    return f"{say_near(read, 'over')}\n{say_near(read, 'under')}\n{open_}".strip()
 
 
 def show(w, read):
@@ -231,6 +233,26 @@ def show(w, read):
     return bad
 
 
+PAIR = {
+    "a new 4H": "A new 4H candle began: P4HH and P4HL are the last one's now.",
+    "a new day": "A new day began: PDH and PDL are yesterday's now.",
+    "a new week": "A new week began: PWH and PWL are last week's now.",
+}
+
+
+def news(tf, changed):
+    """What the clock did, told after the answer, the newest three lines. It was said while the chart played, a hint before the answer, and
+    midnight and a new period were not told at all (25 Dec 2026)."""
+    out = ["Midnight in Berlin: the kill zone lines of the day are dead."] if "midnight" in changed else []  # fmt: skip
+    for x in dict.fromkeys(changed if G.TF_MIN[tf] < 60 else []):
+        who, _, how = x.rpartition(" ")
+        if how == "ends":
+            out.append(f"{who} is over: its high and low are levels now.")
+        elif how == "opens" and f"{who} ends" not in changed:
+            out.append(f"{who} opened: its high and low still move.")
+    return "\n".join((out + [v for k, v in PAIR.items() if k in changed])[-3:])
+
+
 def tell(w, tf, reads, cs, off, since):
     """The stretch just played: the candle that met a level, then what stands now."""
     bad = []
@@ -246,6 +268,8 @@ def tell(w, tf, reads, cs, off, since):
             told = T.seen(w, [light_of(name)], line)[0]
             if told.get("end") != c[0]:
                 bad.append(f"the line of {name} ends at {told.get('end')}, it was {c[0]}")  # fmt: skip
+    if line := news(tf, clock(tf, reads, cs, since)):
+        G.tell(w, line)
     if off:
         G.tell(w, f"I missed {off}. " + words(now))
     return bad
@@ -270,14 +294,51 @@ def happened(tf, reads, cs, since):
     return out
 
 
-def edge(tf, t):
-    """Whether a period or a session changes at this very moment: what stood is over, and Nexus draws the new one with the next candle. A stop
-    never stands there, so what the next candle can meet and what the chart shows are the same."""
+def edges(tf, ts):
+    """Whether a period or a session changes at each of these moments: what stood is over, and Nexus draws the new one with the next candle. A
+    stop never stands there, so what the next candle can meet and what the chart shows are the same. The sessions are asked for all of them at
+    once (25 Dec 2026: one question a candle made a new chart wait)."""
     spans = {"1d": [7 * 1440]}.get(tf, [1440] if tf == "4h" else [240, 1440])
-    if any((t - (4 * 1440 * MIN if x == 7 * 1440 else 0)) % (x * MIN) == 0 for x in spans):  # fmt: skip
+    period = lambda t: any((t - (4 * 1440 * MIN if x == 7 * 1440 else 0)) % (x * MIN) == 0 for x in spans)  # noqa: E731  # fmt: skip
+    if G.TF_MIN[tf] >= 60 or not ts:
+        return [period(t) for t in ts]
+    clock = json.loads(G.ask_node({"zones": [x for t in ts for x in (t - 1, t)]}, os.path.join("..", "lab", "levels-ask.js")))  # fmt: skip
+    return [period(t) or clock[2 * n] != clock[2 * n + 1] or day_of(t - 1) != day_of(t) for n, t in enumerate(ts)]  # fmt: skip
+
+
+def edge(tf, t):
+    return edges(tf, [t])[0]
+
+
+def can(what, tf):
+    """Whether it can happen on this timeframe at all: a week's pair stands on the daily, kill zones under 1H, the 4H's pair up to 1H, the
+    day's up to 4H."""
+    if what == "a new week":
+        return tf == "1d"
+    if what == "two names at one price":
         return True
-    clock = json.loads(G.ask_node({"zones": [t - 1, t]}, os.path.join("..", "lab", "levels-ask.js")))  # fmt: skip
-    return G.TF_MIN[tf] < 60 and (clock[0] != clock[1] or day_of(t - 1) != day_of(t))
+    if what.startswith("P4") or what == "a new 4H":
+        return G.TF_MIN[tf] <= 60
+    if what.startswith("PD") or what == "a new day":
+        return G.TF_MIN[tf] <= 240
+    return G.TF_MIN[tf] < 60
+
+
+def played(tf, cs, read, i, turns):
+    """What a chart from candle i on holds until it ends, stop by stop, as say() plays it. The dealer looked 40 candles ahead, and most charts
+    were over before what they were dealt for had come (25 Dec 2026)."""
+    out, stops = [], 1
+    while stops <= LONG and i + 1 < len(cs):
+        lines = [read[i][k] and read[i][k]["p"] for k in ("over", "under")]
+        n = stop_at(cs[i + 1 :], *lines)
+        while i + n + 1 < len(cs) and turns[i + n]:
+            n += 1
+        part = cs[i + 1 : i + n + 1]
+        out += happened(tf, read[i : i + n + 1], part, cs[i][0] + G.TF_MIN[tf] * MIN)
+        stops, was, i = stops + 1, i, i + n
+        if stops > 2 and met(read[was : i + 1], part, cs[was][0] + G.TF_MIN[tf] * MIN)[0]:  # fmt: skip
+            break
+    return out
 
 
 def done():
@@ -293,6 +354,11 @@ def candles(day, tf, now):
     4H, day and week candles as they stood, so every name can be found by reading."""
     step = G.TF_MIN[tf] * MIN
     many = {"5m": 340, "15m": 200, "1h": 60, "4h": 24, "1d": 24}[tf]
+    first, hour, was = now - many * step, 60 * MIN, (now - 1) // (1440 * MIN) * 1440 * MIN - 1440 * MIN  # fmt: skip
+    if step < hour and first > was:
+        # 25 Dec 2026, chart 28: yesterday's high stood in the hours before the first 5m candle given, so it could not be read
+        print("Yesterday's hours before them, 1h. Candle, high, low, close:")
+        print(R.numbers(R.rows(day, "1h", was, -(-first // hour) * hour)))
     print(f"{tf}. Candle (its open, UTC), high, low, close:")
     print(R.numbers(R.rows(day, tf, now - many * step, now)))
 
@@ -305,9 +371,10 @@ def pick(day, tf, first, seen):
     if len(ms) <= AHEAD + 1:
         return -(-first // step) * step
     read, free = readings(day, tf, ms)[1], ms[: len(ms) - AHEAD]
-    held = [happened(tf, read[i : i + AHEAD], cs[i + 1 : i + AHEAD], m) for i, m in enumerate(free)]  # fmt: skip
-    ok = [(m, h) for m, h in zip(free, held, strict=True) if not edge(tf, m)]
-    return D.pick([m for m, _ in ok], [h for _, h in ok], {k for k, n in NEED.items() if seen.get(k, 0) < n})  # fmt: skip
+    turns = edges(tf, ms)
+    ok = [i for i in range(len(free)) if not turns[i]]
+    lack = {k for k, n in NEED.items() if seen.get(k, 0) < n}
+    return D.pick([ms[i] for i in ok], [played(tf, cs, read, i, turns) for i in ok], lack)  # fmt: skip
 
 
 def open_chart():
@@ -316,8 +383,15 @@ def open_chart():
     if r and not r.get("end"):
         print("The chart is still being played.")
     else:
-        tf, same = D.next_tf(got, CYCLE)
-        day = r["id"] if r and same else P.day("random", school=True)["id"]
+        lack = {k for k, n in NEED.items() if D.counted(got).get(k, 0) < n}
+        cycle = (
+            D.thin(got, TFS)
+            or [x for x in CYCLE if any(can(k, x) for k in lack)]
+            or CYCLE
+        )
+        tf, same = D.next_tf(got, cycle)
+        midnight = lambda d: B.start(B.one(d))  # noqa: E731
+        day = r["id"] if r and same else D.rare_day([midnight(d) for d in {x["id"] for x in got}], lambda: P.day("random", school=True)["id"], midnight)  # fmt: skip
         first = r["moment"] if r and same else B.start(B.one(day)) + 60 * MIN
         r = {"id": day, "tf": tf, "moment": pick(day, tf, first, D.counted(got)), "stops": []}  # fmt: skip
     T.kept(CHART, r)
@@ -393,17 +467,17 @@ def say(file):
         return
     r["begun"], r["moment"] = now, ahead[-1][0] + step
     G.light(w, [])
-    reads = readings(day, tf, [c[0] + step for c in ahead])[0]
-    told = script[-1]["session"]
-    P.say(day, words(script[-1]) + " I press play.")
-    for c, x in zip(ahead, reads, strict=True):
+    P.say(
+        day,
+        " ".join([words(script[-1]), "I press play."])
+        if script[-1]["session"]
+        else words(script[-1]) + "\nI press play.",
+    )
+    for c in ahead:
         P.send_to(day, c[0] + step, tf)
         G.shown({**w, "moment": c[0] + step})
         if c is ahead[-1]:  # nothing of the last candle before the answer
             P.say(day, "I read it again before the script says it.")
-        elif x["session"] != told:
-            P.say(day, f"{x['session']} opens. Its high and low move until it is over." if x["session"] else f"{told} is over. Its high and low are levels now.")  # fmt: skip
-            told = x["session"]
         time.sleep(PACE)
     T.kept(CHART, r)
 
@@ -414,7 +488,7 @@ def exam():
 
 
 def score():
-    D.show(exam(), NEED)
+    D.show(exam(), NEED, tfs=TFS)
 
 
 if __name__ == "__main__":

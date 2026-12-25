@@ -169,8 +169,10 @@
 
   // ---- previous 4H, Daily and Weekly high and low
   function levels(chart, st) {
-    const c = chart.candles, out = [], last = c[c.length - 1], step = c.length > 1 ? c[c.length - 1].time - c[c.length - 2].time : chart.tfMin * MIN;
-    const right = last.time + st.extRight * step;
+    const c = chart.candles, out = [], last = c[c.length - 1];
+    // the reach is counted in the timeframe's own candles. The Pine script takes the gap between the last two, and after quiet minutes
+    // the lines ran three times too far and hid their names under the table (25 Dec 2026)
+    const right = last.time + st.extRight * chart.tfMin * MIN;
     // the period the last chart candle is in comes from the clock (UTC 4H blocks and days, weeks from Monday), never from the
     // higher-timeframe candles: the forming one may be missing (it failed to load) and must not turn yesterday into today
     const DAY = 1440 * MIN, periodStart = (t, span) => (span === 7 * DAY ? Math.floor((t - 4 * DAY) / span) * span + 4 * DAY : Math.floor(t / span) * span);

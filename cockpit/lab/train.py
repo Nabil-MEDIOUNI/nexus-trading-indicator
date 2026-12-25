@@ -325,7 +325,9 @@ def look(k):
 
 
 def move(w, s):
-    # the words after the way there: a page that opens another day leaves out what was said before it
+    # no words on the way: the last chart's stood under this one until it had arrived (25 Dec 2026, chart 23 of the levels). The new ones come
+    # after it, as a page that opens another day leaves out what was said before it
+    P.say(s["id"], "")
     P.send_to(s["id"], s["moment"], s["tf"], G.wide(w, s["tf"]) * G.TF_MIN[s["tf"]] * MIN)  # fmt: skip
     G.shown(w)
 
