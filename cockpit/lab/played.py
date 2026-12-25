@@ -335,6 +335,11 @@ def say(file):
     one["chart_wrong"] = tell(
         w, r, was, code, cs, want["did"], misread(off, said, want)
     )
+    if (
+        hidden := T.hidden()
+    ):  # what the page itself measured (25 Dec 2026: two charts were counted as clean by eye)
+        r["fault"] = sorted({*(r.get("fault") or []), *hidden})
+        print("DRAWING FAULT: " + ". ".join(hidden))
     print(f"Nexus on the chart: {one['chart_wrong'] or 'the same'}.", flush=True)
     if over:
         r["end"] = True
@@ -348,12 +353,18 @@ def say(file):
     G.tell(w, close_words(code) + " I press play.")
     r["begun"], r["moment"] = now, ahead[-1][0] + step
     reads = dict(zip([c[0] for c in ahead], readings(day, tf, [c[0] + step for c in ahead])[0], strict=True))  # fmt: skip
-    told = close_words(code)
+    told, end = close_words(code), ahead[-1][0]
     for c in ahead:  # a candle at a time, as he would see it close
         then = {**w, "moment": c[0] + step}
         P.send_to(day, then["moment"], tf)
         G.shown(then)
         # the lines move with the candles: a level that had moved stood at its old price until the stop, its word on a candle (24 Dec 2026)
+        if (
+            c[0] == end
+        ):  # nothing of the last candle before the answer (the critic, 25 Dec 2026)
+            P.save_skill(day, [])
+            P.say(day, "I read it again before the script says it.")
+            break
         levels(then, reads[c[0]], tf, c[0], step)
         if (now_said := close_words(reads[c[0]])) != told:
             told = now_said

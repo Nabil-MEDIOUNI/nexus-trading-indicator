@@ -215,3 +215,14 @@ The 4H pair and a session's end change at the close in `sweeps.js` (what the nex
 **Decided:** both are right for their use. The rounds never stop at the second a period changes, so there the two agree.
 Next five mistakes to watch: dead kill zones in a V or a backtest, "seen" never asked, a state that never moves scored as right, twenty charts of a few days,
 script and judge sharing one choice.
+
+## The critic's second look at the swing, 25 December 2026, 01:52
+
+"Swing: NOT PASSED. The reading passes. The drawing does not." 32 charts of 16 days, its own count the same as ours. What it found, and what was done:
+1. The drawing fault lay inside the last 20 (charts 20 and 25) and the record did not hold it. Written into the record, 20 new charts after the repair.
+2. While playing, the page showed the script's reading of the last candle before the answer. Closed in all three rounds.
+3. Turns of the way without an internal break, the solid 1H's swing, equal prices and a candle that makes the point and ends the leg were not counted. They are now.
+4. An answer sent back as incomplete left no trace. It does now.
+5. At a 4H close one script held the old pair, another the new one. `next` in `levels.js` gives what holds for the next candle, the same as `sweeps.js`, tested.
+
+**Its third look, 25 December: the swing is PASSED.** Concept 2 as a whole waits for more internal breaks played live: BOS up, CHoCH down on 15m, CHoCH up on 4H.

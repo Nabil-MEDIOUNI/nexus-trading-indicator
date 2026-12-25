@@ -222,3 +222,17 @@ test("a price in the words keeps its dot clear of the digits", async ({ page, ap
   const r = await page.evaluate(() => { const box = document.createElement("div"); box.className = "play-say"; document.body.append(box); const w = (t) => { const s = document.createElement("span"); s.textContent = t; box.append(s); const x = s.getBoundingClientRect().width; s.remove(); return x; }; const out = { together: w("7.1"), apart: w("7") + w(".") + w("1"), one: w("1"), eight: w("8") }; box.remove(); return out; });
   expect(Math.abs(r.together - r.apart)).toBeLessThan(0.05); expect(Math.abs(r.one - r.eight)).toBeLessThan(0.05);
 });
+
+test("every light says where the newest candle stands, and what lies over it", async ({ page }) => {
+  // 25 Dec 2026: the newest candle had crept under the Nexus table, and two charts of the training were counted as clean by eye
+  const seen = await page.evaluate(async () => {
+    const c = ChartView.chart, on = { on: [{ on: "table", tf: "1h" }] }, at = async () => (await c.light.show(on))[0].newest, b = c.bars.at(-1), n = c.bars.length, out = [await at()];
+    const el = document.getElementById("cvChart").getBoundingClientRect(), t = document.getElementById("cvTable").getBoundingClientRect(), tall = b.high * 0.2;
+    // the candle moved under the table's middle: its slot, then its price, by what the chart itself says of the pixels
+    const share = (t.left + t.width / 2 - el.left) / c.chart.timeScale().width(), mid = t.top + t.height / 2 - el.top, wait = () => new Promise((r) => setTimeout(r, 200));
+    await c.camera.to({ from: n - 60 * share, to: n + 60 * (1 - share), lo: b.close - tall, hi: b.close + tall }, 0); await wait();
+    const off = c.series.coordinateToPrice(mid) - b.close; await c.camera.to({ from: n - 60 * share, to: n + 60 * (1 - share), lo: b.close - tall - off, hi: b.close + tall - off }, 0); await wait();
+    out.push(await at()); return out;
+  });
+  expect(seen[0].under).toEqual([]); expect(seen[0].at).toBeGreaterThan(40); expect(seen[1].under, JSON.stringify(seen)).toEqual(["the Nexus table"]);
+});

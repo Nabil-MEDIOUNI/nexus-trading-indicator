@@ -3,10 +3,12 @@ blind-trial skill, references/plans/swing.md.
 
   python cockpit/lab/swings.py open          the next chart: the points Nexus had named before the candles given, then the candles in numbers
   python cockpit/lab/swings.py say FILE      the reader's answer. It is written down, judged and shown, then the chart plays on to the next stop
+  python cockpit/lab/swings.py fault N WORDS a drawing fault seen in the screenshots of chart N: it is written into the record
   python cockpit/lab/swings.py score         the last 20 charts, and how often each thing HAPPENED live
 
 FILE holds {"stood": [[NAME, PRICE, "DD HH:MM"], ...], "leg": "up|down", "live": [NAME, PRICE], "turn": PRICE, "past": [PRICE, NAME] or null,
-"swing": "up|down", "last": the newest candle read}.
+"swing": "up|down", "hour": [NAME, PRICE, "up|down"], "last": the newest candle read}. hour, under 1H only: the solid line there, the 1H's own
+running point (its open candle counts) and its swing's way (his word 205).
 stood: the points that came to stand since the last stop, each with the candle that made it (UTC, its open), [] for none and at the first stop.
 turn: the price that ends the leg once a candle reaches it. past: the price over (or under) which the running point changes its name, and that
 name, null when it is past the point before it already. Under 1H all of it is the chart's own swing, the dashed line.
@@ -39,6 +41,12 @@ NEED = {
     "way down": 10,
     "way turns by a wick only": 3,
     "close to ending the leg, and not": 10,
+    "way up, no internal break": 3,
+    "way down, no internal break": 3,
+    "the 1H's swing moved": 5,
+    "the end of the leg reached to the tick": 1,
+    "the last point reached to the tick, not past it": 1,
+    "one candle past the point that ends its leg": 2,
 }
 TABLE = {"5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "Daily"}
 
@@ -49,7 +57,20 @@ def readings(day, tf, moments):
     kept = [c[:5] for c in G.bars_at({"id": day, "moment": moments[-1]}, tf, 1000)]
     ask = {"step": step, "moments": moments, "bars": kept, "minutes": T.judged(day, tf, moments[-1])[tf]}  # fmt: skip
     got = json.loads(G.ask_node(ask, os.path.join("..", "lab", "swing.js")))
+    broke = {(t, "up" if d > 0 else "down") for t, d in got["breaks"]}
+    for x in got["judge"]:
+        x["broke"] = broke
     return got["script"], got["judge"]
+
+
+def hour_of(day, tf, moment):
+    """The 1H's swing at a moment of a chart under 1H, by the script and by the judge: [name, price, way]. None from 1H on."""
+    if G.TF_MIN[tf] >= 60:
+        return None, None
+    hour = {"bars": [c[:5] for c in G.bars_at({"id": day, "moment": moment}, "1h", 1000)], "minutes": T.judged(day, "1h", moment)["1h"]}  # fmt: skip
+    ask = {"step": 60 * MIN, "moments": [moment], "bars": hour["bars"], "minutes": hour["minutes"], "hour": hour}  # fmt: skip
+    got = json.loads(G.ask_node(ask, os.path.join("..", "lab", "swing.js")))["hour"]
+    return tuple([got[k]["live"]["name"], got[k]["live"]["p"], got[k]["swing"]] for k in ("script", "judge"))  # fmt: skip
 
 
 def stood(read, begun, until):
@@ -93,8 +114,11 @@ def happened(reads, cs, begun, until):
     size = sum(c[2] - c[3] for c in cs) / max(1, len(cs))
     for a, b, c in zip(reads, reads[1:], cs, strict=False):
         up = a["leg"] == "up"
+        lo, hi = (c[3], c[2]) if up else (-c[2], -c[3])
         if a["swing"] != b["swing"]:
             out.append(f"way {b['swing']}")
+            if (c[0], b["swing"]) not in b.get("broke", ()):
+                out.append(f"way {b['swing']}, no internal break")
             past = b["leg"] == a["leg"] and a["past"]
             if past and (c[4] <= past if up else c[4] >= past):
                 out.append("way turns by a wick only")
@@ -102,6 +126,14 @@ def happened(reads, cs, begun, until):
             out.append(f"{a['live']['name']} becomes {b['live']['name']}")
         if a["leg"] == b["leg"] and a["turn"] is not None and 0 < (c[3] - a["turn"] if up else a["turn"] - c[2]) <= size / 4:  # fmt: skip
             out.append("close to ending the leg, and not")
+        # the look-alikes that are decided by a hair (the critic, 25 Dec 2026: only the scripts had met them)
+        side = 1 if up else -1
+        if a["turn"] is not None and lo == a["turn"] * side:
+            out.append("the end of the leg reached to the tick")
+        if a["past"] is not None and hi == a["past"] * side:
+            out.append("the last point reached to the tick, not past it")
+        if a["leg"] != b["leg"] and a["live"] and hi > a["live"]["p"] * side:
+            out.append("one candle past the point that ends its leg")
     return out
 
 
@@ -147,7 +179,7 @@ def differs(told, name, price, forming):
     return [] if ok else [f"Nexus shows {told.get('word')} {told.get('price')}, it was {name} {price}"]  # fmt: skip
 
 
-def tell(w, tf, turns, was, now, off):
+def tell(w, tf, turns, was, now, hour, off):
     """The points that came to stand, then the running point and the table's swing, each read back from the chart."""
     bad, kind = [], "inner" if G.TF_MIN[tf] < 60 else "swing"
     P.save_skill(w["id"], [])
@@ -163,6 +195,11 @@ def tell(w, tf, turns, was, now, off):
     told = T.seen(w, [{"on": "table", "tf": TABLE[tf]}], f"The swing is {now['swing']}.")[0]  # fmt: skip
     if told.get("swing") != now["swing"]:
         bad.append(f"the table says swing {told.get('swing')}, it was {now['swing']}")
+    if hour:
+        solid, row = T.seen(w, [{"on": "swing"}, {"on": "table", "tf": "1H", "col": "Swing"}], f"The solid line is the 1H's: {{1.word}} {{1.price}}, its swing is {hour[2]}.")  # fmt: skip
+        bad += differs(solid, hour[0], hour[1], True)
+        if row.get("says") != hour[2]:
+            bad.append(f"the table says 1H swing {row.get('says')}, it was {hour[2]}")
     if off:
         G.tell(w, f"I missed {off}.")
     return bad
@@ -212,11 +249,24 @@ def open_chart():
     T.move(w, r)
     n = len(done()) + 1
     P.say(day, f"Chart {n}, {G.NAMES.get(tf, tf.upper())}. I read the swing: which leg runs, and what ends it.")  # fmt: skip
-    cs = R.rows(day, tf, 0, now)[-60:]
-    early = readings(day, tf, [cs[0][0]])[0][0]
-    print(f"Chart {n}, {tf}. Before these candles Nexus had: " + ", ".join(f"{x['name']} {x['p']:g} ({R.stamp(x['t'])})" for x in early["turns"]) + f". The leg ran {early['leg']}, its {early['live']['name']} {early['live']['p']:g}, the swing {early['swing']}.")  # fmt: skip
+    cs = R.rows(day, tf, 0, now)[-69:]
+    early = readings(day, tf, [cs[9][0]])[0][
+        0
+    ]  # the first nine are only there to find the end of a leg by
+    print(f"Chart {n}, {tf}. Up to {R.stamp(cs[9][0])} Nexus had: " + ", ".join(f"{x['name']} {x['p']:g} ({R.stamp(x['t'])})" for x in early["turns"]) + f". The leg ran {early['leg']}, its {early['live']['name']} {early['live']['p']:g}, the swing {early['swing']}.")  # fmt: skip
     print("Candle (its open, UTC), high, low, close:")
     print(R.numbers(cs))
+    if G.TF_MIN[tf] < 60:
+        hours = [c[:5] for c in G.bars_at(w, "1h", 40)]
+        was = readings(
+            day, "1h", [hours[9][0]]
+        )[
+            0
+        ][
+            0
+        ]  # the first nine are there to find the end of a leg by, never read from half a window
+        print(f"The 1H up to {R.stamp(hours[9][0])}: " + ", ".join(f"{x['name']} {x['p']:g}" for x in was["turns"]) + f". Its leg ran {was['leg']}, its {was['live']['name']} {was['live']['p']:g}, the swing {was['swing']}. The 1H's, the last one open:")  # fmt: skip
+        print(R.numbers(hours))
 
 
 def say(file):
@@ -231,6 +281,12 @@ def say(file):
     day, tf, now = r["id"], r["tf"], r["moment"]
     step = G.TF_MIN[tf] * MIN
     lack = [k for k in ("stood", "leg", "live", "turn", "past", "swing", "last") if k not in said]  # fmt: skip
+    if G.TF_MIN[tf] < 60 and "hour" not in said:
+        lack.append("hour")
+    if lack or said["last"] != R.stamp(R.rows(day, tf, now - 1000 * step, now)[-1][0]):
+        # an answer sent back leaves its trace (the critic, 25 Dec 2026)
+        r.setdefault("sent_back", []).append({"moment": now, "said": said})
+        T.kept(CHART, r)
     if lack:
         raise SystemExit(f"Say it whole first: {', '.join(lack)}.")
     if said["last"] != (last := R.stamp(R.rows(day, tf, now - 1000 * step, now)[-1][0])):  # fmt: skip
@@ -239,10 +295,14 @@ def say(file):
     cs = R.rows(day, tf, begun, now) if r["stops"] else []
     script, truth = readings(day, tf, [begun, *(c[0] + step for c in cs)])
     right, got = (want(x[-1], stood(x[-1], begun, now) if cs else []) for x in (truth, script))  # fmt: skip
+    got["hour"], right["hour"] = hour_of(day, tf, now)
+    said.setdefault("hour", None)
     off, off2 = judge(right, said, T.EYE * T.average(day, tf, now)), judge(right, got, 0)  # fmt: skip
     if script[-1]["turns"] != truth[-1]["turns"]:
         off2.append("an older point")
     one = {"moment": now, "said": said, "script": got, "truth": right, "eye_wrong": off, "script_wrong": off2, "happened": happened(truth, cs, begun, now) if cs else [], "chart_wrong": []}  # fmt: skip
+    if r["stops"] and right["hour"] and right["hour"] != r["stops"][-1]["truth"].get("hour"):  # fmt: skip
+        one["happened"].append("the 1H's swing moved")
     r["stops"].append(one)
     T.kept(CHART, r)  # the verdict is kept before anybody reads it
     print(f"Said: {'right' if not off else 'WRONG ' + ', '.join(f'{k} {said[k]}, it was {right[k]}' for k in off)}. Script: {'right' if not off2 else 'WRONG ' + str(off2)}.")  # fmt: skip
@@ -253,9 +313,14 @@ def say(file):
     ahead = ahead[: stop_at(ahead, said["leg"], said["turn"], said["past"])]
     print("The chart is done." if over else f"Next {len(ahead)}:\n" + R.numbers(ahead), flush=True)  # fmt: skip
     w = {"id": day, "moment": now, "start": B.start(B.one(day))}
-    missed = {"stood": "a point that stands", "leg": "the leg", "live": "the running point", "turn": "the price that ends the leg", "past": "the price that changes the name", "swing": "the swing"}  # fmt: skip
+    missed = {"stood": "a point that stands", "leg": "the leg", "live": "the running point", "turn": "the price that ends the leg", "past": "the price that changes the name", "swing": "the swing", "hour": "the 1H's swing"}  # fmt: skip
     turns = [x for x in script[-1]["turns"] if begun <= x["made"] < now] if cs else []
-    one["chart_wrong"] = tell(w, tf, turns, script[0] if cs else None, script[-1], " and ".join(missed[k] for k in off))  # fmt: skip
+    one["chart_wrong"] = tell(w, tf, turns, script[0] if cs else None, script[-1], got["hour"], " and ".join(missed[k] for k in off))  # fmt: skip
+    if (
+        hidden := T.hidden()
+    ):  # what the page itself measured (25 Dec 2026: two charts were counted as clean by eye)
+        r["fault"] = sorted({*(r.get("fault") or []), *hidden})
+        print("DRAWING FAULT: " + ". ".join(hidden))
     print(f"Nexus on the chart: {one['chart_wrong'] or 'the same'}.", flush=True)
     if over:
         r["end"] = True
@@ -268,17 +333,31 @@ def say(file):
     draw(w, script[-1], tf, now - step, step)
     G.tell(w, words(script[-1]) + " I press play.")
     r["begun"], r["moment"] = now, ahead[-1][0] + step
-    told = words(script[-1])
+    told, end = words(script[-1]), ahead[-1][0]
     for c, x in zip(ahead, readings(day, tf, [c[0] + step for c in ahead])[0], strict=True):  # fmt: skip
         then = {**w, "moment": c[0] + step}
         P.send_to(day, then["moment"], tf)
         G.shown(then)
+        if (
+            c[0] == end
+        ):  # the script says nothing of the last candle before the answer (the critic, 25 Dec 2026: its prices stood on the page)
+            P.save_skill(day, [])
+            P.say(day, "I read it again before the script says it.")
+            break
         draw(then, x, tf, c[0], step)
         if (new := words(x)) != told:
             told = new
             P.say(day, told)
         time.sleep(R.PACE)
     T.kept(CHART, r)
+
+
+def fault(n, words):
+    got = done()
+    got[n - 1]["fault"] = sorted({*(got[n - 1].get("fault") or []), words})
+    with open(T.path(DONE), "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(x) + "\n" for x in got)
+    print(f"Chart {n}: {words}.")
 
 
 def score(since=0):
@@ -292,6 +371,8 @@ if __name__ == "__main__":
         open_chart()
     elif do == "say":
         say(sys.argv[2])
+    elif do == "fault":
+        fault(int(sys.argv[2]), " ".join(sys.argv[3:]))
     elif do == "score":
         score(int(sys.argv[2]) if len(sys.argv) > 2 else 0)
     else:

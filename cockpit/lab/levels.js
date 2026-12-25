@@ -53,4 +53,14 @@ function read({ tf, moment, bars }) {
   };
   return { over: pick(1), under: pick(-1), session: open, running: list.filter((l) => l.running).map(({ name, p }) => ({ name, p })), taken: list.filter((l) => !l.stands && !l.old).map((l) => ({ name: l.name, p: l.p, how: met(l, last) })), all: list };
 }
-module.exports = { read, lines, met, dayOf, nextDay, TF, NAMES };
+// what stands for the candle after the moment, for a script that decides at a close. At the very close of a 4H, day or week Nexus still draws the old
+// pair, the new one comes with the next candle. The next candle meets the new one (the critic, 25 Dec 2026: at a 4H close two scripts named two pairs)
+function next({ tf, moment, bars }) {
+  const { all } = read({ tf, moment, bars });
+  return all.filter((l) => l.stands && !l.running && !l.old).flatMap((l) => {
+    if (l.until == null || l.until > moment) return [{ name: l.name, p: l.p }];
+    const big = PERIOD[l.name.slice(0, 2)], b = (bars[big] || []).findLast((c) => c.time + TF[big] <= moment);
+    return b ? [{ name: l.name, p: l.side === "high" ? b.high : b.low }] : [];
+  });
+}
+module.exports = { read, next, lines, met, dayOf, nextDay, TF, NAMES };

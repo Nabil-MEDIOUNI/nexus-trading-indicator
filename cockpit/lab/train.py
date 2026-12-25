@@ -334,7 +334,22 @@ def seen(w, on, words, wait=60):
         if time.time() > end:
             raise SystemExit("No page of the training desk is open on this day, so nothing was checked.")  # fmt: skip
         time.sleep(0.5)
+    place = told[0].get("newest") if told else None
+    if told and not place:
+        # not measured is not clean (the critic, 25 Dec 2026)
+        HIDDEN.append("the page could not find the newest candle")
+    if place and place["under"]:
+        HIDDEN.append(f"the newest candle lies under {' and '.join(place['under'])}")
     return told
+
+
+HIDDEN = []  # what the page itself measured as hidden, since the last look
+
+
+def hidden():
+    out = sorted(set(HIDDEN))
+    HIDDEN.clear()
+    return out
 
 
 def show(items, stand):

@@ -26,3 +26,18 @@ test("a line price meets after midnight was not taken: it was dead", () => {
   const early = { ...bars, "5m": bars["5m"].map((c) => (c.time === midnight - H ? { ...c, high: 102, low: 98 } : c)) };
   for (const dir of [1, -1]) assert.equal(Q.levels(early, "5m", dir).filter((l) => /London/.test(l.name) && l.takenAt === midnight - H).length, 1);
 });
+
+test("at the close of a 4H, a day and a week every script gives the next candle the new pair", () => {
+  const wave = (t) => { const k = (t - start) / H; return [100 + (k * 7) % 5, 98 - (k * 3) % 4]; }; // every hour another high and low, so an old pair never equals the new one
+  const one = []; for (let t = start; t < start + 15 * D; t += FIVE) { const [h, l] = wave(t); one.push({ time: t, open: 99, high: h, low: l, close: 99, volume: 1 }); }
+  const join = (span, off = 0) => { const box = new Map(); for (const c of one) { const k = Math.floor((c.time - off) / span) * span + off, x = box.get(k); if (!x) box.set(k, { ...c, time: k }); else { x.high = Math.max(x.high, c.high); x.low = Math.min(x.low, c.low); } } return [...box.values()]; };
+  const b = { "5m": one, "15m": join(3 * FIVE), "1h": join(H), "4h": join(4 * H), "1d": join(D), "1w": join(7 * D, 4 * D) }, week = start + 14 * D, line = (l) => l.filter((x) => /^P/.test(x.name)).map((x) => `${x.name} ${x.p}`).sort();
+  let turned = 0;
+  for (const [tf, moments] of [["5m", [week - 4 * H, week - 4 * H + FIVE, week - 24 * H, week]], ["15m", [week - 8 * H, week - 24 * H]], ["1h", [week - 4 * H, week - 3 * H, week]], ["4h", [week - 24 * H, week - 20 * H]], ["1d", [week, week - 24 * H]]]) for (const moment of moments) {
+    const cut = Object.fromEntries(Object.entries(b).map(([k, l]) => [k, l.filter((c) => c.time + (k === tf ? L.TF[k] : 0) <= moment - (k === tf ? 0 : 1))]));
+    const born = S.levels(cut, tf, moment, []).filter((x) => x.gone === Infinity && /^P/.test(x.name)), now = line(L.next({ tf, moment, bars: b }));
+    assert.deepEqual(now, line(born), `${tf} ${new Date(moment).toISOString()}`); assert.ok(now.length);
+    if (JSON.stringify(now) !== JSON.stringify(line(L.read({ tf, moment, bars: b }).all.filter((x) => x.stands)))) turned++;
+  }
+  assert.ok(turned >= 6, `the pair turned over at ${turned} of them`);
+});

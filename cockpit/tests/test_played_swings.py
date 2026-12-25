@@ -6,6 +6,7 @@ import os
 import random
 import sys
 import unittest
+import unittest.mock
 
 import test_server  # noqa: F401  its paths, never the trader's data
 
@@ -43,11 +44,42 @@ class Happening(unittest.TestCase):
     def test_a_turn_by_a_wick_is_told_from_one_by_a_close_and_a_near_miss_is_counted(self):  # fmt: skip
         a, up = read(), read(live=("High", 111.0), past=None, swing="up")
         wick = swings.happened([a, up], [[0, 109, 111, 108, 109]], 0, 1)
-        self.assertEqual(wick, ["way up", "way turns by a wick only", "LH becomes High"])  # fmt: skip
+        self.assertEqual(wick, ["way up", "way up, no internal break", "way turns by a wick only", "LH becomes High"])  # fmt: skip
+        with_break = swings.happened([a, {**up, "broke": {(0, "up")}}], [[0, 109, 111, 108, 109]], 0, 1)  # fmt: skip
+        self.assertNotIn("way up, no internal break", with_break)
         self.assertNotIn("way turns by a wick only", swings.happened([a, up], [[0, 109, 111, 108, 110.5]], 0, 1))  # fmt: skip
         near = swings.happened([a, a], [[0, 104, 104, 100.5, 102]], 0, 1)
         self.assertEqual(near, ["close to ending the leg, and not"])
         self.assertEqual(swings.happened([a, a], [[0, 104, 104, 102, 103]], 0, 1), [])
+
+    def test_the_look_alikes_decided_by_a_hair_are_counted_on_both_sides(self):
+        up, down = read(), read(leg="down", live=("HL", 95.0), turn=100.0, past=90.0)
+        got = lambda a, b, h, lo: swings.happened([a, b], [[0, 97, h, lo, 97]], 0, 1)  # noqa: E731
+        tick, same, both = "the end of the leg reached to the tick", "the last point reached to the tick, not past it", "one candle past the point that ends its leg"  # fmt: skip
+        self.assertIn(tick, got(up, down, 104, 100))
+        self.assertIn(same, got(up, up, 110, 104))
+        self.assertIn(both, got(up, down, 106, 99))
+        self.assertNotIn(both, got(up, down, 105, 99))
+        self.assertIn(tick, got(down, up, 100, 96))
+        self.assertIn(same, got(down, down, 96, 90))
+        self.assertIn(both, got(down, up, 101, 94))
+        for k in (tick, same, both):
+            self.assertNotIn(k, got(up, up, 104, 102))
+            self.assertNotIn(k, got(down, down, 98, 96))
+
+
+class Hiding(unittest.TestCase):
+    def test_a_newest_candle_under_something_is_a_fault_found_by_the_script(self):
+        import train
+
+        for under, want in (([], []), (["the Nexus table"], ["the newest candle lies under the Nexus table"])):  # fmt: skip
+            with unittest.mock.patch.object(train.G, "light", return_value=[{"on": "candle", "newest": {"at": 90, "under": under}}]):  # fmt: skip
+                train.seen({}, [{"on": "candle"}], "x")
+                self.assertEqual(train.hidden(), want)
+                self.assertEqual(train.hidden(), [])
+        with unittest.mock.patch.object(train.G, "light", return_value=[{"on": "candle"}]):  # fmt: skip
+            train.seen({}, [{"on": "candle"}], "x")
+            self.assertEqual(train.hidden(), ["the page could not find the newest candle"])  # fmt: skip
 
 
 class Dealing(unittest.TestCase):

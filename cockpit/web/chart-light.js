@@ -400,6 +400,16 @@
       while (!own() && live() && performance.now() < end) await new Promise((ok) => setTimeout(ok, 40));
       return own();
     }
+    // where the newest candle stands: how far right in the pane, and what lies over it. Measured, not looked at (25 Dec 2026: it crept under the
+    // table over a few stretches and two charts were counted as clean)
+    function newestAt(words) {
+      const f = find(c, { on: "candle" }, view()), s = f.missing ? null : shape(f), b = s && wrap(s), P = pane(), e = el.getBoundingClientRect(), t = view().table; if (!b) return null;
+      const rect = (r) => ({ x1: r.left - e.left, x2: r.right - e.left, y1: r.top - e.top, y2: r.bottom - e.top }), under = [];
+      if (t && t.offsetParent && over(rect(t.getBoundingClientRect()), b) > 0) under.push("the Nexus table");
+      if (words && over(rect(words), b) > 0) under.push("the words");
+      if (b.x2 > P.x2 || b.x1 < P.x1 || b.y1 < P.y1 || b.y2 > P.y2) under.push("the edge of the chart");
+      return { at: Math.round((100 * (b.x1 + b.x2)) / 2 / (P.x2 - P.x1)), under };
+    }
     const self = {
       get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.said || x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, frame: x.frame && { ...x.frame }, lit: x.s && { ...wrap(x.s) } })); },
       // the answer: what stands in the light, read from the chart, and what the chart does not show. Resolves once it stands
@@ -412,6 +422,7 @@
         const was = lit.filter((x) => x.s).map((x) => wrap(x.s)).pop(); from = was ? { x: (was.x1 + was.x2) / 2, y: (was.y1 + was.y2) / 2 } : null;
         lit = good.map((x) => ({ f: x.f, tag: x.g.tag != null ? String(x.g.tag).slice(0, 60) : x.f.own && nameBox(x.f) ? "" : x.f.name })); want = DARK; sig = ""; t0 = performance.now(); if (done) { const d = done; done = null; d(); }
         const stands = new Promise((ok) => { done = ok; }); wake(); await Promise.race([stands, new Promise((ok) => setTimeout(ok, 6000))]); // a page behind another paints nothing
+        const place = newestAt(at); if (place) told[0].newest = place;
         return told;
       },
       off() { going++; lit = []; stood = null; want = 0; if (done) { const d = done; done = null; d(); } if (cv) wake(); },

@@ -360,6 +360,11 @@ def say(file):
     print("The chart is done." if over else f"Next {len(ahead)}:\n" + R.numbers(ahead), flush=True)  # fmt: skip
     one["chart_wrong"] = tell(w, tf, script, cs, misread(off, right), begun)  # fmt: skip
     one["chart_wrong"] += show(w, script[-1])
+    if (
+        hidden := T.hidden()
+    ):  # what the page itself measured (25 Dec 2026: two charts were counted as clean by eye)
+        r["fault"] = sorted({*(r.get("fault") or []), *hidden})
+        print("DRAWING FAULT: " + ". ".join(hidden))
     print(f"Nexus on the chart: {one['chart_wrong'] or 'the same'}.", flush=True)
     if over:
         r["end"] = True
@@ -376,7 +381,9 @@ def say(file):
     for c, x in zip(ahead, reads, strict=True):
         P.send_to(day, c[0] + step, tf)
         G.shown({**w, "moment": c[0] + step})
-        if x["session"] != told:
+        if c is ahead[-1]:  # nothing of the last candle before the answer
+            P.say(day, "I read it again before the script says it.")
+        elif x["session"] != told:
             P.say(day, f"{x['session']} opens. Its high and low move until it is over." if x["session"] else f"{told} is over. Its high and low are levels now.")  # fmt: skip
             told = x["session"]
         time.sleep(PACE)

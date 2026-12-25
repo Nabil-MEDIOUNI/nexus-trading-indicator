@@ -3,7 +3,8 @@
 //   judge   the rule in plain words from the candles alone, written apart: it looks each thing up in the past instead of carrying it along
 // Both say: the way of the leg, its furthest point and that point's name so far, the last turns that stand, the way of the swing, and the
 // two prices the next candle can change something at: `turn` ends the leg when it is reached, `past` changes the name of its point.
-//   stdin { len, moments: [t], step, bars: [[t, o, h, l, c]], minutes: the same candles put together from raw minutes } -> { script, judge }
+//   stdin { moments: [t], step, bars: [[t, o, h, l, c]], minutes: the same candles put together from raw minutes, hour: { bars, minutes } the 1H's under
+//   1H, the open one too } -> { script, judge, hour: { script, judge }, breaks: [[t, dir]] the internal's }
 "use strict";
 const E = require("../engine/market.js"), S = require("../engine/nexus-overlay.js").SETTINGS;
 
@@ -62,9 +63,12 @@ function judge(b, rule = RULE) {
   return out;
 }
 const bar = ([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 });
-function ask({ moments, step, bars, minutes }) {
-  const cut = (l, m) => l.filter((c) => c[0] + step <= m).map(bar);
-  return { script: moments.map((m) => script(cut(bars, m))), judge: moments.map((m) => judge(cut(minutes, m)).at(-1)) };
+function ask({ moments, step, bars, minutes, hour }) {
+  const cut = (l, m) => l.filter((c) => c[0] + step <= m).map(bar), all = cut(bars, moments.at(-1)), inner = E.internalStructureSeries(all, S.cbLength);
+  return {
+    script: moments.map((m) => script(cut(bars, m))), judge: moments.map((m) => judge(cut(minutes, m)).at(-1)), breaks: all.flatMap((c, i) => (inner[i].event ? [[c.time, inner[i].dir]] : [])),
+    hour: hour ? { script: script(hour.bars.map(bar)), judge: judge(hour.minutes.map(bar)).at(-1) } : null, // the open hour counts for its point so far and its way, as on the chart
+  };
 }
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => process.stdout.write(JSON.stringify(ask(JSON.parse(s))))); }
 module.exports = { script, judge, ask, RULE, weak };
