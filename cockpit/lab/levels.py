@@ -133,27 +133,30 @@ def clock(tf, reads, cs, since):
     return out
 
 
-def met(reads, cs, since=None):
+def met(reads, cs):
     """What each candle did to the two levels said at the stop before: [name, how], and the candle of each. reads: the levels at that stop
-    and after each candle. Only while the level lives (his rule, 24 Dec 2026): from the first candle of a new period the old one is dead,
-    a session's line from Berlin's midnight. since: the moment of that stop. Chart 9 would have called a low under Wednesday's low news on a Friday morning."""
-    out, at, dead = [], [], set()
-    since = cs[0][0] + 1 if since is None and cs else since
+    and after each candle. Only while the level lives (his rule, 24 Dec 2026): from the first candle of a new period the old one is dead.
+    Chart 9 would have called a low under Wednesday's low news on a Friday morning. A session's line lives while the reading itself lists it, so
+    the first touch and Berlin's midnight end it for the script and the judge each by its own rule. Chart 68 told New York AM's high as closed
+    over twice, by a candle that never came near it. A period's level stays after a close past it, and is then met from its other side."""
+    out, at, dead, on = [], [], set(), {"over": 1, "under": -1}
     for n, c in enumerate(cs):
-        now = {x[0]: x[1] for x in reads[n + 1]["list"]}
-        turned = day_of(c[0]) != day_of(since - 1)
-        for side, k, s in (("over", 2, 1), ("under", 3, -1)):
+        stood, now = ({x[0]: x[1] for x in reads[m]["list"]} for m in (n, n + 1))
+        for side, s in list(on.items()):
             x = reads[0][side]
             if not x:
                 continue
             for name in x["names"]:
-                if (now.get(name) != x["p"]) if name.startswith("P") else turned:
+                if (now if name.startswith("P") else stood).get(name) != x["p"]:
                     dead.add(name)
             names = sorted(m for m in x["names"] if m not in dead)
-            if names and c[k] * s >= x["p"] * s:
-                how = "touched" if c[k] == x["p"] else "closed" if c[4] * s > x["p"] * s else "wick"  # fmt: skip
+            far = c[2] if s == 1 else c[3]
+            if names and far * s >= x["p"] * s:
+                how = "touched" if far == x["p"] else "closed" if c[4] * s > x["p"] * s else "wick"  # fmt: skip
                 out += [[name, how] for name in names]
-                at.append((c, side, {"p": x["p"], "names": names}, how))
+                at.append((c, "over" if s == 1 else "under", {"p": x["p"], "names": names}, how))  # fmt: skip
+            if (c[4] - x["p"]) * s > 0:  # it stands on the other side now
+                on[side] = -s
     return out, at
 
 
@@ -256,7 +259,7 @@ def news(tf, changed):
 def tell(w, tf, reads, cs, off, since):
     """The stretch just played: the candle that met a level, then what stands now."""
     bad = []
-    now, (_, at) = reads[-1], met(reads, cs, since)
+    now, (_, at) = reads[-1], met(reads, cs)
     for c, side, x, how in at[
         -2:
     ]:  # the stop is the first meeting, one candle can take both sides
@@ -279,7 +282,7 @@ def happened(tf, reads, cs, since):
     """What these closes held, by the judge, and only what the answer has to say (the critic, 25 Dec 2026: "seen" ticked meetings nobody was
     asked about)."""
     out = []
-    for _, side, x, how in met(reads, cs, since)[1]:
+    for _, side, x, how in met(reads, cs)[1]:
         for n in x["names"]:
             who = n[:2] if n.startswith("P") else "session"
             out += [f"{who} {how} {side}", *([] if who != "session" else [f"a session line taken {side}", n.rsplit(" ", 1)[0] + " taken"])]  # fmt: skip
@@ -336,7 +339,7 @@ def played(tf, cs, read, i, turns):
         part = cs[i + 1 : i + n + 1]
         out += happened(tf, read[i : i + n + 1], part, cs[i][0] + G.TF_MIN[tf] * MIN)
         stops, was, i = stops + 1, i, i + n
-        if stops > 2 and met(read[was : i + 1], part, cs[was][0] + G.TF_MIN[tf] * MIN)[0]:  # fmt: skip
+        if stops > 2 and met(read[was : i + 1], part)[0]:  # fmt: skip
             break
     return out
 
@@ -431,8 +434,8 @@ def say(file):
     begun = r.get("begun", now)
     cs = R.rows(day, tf, begun, now) if r["stops"] else []
     script, truth = readings(day, tf, [begun, *(c[0] + step for c in cs)])
-    right = want(truth[-1], met(truth, cs, begun)[0])
-    got = want(script[-1], met(script, cs, begun)[0])
+    right = want(truth[-1], met(truth, cs)[0])
+    got = want(script[-1], met(script, cs)[0])
     right["clock"], got["clock"] = (clock(tf, x, cs, begun) for x in (truth, script))
     off, off2 = judge(right, said, T.DIGITS * newest[4]), judge(right, got, 0)
     if script[-1]["list"] != truth[-1]["list"]:

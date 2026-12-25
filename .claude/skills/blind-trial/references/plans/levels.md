@@ -74,3 +74,8 @@ count is met. But charts 23, 40, 44 and 48 had drawing faults that were mended a
 - Never played, held by the years alone: yesterday's or last week's level touched to the tick, a gap in the data at a period's edge.
 - The levels' lines reach 20 candles of the timeframe past the newest one. The Pine source takes the gap between the last two candles, so after quiet
   minutes its lines run far too long. Ours differs on purpose. No price and no name changes.
+
+**Chart 68, 25 December 2026, 05:47: the twenty begin again.** My reading was right, the script and the judge were both wrong: one shared step kept
+New York AM's line alive after its first touch, because the stop came one candle late at a new 4H. The wrong candle was lit, a drawing fault. Now
+a kill zone's line lives only while each reading itself lists it, and a period's level that was closed past is met from its other side. All 238 stops
+were read again: in the exam only charts 29 and 68 change. Charts 49 to 67 were clean. The next twenty are 69 to 88.

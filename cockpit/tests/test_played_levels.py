@@ -106,14 +106,36 @@ class Meeting(unittest.TestCase):
         self.assertEqual(levels.met([old, new], [low])[0], [])
         self.assertEqual(levels.met([old, old], [low])[0], [["PDL", "wick"]])
 
-    def test_a_session_line_is_dead_from_midnight_in_berlin(self):
-        at = {"over": None, "under": {"p": 99.0, "names": ["London low", "PDL"]}, "list": [["PDL", 99.0]]}  # fmt: skip
-        # 23:55 and 00:00 in Berlin, in summer: 21:55 and 22:00 UTC of 14 August 2002
-        t = 1029362100000
-        cs = [c(100, 101, 99.5, 100, t), c(100, 101, 98.9, 100, t + 300000)]
-        self.assertEqual(levels.met([at, at, at], cs)[0], [["PDL", "wick"]])
-        self.assertEqual(levels.met([at, at], cs[1:], t + 300000)[0], [["PDL", "wick"]])
-        self.assertEqual(levels.met([at, at], [c(100, 101, 98.9, 100, t)], t)[0], [["London low", "wick"], ["PDL", "wick"]])  # fmt: skip
+    def test_a_session_line_dies_when_the_reading_drops_it(self):
+        # at the close of Berlin's midnight the readings themselves drop the day's lines, the period's level goes on
+        at = {"over": None, "under": {"p": 99.0, "names": ["London low", "PDL"]}, "list": [["London low", 99.0], ["PDL", 99.0]]}  # fmt: skip
+        night = {**at, "list": [["PDL", 99.0]]}
+        low = c(100, 101, 98.9, 100)
+        self.assertEqual(levels.met([at, night, night], [c(100, 101, 99.5, 100), low])[0], [["PDL", "wick"]])  # fmt: skip
+        self.assertEqual(levels.met([at, night], [low])[0], [["London low", "wick"], ["PDL", "wick"]])  # fmt: skip
+
+    def test_a_session_line_is_met_once(self):
+        # chart 68: closed over New York AM's high 99.548, then a candle that never came back to it, at a new 4H, so the stop came late
+        at = {"over": {"p": 99.548, "names": ["New York AM high"]}, "under": None, "list": [["New York AM high", 99.548]]}  # fmt: skip
+        gone = {"over": None, "under": None, "list": []}
+        cs = [c(99.4757, 100.262, 99.4581, 99.8127), c(99.8127, 100.048, 99.6045, 99.9806)]  # fmt: skip
+        got, lit = levels.met([at, gone, gone], cs)
+        self.assertEqual(got, [["New York AM high", "closed"]])
+        self.assertEqual([x[0] for x in lit], cs[:1])
+
+    def test_a_period_closed_past_is_met_from_its_other_side(self):
+        over = c(100, 102, 100, 101.5)
+        for candle, want, side in (
+            (c(101.5, 102, 101.2, 101.6), None, None),  # it never came back
+            (c(101.5, 102, 100.8, 101.6), "wick", "under"),
+            (c(101.5, 102, 101.0, 101.6), "touched", "under"),
+            (c(101.5, 102, 100.5, 100.6), "closed", "under"),
+        ):
+            got, lit = levels.met([FAR, FAR, FAR], [over, candle])
+            self.assertEqual(got, [["PDH", "closed"], *([["PDH", want]] if want else [])])  # fmt: skip
+            self.assertEqual([x[1] for x in lit], ["over", *([side] if side else [])])
+        back = [over, c(101.5, 102, 100.5, 100.6), c(100.6, 101.3, 100.5, 100.9)]
+        self.assertEqual([x[1] for x in levels.met([FAR] * 4, back)[1]], ["over", "under", "over"])  # fmt: skip
 
     def test_the_chart_stops_at_what_the_reader_named_a_touch_is_enough(self):
         cs = [c(100, 100.5, 99.5, 100), c(100, 101.0, 99.5, 100), c(100, 100, 100, 100)]  # fmt: skip
