@@ -1,17 +1,8 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 06:52.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 22:23.
 
-## Paused by him (230), 25 December, 06:50. Go on only when he says so
-1. **Concept 3 stands at chart 89, the exam's last.** Charts 70 to 89: Claude 19 of 20, the script 20 of 20, no drawing fault. It is NOT passed:
-   the critic has not looked for the sixth time. Its fifth look said no (05:08). The computer was shut down, so start a fresh critic.
-2. Tell it: the four faults written down late, chart 28 (yesterday's hours were shown before the answer), the look at the rare list before chart 54,
-   chart 68 (script and judge shared one wrong step), chart 69, chart 78 (a dark screen), the new dealer from chart 86 on ([mistakes.md](mistakes.md) rows 92 to 95).
-3. Chart 89's one wrong answer: P4HL and New York AM low at one price, met by one candle, said in the other order. All else was right. `levels.py`
-   compares the order of names inside one candle. It stays counted as wrong. Decide whether that order should count, with a test, before the next round.
-4. Not run since the fixes of this night: `ways.py`, `truth.py`, `shown.py`, the light stress, `levels-years.js`, the whole unit, server, lab and browser suites.
-5. Then concept 4: `lab/taken.py` and `sweeps-ask.js` are written, never run, no tests, not committed.
-6. The desks 1192 and 1193 are stopped. `desks.py` in the job's `tmp` starts them anew.
+**He said "continue" (231, 25 December, 22:09).** The training goes on without a question.
 
 ## The training (his words 190, all of it holds)
 
@@ -27,12 +18,15 @@ with 0 different, 1,294 lights with 0 faults, his own trades as before (4 of 6).
 [plans/swing.md](plans/swing.md). Then 12 more charts of internal breaks, until each had come 4 times on each timeframe. The last 20 of both rounds: the swing 20 of
 20, structure 19 of 20, the script 20 and 20, no drawing fault. The critic agreed to both.
 **229: now only the concepts, by Claude and by the scripts. Then the mixes, then setups and a system together. His page is the theory of the tools.**
-**Concept 3, levels and sessions, is being played:** `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). Its exam counts from
-chart 14, with everything that has to happen live counted. Charts 14 to 59 were all read right, but four had drawing faults: the 20 clean ones begin after chart 48. A screenshot with every answer: a dark screen stops the page.
+**Concept 3 is passed (25 December, 22:22): levels and sessions.** 76 charts in the exam, 270 stops. The last 20 (charts 70 to 89): 19 by Claude, 20 by the script,
+no drawing fault, every timeframe at least twice, on 10 days. The critic read all 270 stops again from the raw minutes with its own judge: every live count is
+met, nothing blocks. Rounds: `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). What it carries on: the last 20 hold
+few kill zone lines taken (3), a level met from its other side never decided a stop, yesterday's or last week's level to the tick was never played, nor a gap at
+a period's edge. A screenshot with every answer: a dark screen stops the page.
 **His words 224 and 225: a level has an age.** The last 4H, yesterday, last week, and only today's kill zones, until midnight in Berlin. Read [his-tools.md](his-tools.md)
 (the tools tab of his page) before every concept.
 **Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
-44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is `lab/taken.py`, written on 25 December at 05:30 and not played yet.
+44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is `lab/taken.py`, with its tests since 25 December, 22:10. Its first charts are warm up. In `tmp`: `tk.py` plays it, `nx.sh tk` opens the next.
 
 - Every answer goes candle by candle from the numbers, the swing too. No change in `cockpit/web` while a play runs: the page loads anew.
 - The training desks: 1192 (he watches it) and 1193 (spare), data in `C:/Users/nabil/.claude/jobs/cfa99a0e/desk`. `desks.py` in that job's `tmp` starts both

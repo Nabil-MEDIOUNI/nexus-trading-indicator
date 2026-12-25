@@ -71,6 +71,10 @@ def show(got, need, of=20, tfs=()):
     """The last charts, then what happened live. A stop where nothing happened stands apart: who only repeats the answer before is right there."""
     last = got[-of:]
     print(f"Charts: {len(got)} of {len({x['id'] for x in got})} days. The last {len(last)}: eye {sum(x['eye'] for x in last)}, script {sum(x['script'] for x in last)}, Nexus as said {sum(x['chart'] for x in last)}, drawing faults {sum(bool(x.get('fault')) for x in last)}.")  # fmt: skip
+    if n := sum(
+        bool(x.get("again")) for x in last
+    ):  # the critic, 25 Dec 2026: such a day is counted apart
+        print(f"Of these {n} on a day another concept had, turned over: eye {sum(x['eye'] for x in last if x.get('again'))}.")  # fmt: skip
     stops = [s for x in got for s in x["stops"]]
     live = [s for s in stops if s.get("happened")]
     print(f"Stops: {len(stops)}. Something happened at {len(live)}, read right at {sum(not s['eye_wrong'] for s in live)}. Nothing at {len(stops) - len(live)}, read right at {sum(not s['eye_wrong'] for s in stops if not s.get('happened'))}.")  # fmt: skip
