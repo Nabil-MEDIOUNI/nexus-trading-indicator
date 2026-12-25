@@ -1,6 +1,17 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 05:25.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 06:52.
+
+## Paused by him (230), 25 December, 06:50. Go on only when he says so
+1. **Concept 3 stands at chart 89, the exam's last.** Charts 70 to 89: Claude 19 of 20, the script 20 of 20, no drawing fault. It is NOT passed:
+   the critic has not looked for the sixth time. Its fifth look said no (05:08). The computer was shut down, so start a fresh critic.
+2. Tell it: the four faults written down late, chart 28 (yesterday's hours were shown before the answer), the look at the rare list before chart 54,
+   chart 68 (script and judge shared one wrong step), chart 69, chart 78 (a dark screen), the new dealer from chart 86 on ([mistakes.md](mistakes.md) rows 92 to 95).
+3. Chart 89's one wrong answer: P4HL and New York AM low at one price, met by one candle, said in the other order. All else was right. `levels.py`
+   compares the order of names inside one candle. It stays counted as wrong. Decide whether that order should count, with a test, before the next round.
+4. Not run since the fixes of this night: `ways.py`, `truth.py`, `shown.py`, the light stress, `levels-years.js`, the whole unit, server, lab and browser suites.
+5. Then concept 4: `lab/taken.py` and `sweeps-ask.js` are written, never run, no tests, not committed.
+6. The desks 1192 and 1193 are stopped. `desks.py` in the job's `tmp` starts them anew.
 
 ## The training (his words 190, all of it holds)
 
