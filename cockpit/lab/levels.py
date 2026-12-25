@@ -17,6 +17,7 @@ blind day stands in an old year."""
 
 import json
 import os
+import re
 import sys
 import time
 
@@ -98,8 +99,8 @@ def want(read, did):
 
 
 def plain(names):
-    """Names in any order and any spelling of their capitals (24 Dec 2026, chart 2: "New York lunch high" was called wrong)."""
-    return sorted(n.casefold() for n in names)
+    """Names in any order and any spelling: capitals (24 Dec 2026: "New York lunch high" was called wrong), and NY for New York (25 Dec 2026)."""
+    return sorted(re.sub(r"^ny\b", "new york", n.casefold()) for n in names)
 
 
 def judge(truth, said, room):

@@ -70,6 +70,8 @@ LOW = {
     "4h": "15m",
     "1d": "1h",
 }  # lab/vees.js LOWER
+# where a turn comes first (lab/first.js)
+DOWN = {"5m": "1m", "15m": "5m", "1h": "15m", "4h": "1h", "1d": "4h"}
 OPEN = ("waiting", "no turn", "failed")
 
 
@@ -101,9 +103,9 @@ def ask(day, tf, moments):
     bars = {k: [c[:5] for c in G.bars_at(w, k, many // G.TF_MIN[k] + 2) if c[0] >= start] for k in dict.fromkeys((tf, "4h", "1d", "1w"))}  # fmt: skip
     minutes = T.minutes(day, start, moments[-1])
     raw = squeeze(minutes, tf)
-    if LOW[tf] not in bars:
-        small = minutes if LOW[tf] == "1m" else T.minutes(day, start, moments[-1], LOW[tf])  # fmt: skip
-        bars[LOW[tf]] = [c[:5] for c in small]
+    for low in {LOW[tf], DOWN[tf]} - set(bars):
+        small = minutes if low == "1m" else T.minutes(day, start, moments[-1], low)
+        bars[low] = [c[:5] for c in small]
     got = json.loads(G.ask_node({"tf": tf, "moments": moments, "bars": bars, "minutes": raw}, os.path.join("..", "lab", "sweeps-ask.js")))  # fmt: skip
     return got["script"], got["judge"], got["marks"]
 
@@ -162,7 +164,7 @@ def want(reads, cs):
 
 def judge(truth, said, room):
     """What is wrong in an answer. room: how far a price may be off."""
-    out, low = [], lambda l: sorted(str(x).casefold() for x in l)  # noqa: E741
+    out, low = [], lambda l: L.plain(str(x) for x in l)  # noqa: E741
     off = lambda a, b: abs(a - b) > room + 1e-9  # noqa: E731
     for k in ("over", "under"):
         a, b = truth[k], said.get(k)
@@ -170,7 +172,7 @@ def judge(truth, said, room):
             out.append(k)
     if sorted(low(x) for x in truth["did"]) != sorted(low(x) for x in said["did"]):
         out.append("did")
-    a, b = (sorted(([n.casefold(), p] for n, p in x["open"])) for x in (truth, said))
+    a, b = (sorted(([*L.plain([n]), p] for n, p in x["open"])) for x in (truth, said))
     if [x[0] for x in a] != [x[0] for x in b] or any(off(x[1], y[1]) for x, y in zip(a, b, strict=True)):  # fmt: skip
         out.append("open")
     a, b = truth["turns"], said["turns"]
@@ -431,12 +433,12 @@ def named(names):
     return " and ".join([", ".join(one[:-1]), one[-1]] if len(one) > 1 else one)
 
 
-def one_candle(c, met, late):
+def one_candle(c, met, late, next_one=False):
     """What one candle did, in one short line, and what is lit. met: [name, how, p] of one side, the furthest first."""
     s = 1 if side_of((met or late)[0][0]) == "over" else -1
     names = lambda l: named(x[0] for x in l)  # noqa: E731, E741
     if not met:
-        return {"on": "candle", "t": c[0], "part": "close"}, f"Price is back {'under' if s == 1 else 'over'} {names(late)}: swept, a few candles later."  # fmt: skip
+        return {"on": "candle", "t": c[0], "part": "close"}, f"Price is back {'under' if s == 1 else 'over'} {names(late)}: swept, {'one candle' if next_one else 'a few candles'} later."  # fmt: skip
     how, p = met[0][1], met[0][2]
     same = [x for x in met if x[1] == how]
     way = "over" if s == 1 else "under"
@@ -549,16 +551,47 @@ def told_turns(turns):
     return [x for x in turns if x[1]["v"] != "no level"][-2:] or turns[-1:]
 
 
+def first_words(t, tf, at, lit=True):
+    """The turn one timeframe down, and how long before."""
+    one, way = t["first"], "up" if t["dir"] == 1 else "down"
+    early = (at - one["at"]) // (G.TF_MIN[one["tf"]] * MIN)
+    when = f"{lasted(early, one['tf'])} earlier" if early else "at the same close"
+    return f"On {one['tf']} it turned {way} first, {when}.\nThe {tf} {'CHoCH' if lit else 'turn'} grew out of this one."  # fmt: skip
+
+
+def came_first(w, tf, turns):
+    """The newest turn that had taken a level, seen where it began: one timeframe down (the trader, 25 Dec 2026, 236)."""
+    turns = [(c, t) for c, t in turns if t["v"] != "no level" and t.get("first")]
+    if not turns:
+        return []
+    (c, t), small = turns[-1], DOWN[tf]
+    one, step = t["first"], G.TF_MIN[small] * MIN
+    ago = (w["moment"] - one["t"]) // step
+    if ago > FAR:
+        return []
+    T.move(w, {"id": w["id"], "moment": w["moment"], "tf": small}, max(CLOSE, ago + CLOSE // 3))  # fmt: skip
+    at = c[0] + G.TF_MIN[tf] * MIN
+    told = broken(w, one["t"], [], [{"on": "candle", "t": one["t"], "part": "close"}], first_words(t, tf, at), first_words(t, tf, at, False))  # fmt: skip
+    time.sleep(READ)
+    T.move(w, {"id": w["id"], "moment": w["moment"], "tf": tf})
+    way = "up" if t["dir"] == 1 else "down"
+    if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - one["level"]) > 1e-6):  # fmt: skip
+        return [f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')} on {small}, it was CHoCH {way} {one['level']}"]  # fmt: skip
+    return []
+
+
 def tell(w, tf, reads, cs, off):
     """The stretch just played, the newest things: candles that took a level, then the turn."""
     bad = []
     news = [(c, r) for r, c in zip(reads[1:], cs, strict=True) if r["did"]]
     for c, r in news[-3:]:
+        before = reads[next(k for k, x in enumerate(reads) if x is r) - 1]["did"]
         for side in ("over", "under"):
             mine = [x for x in r["did"] if side_of(x[0]) == side]
             met, late = [x for x in mine if x[1] != "late"], [x for x in mine if x[1] == "late"]  # fmt: skip
             if mine:
-                g, line = one_candle(c, met, late)
+                next_one = bool(late) and [late[0][0], "past"] in [x[:2] for x in before]  # fmt: skip
+                g, line = one_candle(c, met, late, next_one)
                 T.seen(w, [g], line)
     for c, t in told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]):  # fmt: skip
         way = "up" if t["dir"] == 1 else "down"
@@ -566,6 +599,7 @@ def tell(w, tf, reads, cs, off):
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
     bad += insides(w, tf, wicks(reads)[-3:])
+    bad += came_first(w, tf, told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]))  # fmt: skip
     if off:
         G.tell(w, off)
     return bad
@@ -606,6 +640,8 @@ def say(file):
     off, off2 = judge(right, said, T.DIGITS * newest[4]), judge(right, got, 0)
     if script[-1]["rest"] != truth[-1]["rest"]:
         off2.append("a level further off")
+    if any((x["turn"] or {}).get("first") != (y["turn"] or {}).get("first") for x, y in zip(script, truth, strict=True)):  # fmt: skip
+        off2.append("where a turn came first")
     w = {"id": day, "moment": now, "start": B.start(B.one(day))}
     spent = [tuple(x) for s in r["stops"] for x in s.get("used", [])]
     held = happened(spend(truth, spent), cs) if cs else []

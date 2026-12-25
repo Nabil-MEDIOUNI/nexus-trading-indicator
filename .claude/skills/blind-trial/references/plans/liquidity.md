@@ -127,3 +127,33 @@ V that did not hold and was never told so, arms counted in candles, a CHoCH name
 4. A V that only touched the level, and one out of a zone (his words 234): the second with concept 5.
 5. The same candles one timeframe up, closed back or past (234, "how different hold more power"): counted in the mixes.
 6. A BOS as the turn, a V on 4H and 1D, wicks on both sides of one candle, a week's level: never played yet.
+
+## From high to low (his word 236, 25 December 2026)
+
+> "As I said different timeframes high to low, right? Same for all concepts ... whatever happens on high timeframes should first happen at lower timeframes"
+
+**The 1m was only his example.** The V is read one step below its own chart: 5m and 15m on the 1m, 1H on the 5m, 4H on the 15m, daily on the 1H.
+
+Is it true? Yes for price, by construction: a high candle is made of the low ones, so no close, wick or level can come on the high one before it came on the low
+one. JadeCap says it so: going down only gives more data from the same candles ([4:00](https://www.youtube.com/watch?v=ZBwotSrMloM)). LuxAlgo: "Every higher-timeframe
+reversal begins as a lower-timeframe break" ([page](https://www.luxalgo.com/library/concept/top-down-analysis.md)), and there the high one holds the veto.
+TTrades: a fine low structure against the high one is unlikely to work ([11:30](https://www.youtube.com/watch?v=Kf4c41_qO1s)). Smart Risk: the higher the
+timeframe, the more its level counts ([8:00](https://www.youtube.com/watch?v=TUke1NybhrM)).
+
+Counted on the Study weeks of his 7 markets (`lab/ladder-years.js 12 1` and `12 77`, Nexus's own CHoCHs, no trade in it):
+
+| At the close of a CHoCH on the high one | One step down | Two steps | Three steps |
+|---|---|---|---|
+| Price was past the line there too | 100 of 100 | 100 | 100 |
+| The low one already pointed the same way | 98 to 99 | 81 to 93 | 65 to 70 |
+| Of the low one's turns against it, this many became the high one's | 25 to 47 | 6 to 16 | 1 to 3 |
+
+The steps: 1D, 4H, 1H, 15m, 5m, 1m. What it teaches:
+
+- **The order of price is a law, the names are not.** Two or three steps down the small structure has often turned back again. So "it came first" is shown one step
+  down, never further.
+- **It does not work the other way round.** Most low turns die. Fewer than half become the next one's turn, 1 to 3 of 100 three steps up. A low turn is early news,
+  the high one is the confirmation. For the mixes: what tells the few that grow from the many that die (a level taken first, a V)? Not counted yet.
+- In the played round a turn that took a level is now shown where it came first, one step down (`lab/first.js`, script and judge, one sabotage noticed).
+
+How it could fool us: the last low CHoCH may be older than the leg and about something else. The words say only how long before it came.

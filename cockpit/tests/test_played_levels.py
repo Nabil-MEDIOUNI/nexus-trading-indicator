@@ -31,6 +31,12 @@ class Judging(unittest.TestCase):
         said = {**self.TRUTH, "over": [101.0, ["asia High", "pdh"]], "session": "london", "did": [["pdh", "wick"]]}  # fmt: skip
         self.assertEqual(levels.judge(self.TRUTH, said, 0), [])
 
+    def test_ny_is_new_york(self):
+        """25 Dec 2026, chart 7 of liquidity: "NY Lunch low" was called wrong, and it is the same line."""
+        self.assertEqual(levels.plain(["NY Lunch low", "Ny am high"]), levels.plain(["New York AM high", "New York Lunch low"]))  # fmt: skip
+        self.assertNotEqual(levels.plain(["NY AM high"]), levels.plain(["NY PM high"]))
+        self.assertEqual(levels.plain(["any"]), ["any"])
+
     def test_each_part_said_wrong_is_found(self):
         for k, wrong in (("over", [101.2, ["Asia high", "PDH"]]), ("over", [101.0, ["PDH"]]), ("over", None), ("under", [98, ["PDL"]]), ("session", None), ("did", [["PDH", "touched"]]), ("did", [])):  # fmt: skip
             self.assertEqual(levels.judge(self.TRUTH, {**self.TRUTH, k: wrong}, 0.05), [k], wrong)  # fmt: skip

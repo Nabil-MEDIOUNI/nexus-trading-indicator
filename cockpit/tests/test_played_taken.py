@@ -184,6 +184,36 @@ class Telling(unittest.TestCase):
                 said = taken.wick_words(wick(0, word, side), False)
                 self.assertNotRegex(said, "CHoCH|BOS")
 
+    def test_the_very_next_candle_is_one_candle_later(self):
+        """25 Dec 2026, chart 7: the next candle closed back, and the words said "a few candles later"."""
+        back = c(0, 102, 99, 100)
+        self.assertIn("one candle later", taken.one_candle(back, [], [["PDH", "late", 101]], True)[1])  # fmt: skip
+        self.assertIn("a few candles later", taken.one_candle(back, [], [["PDH", "late", 101]])[1])  # fmt: skip
+
+    def test_a_turn_is_shown_where_it_came_first(self):
+        """His 236: one timeframe down, only for a turn that took a level, only when that one had turned too."""
+        said, moved, was = [], [], (taken.T.move, taken.T.seen, taken.READ)
+        taken.T.move, taken.READ = lambda w, to, *a: moved.append(to["tf"]), 0
+        price, at = [101.0], T0 + STEP
+        taken.T.seen = lambda w, on, words: said.append(words) or [{"word": "CHoCH", "dir": "up", "price": price[0]}]  # fmt: skip
+        first = {"tf": "1m", "t": at - 4 * 60000, "level": 101.0, "at": at - 3 * 60000}
+        turn = {**TURN, "dir": 1, "v": "yes", "first": first}
+        w = {"id": "x", "moment": at}
+        try:
+            self.assertEqual(
+                taken.came_first(w, "5m", [(c(0, 102, 99, 100), turn)]), []
+            )
+            self.assertIn("On 1m it turned up first, 3 minutes earlier.", said[-1])
+            self.assertEqual(moved, ["1m", "5m"])
+            price[0] = 100.0
+            self.assertEqual(len(taken.came_first(w, "5m", [(c(0, 102, 99, 100), turn)])), 1)  # fmt: skip
+            moved.clear()
+            for t in ({**turn, "v": "no level"}, {**turn, "first": None}):
+                self.assertEqual(taken.came_first(w, "5m", [(c(0, 102, 99, 100), t)]), [])  # fmt: skip
+            self.assertEqual(moved, [])
+        finally:
+            taken.T.move, taken.T.seen, taken.READ = was
+
     def test_one_level_is_it_and_two_are_both(self):
         one = taken.one_candle(c(0, 102, 99, 101.5), [["Asia high", "past", 101]], [])[
             1
@@ -257,7 +287,7 @@ class Lighting(unittest.TestCase):
                 for d in (1, -1):
                     for v in ("yes", "no level"):
                         way, line = ("up" if d == 1 else "down"), 101.0
-                        turn = {**TURN, "dir": d, "v": v}
+                        turn = {**TURN, "dir": d, "v": v, "first": {"tf": "1m", "t": T0, "level": line, "at": T0 + 60000}}  # fmt: skip
                         self.assertEqual(taken.tell(w, "5m", [read(), read(did=did, turn=turn)], cs, "I missed."), [])  # fmt: skip
                 for word in ("V", "slow back", "slow in", "wide", "U", *taken.OPEN):
                     for side in ("over", "under"):

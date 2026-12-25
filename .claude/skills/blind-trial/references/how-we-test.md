@@ -21,6 +21,9 @@ held one break on a candle still open, and nobody noticed. Charts were counted, 
 7. **How can this test fool us?** What would still pass with the rule broken?
 8. **What does he see on the chart?**
 
+**From high to low, in every plan (his 236).** Which timeframe shows it, where it came first (one step down), which one holds more when they
+disagree, and how often a low one grows into a high one. Counted, with a source, before the first chart.
+
 ## 2. The tests, each asks something the others cannot
 
 | # | Test | It asks | Who |
