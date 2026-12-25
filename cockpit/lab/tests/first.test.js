@@ -8,7 +8,7 @@ const flip = (m) => m.map(([t, o, h, l, c]) => [t, 200 - o, 200 - l, 200 - h, 20
 const bars = (m) => m.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 1 }));
 // a break down first (else a turn up is a BOS), a small turn at 97.1, a low, and then up through that turn at minute 14
 const CLOSES = [102, 101, 102, 103, 100, 99, 98, 97, 96, 97, 95, 94, 95, 96, 98, 99];
-function both(m, minute, dir) { const now = T0 + minute * MIN, a = F.first(bars(m), "1m", now, dir), b = F.judge(m, "1m", now, dir); assert.deepEqual(a, b); return a; }
+function both(m, minute, dir) { const now = T0 + minute * MIN, from = { t: T0 + 11 * MIN, step: MIN }, a = F.first(bars(m), "1m", now, dir, from), b = F.judge(m, "1m", now, dir, from); assert.deepEqual(a, b); return a; }
 
 test("the turn is told from the close that made it, never a minute before", () => {
   for (const [m, d, line] of [[market(CLOSES), 1, 97.1], [flip(market(CLOSES)), -1, 102.9]]) {
@@ -18,7 +18,17 @@ test("the turn is told from the close that made it, never a minute before", () =
 });
 
 test("once it turned back, it no longer points the way asked", () => {
-  const m = market([...CLOSES, 98, 99, 97, 95, 93]); assert.ok(both(m, 16, 1)); assert.equal(both(m, 21, 1), null); assert.ok(both(m, 21, -1));
+  const m = market([...CLOSES, 98, 99, 97, 95, 93]); assert.ok(both(m, 16, 1)); assert.equal(both(m, 21, 1), null);
+});
+
+test("of two turns since the point the first is told, and that it turned back once", () => { // 26 Dec 2026: the last one was told, minute 29
+  const m = market([...CLOSES, 98, 97, 98, 99, 98, 97, 96, 95, 96, 97, 98, 99, 100, 101]);
+  for (const [x, d] of [[m, 1], [flip(m), -1]]) { const got = both(x, m.length, d); assert.equal(got.at, T0 + 15 * MIN); assert.equal(got.again, 1); }
+});
+
+test("a turn from before the point does not count", () => {
+  const m = market([...CLOSES, 98, 97, 98, 99, 98, 97, 96, 93, 96, 97, 98, 99, 100, 101]), now = T0 + m.length * MIN, from = { t: T0 + 20 * MIN, step: 5 * MIN };
+  const a = F.first(bars(m), "1m", now, 1, from); assert.deepEqual(a, F.judge(m, "1m", now, 1, from)); assert.ok(a.at > T0 + 23 * MIN); assert.equal(a.again, 0);
 });
 
 test("every timeframe but the 1m has the one below it", () => {

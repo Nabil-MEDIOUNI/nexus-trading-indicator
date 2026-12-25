@@ -1119,11 +1119,12 @@ def light(w, on, text=None, read=True):
     got = P.lit(w["id"], asked)
     if got is None:
         raise SystemExit("Not in the light: the page did not answer.")
-    if read and text:
-        time.sleep(min(7, max(3, 0.8 + len(str(text).split()) * 0.3)))
+    # before the time to read: a thing that is gone showed no words, and nobody waits in front of an empty chart (the critic, 26 Dec 2026)
     gone = [g["missing"] for g in got if g.get("missing")]
     if gone or len(got) != len(on):
         raise SystemExit("Not in the light: " + (" ".join(gone) or "the page did not answer."))  # fmt: skip
+    if read and text:
+        time.sleep(min(7, max(3, 0.8 + len(str(text).split()) * 0.3)))
     return got
 
 

@@ -3,6 +3,7 @@
 import os
 import sys
 import unittest
+from unittest import mock
 
 import test_server  # noqa: F401  its paths, never the trader's data
 
@@ -203,17 +204,24 @@ class Telling(unittest.TestCase):
         turn = {**TURN, "dir": 1, "v": "yes", "first": first}
         w = {"id": "x", "moment": at}
         try:
-            self.assertEqual(
-                taken.came_first(w, "5m", [(c(0, 102, 99, 100), turn)]), []
-            )
-            self.assertIn("On 1m it turned up first, 3 minutes earlier.", said[-1])
+            on = [(c(0, 102, 99, 100), turn)]
+            self.assertEqual(taken.below(w, "5m", [], on), [])
+            self.assertIn("On 1m it turned up first, 3 minutes earlier.\nThe 5m CHoCH grew out of this one.", said[-1])  # fmt: skip
+            self.assertIn("It turned back once before the 5m turn came.", taken.first_words({**turn, "first": {**first, "again": 1}}, "5m", at, False))  # fmt: skip
             self.assertEqual(moved, ["1m", "5m"])
-            price[0] = 100.0
-            self.assertEqual(len(taken.came_first(w, "5m", [(c(0, 102, 99, 100), turn)])), 1)  # fmt: skip
+            # one trip down and one up, whatever is looked at down there (the critic, 26 Dec 2026)
             moved.clear()
-            old = {**turn, "at": first["at"]}  # it turned before the point
-            for t in ({**turn, "v": "no level"}, {**turn, "first": None}, old):
-                self.assertEqual(taken.came_first(w, "5m", [(c(0, 102, 99, 100), t)]), [])  # fmt: skip
+            taken.below({"id": "x", "moment": at}, "5m", [wick(0)], on)
+            self.assertEqual(moved, ["1m", "5m"])
+            moved.clear()
+            high = {**turn, "first": {**first, "tf": "5m"}}
+            taken.below({"id": "x", "moment": at}, "15m", [wick(0)], [(c(0, 102, 99, 100), high)])  # fmt: skip
+            self.assertEqual(moved, ["5m", "1m", "15m"])
+            price[0] = 100.0
+            self.assertEqual(len(taken.below(w, "5m", [], on)), 1)
+            moved.clear()
+            for t in ({**turn, "v": "no level"}, {**turn, "first": None}):
+                self.assertEqual(taken.below(w, "5m", [], [(c(0, 102, 99, 100), t)]), [])  # fmt: skip
             self.assertEqual(moved, [])
         finally:
             taken.T.move, taken.T.seen, taken.READ = was
@@ -233,6 +241,22 @@ class Telling(unittest.TestCase):
         said = taken.one_candle(c(0, 99.6, 99.1, 99.12), three, [])[1]
         self.assertEqual(said, "This candle closed under P4HL, PDL and EQL. Past all of them, not back yet.")  # fmt: skip
         self.assertEqual(taken.named(["P4HL", "P4HL", "PDL"]), "P4HL and PDL")
+
+    def test_the_level_in_the_words_is_in_the_light(self):
+        """The critic, 26 Dec 2026: only the candle was lit, and the level had no line left on the chart."""
+        for how, part in (("past", "candle"), ("swept", "sweep"), ("touched", "candle"), ("late", "candle")):  # fmt: skip
+            x = [["PDH", how, 101], ["Asia high", how, 101], ["EQH", how, 100.5]]
+            on = taken.one_candle(c(0, 102, 99, 101.5), [] if how == "late" else x, x if how == "late" else [], tf="15m")[0]  # fmt: skip
+            self.assertEqual([g["on"] for g in on], [part, "path", "path"])
+            self.assertEqual([g["tag"] for g in on[1:]], ["PDH and Asia high 101.00", "EQH 100.50"])  # fmt: skip
+            self.assertEqual({p["p"] for p in on[1]["points"]}, {101})
+
+    def test_a_level_replaced_since_is_told_with_its_price(self):
+        t = {**TURN, "swept": ["PWL"], "took": [["PWL", 97.39]]}
+        now = taken.standing(read(None, (95.81, ["PWL"])))
+        self.assertEqual(taken.turn_words(t, True, now), "The older PWL (97.39) swept, then the CHoCH.")  # fmt: skip
+        for same in ({}, {"PWL": {97.39}}):
+            self.assertEqual(taken.turn_words(t, True, same), "PWL swept, then the CHoCH.")  # fmt: skip
 
 
 class Lighting(unittest.TestCase):
@@ -259,14 +283,22 @@ class Lighting(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.lit("Not in the light: the page did not answer.")
 
+    def test_a_break_that_is_gone_costs_no_silence(self):
+        """The critic, 26 Dec 2026: the time to read was waited for before the answer was looked at, 6 to 8 seconds of an empty chart."""
+        G, slept = taken.G, []
+        gone = [{"on": "break", "missing": "Nexus shows no break there."}]
+        with mock.patch.object(G.P, "light", lambda *a: {"at": 1}), mock.patch.object(G.P, "watched", lambda: True), mock.patch.object(G, "shown", lambda w: None), mock.patch.object(G.P, "lit", lambda *a: gone), mock.patch.object(G.time, "sleep", slept.append), self.assertRaises(SystemExit):  # fmt: skip
+            G.light({"id": "x", "moment": T0 + STEP}, [{"on": "break", "t": T0}], "eight words that nobody ever gets to see")  # fmt: skip
+        self.assertEqual(slept, [])
+
     def test_two_wicks_take_the_chart_down_once_and_up_once(self):
         way, was = [], (taken.T.move, taken.T.seen, taken.READ)
         taken.T.move, taken.READ = lambda w, s, many=None: way.append(s["tf"]), 0
         taken.T.seen = lambda w, on, words: way.append("lit") or [{"word": "CHoCH", "dir": "up", "price": 100.5}]  # fmt: skip
         try:
             w = {"id": "x", "moment": T0 + 3 * STEP}
-            self.assertEqual(taken.insides(w, "5m", [wick(0), wick(1)]), [])
-            self.assertEqual(taken.insides(w, "5m", []), [])
+            self.assertEqual(taken.below(w, "5m", [wick(0), wick(1)], []), [])
+            self.assertEqual(taken.below(w, "5m", [], []), [])
         finally:
             taken.T.move, taken.T.seen, taken.READ = was
         self.assertEqual(way, ["1m", "lit", "lit", "5m"])

@@ -28,7 +28,7 @@ a period's edge. A screenshot with every answer: a dark screen stops the page.
 **Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
 44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is `lab/taken.py`, with its tests since 25 December, 22:10. Its first charts are warm up. In `tmp`: `tk.py` plays it, `nx.sh tk` opens the next.
 
-**The warm up stands at 10 charts (26 December, 00:01):** the script right on all 10, Claude on 5 (charts 1, 3, 5, 8, 10). Misses: a newer small turn skipped (2, 4,
+**The warm up stands at 10 charts (26 December, 00:00):** the script right on all 10, Claude on 5 (charts 1, 3, 5, 8, 10). Misses: a newer small turn skipped (2, 4,
 6), a name's spelling (7, now accepted), the week before last forgotten in `open` (9). So before each answer, in writing: every small turn of the stretch in order, and
 each period twice, its present pair and the one before. Charts 8 and 9 showed a V over a 1H level and two daily wicks at last week's levels. Chart 11 is next (15m).
 Then the exam: `FIRST` in `lab/taken.py`, kill zone lines first. **His 236: every concept from high to low**, the count and sources in [plans/liquidity.md](plans/liquidity.md)

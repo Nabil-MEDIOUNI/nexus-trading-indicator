@@ -16,7 +16,7 @@ const WIDE = { "1d": 200, "4h": 200, "1h": 200, "15m": 200, "5m": 300 }, WARM = 
 
 // what the lower one said at each of the high one's turns. high, low: candles with time, the lower ones from the same moment on
 function hold(high, low, stepH, stepL) {
-  const H = M.internalStructureSeries(high, SETTINGS.cbLength), L = M.internalStructureSeries(low, SETTINGS.cbLength), out = { turns: [], low: [], judged: [] };
+  const H = M.internalStructureSeries(high, SETTINGS.cbLength), L = M.internalStructureSeries(low, SETTINGS.cbLength), out = { turns: [], low: [], judged: [], first: [] };
   const shutL = low.map((b) => b.time + stepL), flips = []; L.forEach((x, k) => { if (x && x.event && x.isChoch) flips.push({ k, at: shutL[k], dir: x.dir }); });
   let k = 0, f = 0;
   for (let i = WARM; i < high.length; i++) {
@@ -24,7 +24,11 @@ function hold(high, low, stepH, stepL) {
     const at = high[i].time + stepH, d = H[i].dir; while (k + 1 < low.length && shutL[k + 1] <= at) k++; while (f + 1 < flips.length && flips[f + 1].at <= at) f++;
     let first = k; for (let j = k; j >= 0 && low[j].time >= high[i].time; j--) if ((low[j].close - H[i].level) * d > 0) first = j;
     const same = L[k] && L[k].state === d, turn = flips[f] && flips[f].at <= at && flips[f].dir === d ? flips[f] : null;
-    if (F.DOWN[HL[stepH]] === HL[stepL]) out.judged.push(JSON.stringify(F.first(low, HL[stepL], at, d)) === JSON.stringify(F.judge(low.map((b) => [b.time, b.open, b.high, b.low, b.close]), HL[stepL], at, d)));
+    if (F.DOWN[HL[stepH]] === HL[stepL]) { // the point: the furthest price of the last 20 candles, near enough to hold the two against each other
+      let p = i; for (let j = i; j >= Math.max(0, i - 20); j--) if (d === 1 ? high[j].low < high[p].low : high[j].high > high[p].high) p = j;
+      const from = { t: high[p].time, step: stepH }, x = F.first(low, HL[stepL], at, d, from); out.first.push(x && { early: (at - x.at) / stepH, again: x.again });
+      out.judged.push(JSON.stringify(x) === JSON.stringify(F.judge(low.map((b) => [b.time, b.open, b.high, b.low, b.close]), HL[stepL], at, d, from)));
+    }
     out.turns.push({ past: (low[k].close - H[i].level) * d > 0, early: (at - shutL[first]) / stepH, same, before: turn ? (at - turn.at) / stepH : null });
   }
   // up: a lower turn against the high one's way, until the lower turns back
@@ -44,7 +48,7 @@ function run(windows, seed) {
   for (const [tf, lows] of Object.entries(BELOW)) for (const lo of lows) for (const coin of COINS) for (let n = 0; n < windows; n++) {
     const end = Math.floor((Date.parse(weeks[Math.floor(rnd() * weeks.length)]) + 7 * 864e5) / MS[tf]) * MS[tf], from = end - WIDE[tf] * MS[tf];
     const high = get(coin, tf, from, end), low = get(coin, lo, from, end); if (high.length < WIDE[tf] * 0.9 || !low.length) continue;
-    const got = hold(high, low, MS[tf], MS[lo]), r = (rows[`${tf} ${lo}`] ||= { turns: [], low: [], judged: [] }); r.turns.push(...got.turns); r.low.push(...got.low); r.judged.push(...got.judged);
+    const got = hold(high, low, MS[tf], MS[lo]), r = (rows[`${tf} ${lo}`] ||= { turns: [], low: [], judged: [], first: [] }); r.turns.push(...got.turns); r.low.push(...got.low); r.judged.push(...got.judged); r.first.push(...got.first);
   }
   db.close(); return rows;
 }
@@ -53,6 +57,7 @@ if (require.main === module) {
   const t0 = Date.now(), rows = run(+process.argv[2] || 3, +process.argv[3] || 1), pct = (n, of) => `${((100 * n) / of).toFixed(1)}`.padStart(5), mid = (l) => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
   console.log("high low | its CHoCHs | past the line on the low one too | the low one already the same way | it had turned, in high candles before (middle) | low CHoCHs against it | became the high one's");
   for (const [k, r] of Object.entries(rows)) { const t = r.turns, n = t.length, b = t.map((x) => x.before).filter((x) => x !== null); console.log(`${k.padEnd(8)} | ${String(n).padStart(5)} | ${pct(t.filter((x) => x.past).length, n)} % | ${pct(t.filter((x) => x.same).length, n)} % | ${mid(b).toFixed(2)} | ${String(r.low.length).padStart(5)} | ${pct(r.low.filter(Boolean).length, r.low.length)} %`); }
+  for (const [k, r] of Object.entries(rows)) { const x = r.first.filter(Boolean); if (x.length) console.log(`${k.padEnd(8)} | the first lower turn since the point came ${mid(x.map((y) => y.early)).toFixed(2)} high candles before (middle), and turned back in between in ${pct(x.filter((y) => y.again).length, x.length)} %`); }
   const j = Object.values(rows).flatMap((r) => r.judged); console.log(`Where the turn came first, script against judge: ${j.length} asked, ${j.filter((x) => !x).length} different.`); if (j.some((x) => !x)) process.exitCode = 1;
   console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }

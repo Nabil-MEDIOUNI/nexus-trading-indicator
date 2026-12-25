@@ -144,16 +144,20 @@ Counted on the Study weeks of his 7 markets (`lab/ladder-years.js 12 1` and `12 
 
 | At the close of a CHoCH on the high one | One step down | Two steps | Three steps |
 |---|---|---|---|
-| Price was past the line there too | 100 of 100 | 100 | 100 |
 | The low one already pointed the same way | 98 to 99 | 81 to 93 | 65 to 70 |
 | Of the low one's turns against it, this many became the high one's | 25 to 47 | 6 to 16 | 1 to 3 |
 
-The steps: 1D, 4H, 1H, 15m, 5m, 1m. What it teaches:
+The steps: 1D, 4H, 1H, 15m, 5m, 1m. The critic checked it on 26 December with new seeds. "Price was past the line on the low one too, 100 of 100" was in the table
+and proves nothing: both candles share one last close. And at any other close the two timeframes agree in 53 to 62 of 100, so 98 does mean something. What it teaches:
 
 - **The order of price is a law, the names are not.** Two or three steps down the small structure has often turned back again. So "it came first" is shown one step
   down, never further.
 - **It does not work the other way round.** Most low turns die. Fewer than half become the next one's turn, 1 to 3 of 100 three steps up. A low turn is early news,
   the high one is the confirmation. For the mixes: what tells the few that grow from the many that die (a level taken first, a V)? Not counted yet.
-- In the played round a turn that took a level is now shown where it came first, one step down (`lab/first.js`, script and judge, one sabotage noticed).
+- In the played round a turn that took a level is shown where it came first, one step down (`lab/first.js`, script and judge). First means the first one since the
+  point: in 27 to 60 of 100 turns an earlier one had come than the last (the critic). It turned back in between in 50 to 70 of 100, and the words say so
+  (`ladder-years.js 3 501`, 898 asked, 0 different).
+- **A sweep has it too, and it is still to be played:** a wick that closed back on the high one had closed past the level one step down in 35 to 48 of 100, on 5m with
+  1m in 70 to 72 (the critic, at the highest or lowest of ten candles, not at his levels). So "swept" up here is often "past, then back" down there.
 
 How it could fool us: the last low CHoCH may be older than the leg and about something else. The words say only how long before it came.

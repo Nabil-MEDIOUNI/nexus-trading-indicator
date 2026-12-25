@@ -433,28 +433,53 @@ def named(names):
     return " and ".join([", ".join(one[:-1]), one[-1]] if len(one) > 1 else one)
 
 
-def one_candle(c, met, late, next_one=False):
-    """What one candle did, in one short line, and what is lit. met: [name, how, p] of one side, the furthest first."""
+def lines(c, tf, taken_now):
+    """The levels a line speaks of, in the light with their names: from a few candles before to the candle that met them. The chart no longer
+    draws a level once price took it, so the words named a thing nobody saw (the critic, 26 Dec 2026)."""
+    at = {}
+    for name, _, p in taken_now:
+        at.setdefault(p, []).append(name)
+    back = 12 * G.TF_MIN[tf] * MIN
+    return [{"on": "path", "tag": f"{named(who)} {p:.2f}", "points": [{"t": c[0] - back, "p": p}, {"t": c[0], "p": p}]} for p, who in list(at.items())[:3]]  # fmt: skip
+
+
+def one_candle(c, met, late, next_one=False, tf="5m"):
+    """What one candle did, in one short line, and what is lit: the candle and the levels. met: [name, how, p] of one side, the furthest first."""
     s = 1 if side_of((met or late)[0][0]) == "over" else -1
     names = lambda l: named(x[0] for x in l)  # noqa: E731, E741
     if not met:
-        return {"on": "candle", "t": c[0], "part": "close"}, f"Price is back {'under' if s == 1 else 'over'} {names(late)}: swept, {'one candle' if next_one else 'a few candles'} later."  # fmt: skip
+        return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, late)], f"Price is back {'under' if s == 1 else 'over'} {names(late)}: swept, {'one candle' if next_one else 'a few candles'} later."  # fmt: skip
     how, p = met[0][1], met[0][2]
     same = [x for x in met if x[1] == how]
     way = "over" if s == 1 else "under"
     if how == "touched":
-        return {"on": "candle", "t": c[0], "part": "high" if s == 1 else "low"}, f"{names(same)} touched to the tick. Nothing went past it: used up, not swept."  # fmt: skip
+        return [{"on": "candle", "t": c[0], "part": "high" if s == 1 else "low"}, *lines(c, tf, same)], f"{names(same)} touched to the tick. Nothing went past it: used up, not swept."  # fmt: skip
     if how == "past":
         many = max(len({x[0] for x in same}), len({x[2] for x in same}))
-        return {"on": "candle", "t": c[0], "part": "close"}, f"This candle closed {way} {names(same)}. Past {('it', 'both')[many - 1] if many < 3 else 'all of them'}, not back yet."  # fmt: skip
-    return {"on": "sweep", "p": p, "t": c[0]}, f"Swept: this candle went {way} {names(same)} and closed back."  # fmt: skip
+        return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, same)], f"This candle closed {way} {names(same)}. Past {('it', 'both')[many - 1] if many < 3 else 'all of them'}, not back yet."  # fmt: skip
+    return [{"on": "sweep", "p": p, "t": c[0]}, *lines(c, tf, same)], f"Swept: this candle went {way} {names(same)} and closed back."  # fmt: skip
 
 
-def turn_words(t, lit=True):
+def standing(r):
+    """Every level that stands at a close: name to prices."""
+    out = {}
+    for x in (r["over"], r["under"]):
+        for n in (x or {}).get("names", []):
+            out.setdefault(n, set()).add(x["p"])
+    for n, p in r["rest"]:
+        out.setdefault(n, set()).add(p)
+    return out
+
+
+def turn_words(t, lit=True, now=None):
+    """now: the levels that stand. One of the same name that was replaced since is told with its price, or two PWL seem one (the critic, 26 Dec 2026)."""
     way = "up" if t["dir"] == 1 else "down"
     if t["v"] == "no level":
         return f"No level was swept on the way to {'this CHoCH' if lit else f'this turn {way}'}."  # fmt: skip
-    return f"{named(t['swept'])} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
+    now, price = now or {}, dict(t.get("took") or [])
+    old = lambda n: n in price and n in now and price[n] not in now[n]  # noqa: E731
+    who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])
+    return f"{who[0].upper()}{who[1:]} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
 
 def tf_name(tf):
@@ -512,9 +537,10 @@ def broken(w, t, beside, instead, words, unlit):
     return None
 
 
-def insides(w, tf, wicks):
-    """The wicks on their lower timeframe, one after the other: the chart goes down once and comes back up once."""
-    small, bad = LOW[tf], []
+def below(w, tf, wicks, turns):
+    """What the lower timeframes show, from high to low: where the turn came first, then the wicks. The chart goes down once, one timeframe after
+    the other, and comes back up once (the critic, 26 Dec 2026: it went down, up, down and up again)."""
+    small, bad, trip = LOW[tf], [], {}
     ago = lambda v: (w["moment"] - v["from"]) // (G.TF_MIN[small] * MIN)  # noqa: E731
     down = [v for v in wicks if ago(v) <= FAR]
     for v in wicks:
@@ -524,12 +550,21 @@ def insides(w, tf, wicks):
             at = v["at"] - (v["at"] - v["from"]) % v["step"]
             T.seen(w, [{"on": "candle", "t": at, "part": part(v)}], wick_words(v, False))  # fmt: skip
             time.sleep(READ)
-    if down:
+    # the newest turn that had taken a level, seen where it began (the trader, 25 Dec 2026, 236)
+    turns = [(c, t) for c, t in turns if t["v"] != "no level" and t.get("first")]
+    far = lambda t: (w["moment"] - t["first"]["t"]) // (G.TF_MIN[DOWN[tf]] * MIN)  # noqa: E731
+    if turns and far(turns[-1][1]) <= FAR:
+        c, t = turns[-1]
+        trip[DOWN[tf]] = [(far(t), lambda: came_first(w, tf, c, t))]
+    for v in down:
+        trip.setdefault(small, []).append((ago(v), lambda v=v: inside(w, v)))
+    for low, looks in trip.items():
         # close by, or the V is five candles among two hundred (the critic, 25 Dec 2026)
-        T.move(w, {"id": w["id"], "moment": w["moment"], "tf": small}, max(CLOSE, max(map(ago, down)) + CLOSE // 3))  # fmt: skip
-        for v in down:
-            bad += inside(w, v)
+        T.move(w, {"id": w["id"], "moment": w["moment"], "tf": low}, max(CLOSE, max(n for n, _ in looks) + CLOSE // 3))  # fmt: skip
+        for _, look in looks:
+            bad += look()
             time.sleep(READ)
+    if trip:
         T.move(w, {"id": w["id"], "moment": w["moment"], "tf": tf})
     return bad
 
@@ -565,27 +600,16 @@ def first_words(t, tf, at, lit=True):
     one, way = t["first"], "up" if t["dir"] == 1 else "down"
     early = (at - one["at"]) // (G.TF_MIN[one["tf"]] * MIN)
     when = f"{lasted(early, one['tf'])} earlier" if early else "at the same close"
-    return f"On {tf_name(one['tf'])} it turned {way} first, {when}.\nThe {tf_name(tf)} {'CHoCH' if lit else 'turn'} grew out of this one."  # fmt: skip
+    n, high = one.get("again", 0), f"the {tf_name(tf)} {'CHoCH' if lit else 'turn'}"
+    after = f"It turned back {'once' if n == 1 else 'twice' if n == 2 else f'{n} times'} before {high} came." if n else f"{high.capitalize() if not lit else 'T' + high[1:]} grew out of this one."  # fmt: skip
+    return f"On {tf_name(one['tf'])} it turned {way} first, {when}.\n{after}"
 
 
-def came_first(w, tf, turns):
-    """The newest turn that had taken a level, seen where it began: one timeframe down (the trader, 25 Dec 2026, 236)."""
-    turns = [(c, t) for c, t in turns if t["v"] != "no level" and t.get("first")]
-    # only one that came after the point grew into this turn: an older one is about something else
-    turns = [(c, t) for c, t in turns if t["first"]["at"] > t["at"]]
-    if not turns:
-        return []
-    (c, t), small = turns[-1], DOWN[tf]
-    one, step = t["first"], G.TF_MIN[small] * MIN
-    ago = (w["moment"] - one["t"]) // step
-    if ago > FAR:
-        return []
-    T.move(w, {"id": w["id"], "moment": w["moment"], "tf": small}, max(CLOSE, ago + CLOSE // 3))  # fmt: skip
-    at = c[0] + G.TF_MIN[tf] * MIN
+def came_first(w, tf, c, t):
+    """The turn where it began, on the lower timeframe the chart stands on."""
+    one, small = t["first"], DOWN[tf]
+    at, way = c[0] + G.TF_MIN[tf] * MIN, "up" if t["dir"] == 1 else "down"
     told = broken(w, one["t"], [], [{"on": "candle", "t": one["t"], "part": "close"}], first_words(t, tf, at), first_words(t, tf, at, False))  # fmt: skip
-    time.sleep(READ)
-    T.move(w, {"id": w["id"], "moment": w["moment"], "tf": tf})
-    way = "up" if t["dir"] == 1 else "down"
     if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - one["level"]) > 1e-6):  # fmt: skip
         return [f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')} on {small}, it was CHoCH {way} {one['level']}"]  # fmt: skip
     return []
@@ -602,15 +626,15 @@ def tell(w, tf, reads, cs, off):
             met, late = [x for x in mine if x[1] != "late"], [x for x in mine if x[1] == "late"]  # fmt: skip
             if mine:
                 next_one = bool(late) and [late[0][0], "past"] in [x[:2] for x in before]  # fmt: skip
-                g, line = one_candle(c, met, late, next_one)
-                T.seen(w, [g], line)
-    for c, t in told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]):  # fmt: skip
+                on, line = one_candle(c, met, late, next_one, tf)
+                T.seen(w, on, line)
+    turns, now = told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]), standing(reads[-1])  # fmt: skip
+    for c, t in turns:
         way = "up" if t["dir"] == 1 else "down"
-        told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t), turn_words(t, False))  # fmt: skip
+        told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t, True, now), turn_words(t, False, now))  # fmt: skip
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
-    bad += insides(w, tf, wicks(reads)[-3:])
-    bad += came_first(w, tf, told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]))  # fmt: skip
+    bad += below(w, tf, wicks(reads)[-3:], turns)
     if off:
         G.tell(w, off)
     return bad
@@ -651,7 +675,7 @@ def say(file):
     off, off2 = judge(right, said, T.DIGITS * newest[4]), judge(right, got, 0)
     if script[-1]["rest"] != truth[-1]["rest"]:
         off2.append("a level further off")
-    if any((x["turn"] or {}).get("first") != (y["turn"] or {}).get("first") for x, y in zip(script, truth, strict=True)):  # fmt: skip
+    if any((x["turn"] or {}).get(k) != (y["turn"] or {}).get(k) for x, y in zip(script, truth, strict=True) for k in ("first", "took")):  # fmt: skip
         off2.append("where a turn came first")
     w = {"id": day, "moment": now, "start": B.start(B.one(day))}
     spent = [tuple(x) for s in r["stops"] for x in s.get("used", [])]

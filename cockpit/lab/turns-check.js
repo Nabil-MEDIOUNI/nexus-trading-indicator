@@ -36,7 +36,7 @@ function turns(minutes, tf, clock = K.byDate, rule = RULE) {
     const near = leg.filter((x) => 4 * (x.c * dir - point) <= line - point).length, slow = Math.max(fall, rise), quick = Math.min(fall, rise);
     const word = depth < rule.deep ? "small" : near > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";
     const swept = met.filter((x) => x.side === (dir === 1 ? "low" : "high") && x.n >= start.n && x.n <= at && rule.counts(x.how)).map(({ name, side, p, how }) => ({ name, side, p, how })).sort((x, y) => (x.p - y.p) * dir || (x.name < y.name ? -1 : 1));
-    out.set(b.t + K.TF[tf], { dir, level: broken.p, point: point * dir, word, in: fall, out: rise, swept, v: !rule.needs(swept) ? "no level" : word === "V" ? "yes" : "no" });
+    out.set(b.t + K.TF[tf], { dir, level: broken.p, point: point * dir, when: c[at].t, word, in: fall, out: rise, swept, v: !rule.needs(swept) ? "no level" : word === "V" ? "yes" : "no" });
   });
   return out;
 }
