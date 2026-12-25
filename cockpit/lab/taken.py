@@ -606,7 +606,7 @@ def first_words(t, tf, at, lit=True):
     early = (at - one["at"]) // (G.TF_MIN[one["tf"]] * MIN)
     when = f"{lasted(early, one['tf'])} earlier" if early else "at the same close"
     n, high = one.get("again", 0), f"the {tf_name(tf)} {'CHoCH' if lit else 'turn'}"
-    after = f"It turned back {'once' if n == 1 else 'twice' if n == 2 else f'{n} times'} before {high} came." if n else f"{high.capitalize() if not lit else 'T' + high[1:]} grew out of this one."  # fmt: skip
+    after = f"It turned back {'once' if n == 1 else 'twice' if n == 2 else f'{n} times'} before {high} came." if n else f"T{high[1:]} grew out of this one."  # fmt: skip
     return f"On {tf_name(one['tf'])} it turned {way} first, {when}.\n{after}"
 
 
