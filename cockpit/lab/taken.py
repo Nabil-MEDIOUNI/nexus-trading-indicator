@@ -459,7 +459,7 @@ def turn_words(t, lit=True):
 
 def tf_name(tf):
     """A timeframe as its button says it: 1H, not 1h."""
-    return "daily" if tf == "1d" else G.NAMES.get(tf, tf.upper())
+    return {"1h": "1H", "4h": "4H", "1d": "daily"}.get(tf, tf)
 
 
 def lasted(n, tf):
