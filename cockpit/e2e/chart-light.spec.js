@@ -216,6 +216,30 @@ test("the words never lie on what they speak of, a low at the chart's foot too",
   expect(gap, "room between the low and the words, in px").toBeGreaterThan(8);
 });
 
+test("what is lit never lies on the legend, a high at the chart's top left too, with the words at the foot", async ({ page }) => {
+  // 25 Dec 2026, a 5m chart: yesterday's high was fetched into the view and its line ran straight through the legend's prices
+  const got = await page.evaluate(async () => {
+    const c = ChartView.chart, o = document.getElementById("cvChart").getBoundingClientRect(), g = document.getElementById("cvLegend").getBoundingClientRect(), out = [];
+    const near = c.bars.filter((b) => { const x = c.xOf(b.time); return x > g.left - o.left + 10 && x < g.right - o.left - 10; }), b = near.reduce((a, x) => (x.high > a.high ? x : a)), low = Math.min(...near.map((x) => x.low));
+    for (const clear of [undefined, { left: o.left, right: o.right, top: o.top + c.mainPaneHeight() - 90 }]) {
+      for (let k = 0; k < 60; k++) { await c.camera.to({ hi: b.high - (b.high - low) * k * 0.02, lo: low - (b.high - low) }, 0); if (c.yOfPrice(b.high) < 40) break; } const was = c.yOfPrice(b.high);
+      await c.light.show({ on: [{ on: "candle", t: b.time, part: "high" }], clear }); await new Promise((ok) => setTimeout(ok, 60)); out.push({ was, now: c.light.tags[0].lit.y1, foot: g.bottom - o.top }); c.light.off();
+    }
+    return out;
+  });
+  for (const x of got) { expect(x.was, "it began under the legend").toBeLessThan(x.foot); expect(x.now, JSON.stringify(got)).toBeGreaterThanOrEqual(x.foot + 4); }
+});
+
+test("two levels at one price share one tag with both names, two prices keep their own", async ({ page }) => {
+  // 25 Dec 2026: Asia's high was the last 4H's too. Two tags said one number twice, and a pointer ran along the other tag
+  const got = await page.evaluate(async () => {
+    const c = ChartView.chart, l = c.state.overlay.levels, [a, b, other] = [l[0], { ...l[0], text: "Twin" }, l.find((x) => x.y !== l[0].y)]; l.push(b);
+    await c.light.show({ on: [a, b, other].map((x) => ({ on: "level", name: x.text })) }); l.pop(); return { names: [a.text, other.text], tags: c.light.tags.map((x) => [x.text, !!x.at, !!x.lit]) };
+  });
+  expect(got.tags.length).toBe(3); expect(got.tags[0][0]).toMatch(new RegExp(`^${got.names[0]}, Twin [\\d.]+$`)); expect(got.tags[0][1]).toBe(true);
+  expect(got.tags[1], "the twin is lit and has no tag of its own").toEqual(["", false, true]); expect(got.tags[2][0]).toMatch(new RegExp(`^${got.names[1]} [\\d.]+$`));
+});
+
 test("a price in the words keeps its dot clear of the digits", async ({ page, app }) => {
   // 24 Dec 2026: 97.12 read like 9712, the dot was drawn in under the 7
   await page.goto(app.url + "/play"); await page.waitForFunction(() => document.querySelector(".play-say") || document.body);

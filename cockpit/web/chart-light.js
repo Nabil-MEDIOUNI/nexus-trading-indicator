@@ -259,6 +259,9 @@
     function settle() {
       // side by side: the older one is called "Before", and their frames share the room between them (24 Dec 2026: on a daily they cut into each other)
       const next = (x, y) => x.s && y.s && x.f.kind === "candles" && y.f.kind === "candles" && !x.f.part && !y.f.part && c.bars.indexOf(x.f.l[x.f.l.length - 1]) + 1 === c.bars.indexOf(y.f.l[0]);
+      // two levels at one price share one tag (25 Dec 2026: Asia's high was the last 4H's too, and two tags said one number twice)
+      const flat = (x) => x.tag && x.f.kind === "line" && x.f.pts.length === 2 && x.f.pts[0].p === x.f.pts[1].p, cut = (t) => [t.slice(0, t.lastIndexOf(" ")), t.slice(t.lastIndexOf(" ") + 1)];
+      lit.forEach((x, k) => { const h = flat(x) && x.tag === x.f.name && lit.slice(0, k).find((y) => flat(y) && y.f.pts[0].p === x.f.pts[0].p && cut(y.tag)[1] === cut(x.tag)[1]); if (h) { h.tag = `${cut(h.tag)[0]}, ${cut(x.tag).join(" ")}`; x.tag = ""; } });
       for (const x of lit) { x.left = x.right = null; x.said = x.tag; }
       for (const x of lit) for (const y of lit) if (x !== y && next(x, y)) { x.right = y; y.left = x; if (x.tag && x.tag === x.f.name) x.said = `Before: ${x.tag[0].toLowerCase()}${x.tag.slice(1)}`; }
       const P = pane(), never = lit.map((x) => x.s && apart(x, grow(wrap(x.s), 3))).concat(["cvLegend", "cvTable"].map((id) => rectOf(document.getElementById(id))), [...el.querySelectorAll(".play-say.on")].map(rectOf)).filter(Boolean);
@@ -383,8 +386,9 @@
       const need = (a, b, size) => (b - a < size * 0.7 ? [a, b] : b < 60 ? [b - 60, b] : a > size - 60 ? [a, a + 60] : null), join = (l) => (l.length ? [Math.min(...l.map((x) => x[0])), Math.max(...l.map((x) => x[1]))] : null);
       // the way from the stretch seen, 0 to size, to one that holds [a, b]
       const to = (n, size, first, end) => { if (!n || (n[0] >= first - 1 && n[1] <= size - end + 1)) return null; const lo = Math.min(0, n[0] - first), hi = Math.max(size, n[1] + end); if (hi - lo <= Math.min(most(size), size * (size === W ? 1.15 : 2))) return [lo, hi]; return n[1] - n[0] + first + end > size ? [n[1] + end - Math.min(most(size), n[1] - n[0] + first + end), n[1] + end] : n[0] - first < 0 ? [n[0] - first, n[0] - first + size] : [n[1] + end - size, n[1] + end]; };
-      const x = twice ? null : to(join(q.map((b) => need(b.x1, b.x2, W)).filter(Boolean)), W, 24, 24), up = join(q.map((b) => need(b.y1, b.y2, H)).filter(Boolean)), foot = clear && (x || q.some((b) => b.x1 < clear.x2 + 12 && b.x2 > clear.x1 - 12)) ? Math.max(48, H - clear.y1 + 14) : 48, y = to(up, H, 20, foot), goal = {}, l0 = c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0, per = (v.to - v.from) / W;
-      if (y && foot > 48) y[1] = Math.max(y[1], (up[1] * H - foot * y[0]) / (H - foot)); // a wider view draws everything smaller, the words stay as they are
+      const x = twice ? null : to(join(q.map((b) => need(b.x1, b.x2, W)).filter(Boolean)), W, 24, 24), up = join(q.map((b) => need(b.y1, b.y2, H)).filter(Boolean)), foot = clear && (x || q.some((b) => b.x1 < clear.x2 + 12 && b.x2 > clear.x1 - 12)) ? Math.max(48, H - clear.y1 + 14) : 48, legend = rectOf(document.getElementById("cvLegend")), head = legend && q.some((b) => b.x1 < legend.x2 + 12 && b.x2 > legend.x1 - 12 && b.y1 < legend.y2 + 10) ? Math.min(H * 0.3, legend.y2 + 10) : 20, y = to(up, H, head, foot), goal = {}, l0 = c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0, per = (v.to - v.from) / W;
+      // a wider view draws everything smaller, the words and the legend stay as they are (25 Dec 2026: yesterday's high ran through the legend's prices)
+      for (let k = 0; y && k < 4; k++) { if (foot > 48) y[1] = Math.max(y[1], (up[1] * H - foot * y[0]) / (H - foot)); if (head > 20) y[0] = Math.min(y[0], (up[0] * H - head * y[1]) / (H - head)); }
       if (x) Object.assign(goal, { from: v.from + x[0] * per - l0, to: v.from + x[1] * per - l0 });
       // the scale's own prices stand inside its margins, not at the pane's edges: given the edges', the chart shrank by both margins (24 Dec 2026)
       if (y) { const row = (p) => y[0] + (c.yOfPrice(p) * (y[1] - y[0])) / H, hi = c.series.coordinateToPrice(row(r.to)), lo = c.series.coordinateToPrice(row(r.from)); if (hi != null && lo != null && hi > lo) Object.assign(goal, { hi, lo }); }
