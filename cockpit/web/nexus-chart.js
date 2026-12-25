@@ -1396,8 +1396,8 @@
     const easeOf = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2);
     // a forming candle gave way to the full one, or grew: no new slot, so the view goes back the one it was moved on
     const slotBack = () => { const r = viewAsked(); if (r) axis.setVisibleLogicalRange({ from: r.from - 1, to: r.to - 1 }); };
-    const cam = { raf: 0, done: null };
-    const camEnd = (whole) => { cancelAnimationFrame(cam.raf); const d = cam.done; cam.done = null; if (d) d(whole); };
+    const cam = { raf: 0, late: 0, done: null };
+    const camEnd = (whole) => { cancelAnimationFrame(cam.raf); clearTimeout(cam.late); const d = cam.done; cam.done = null; if (d) d(whole); };
     for (const type of ["wheel", "pointerdown", "touchstart"]) el.addEventListener(type, () => camEnd(false), { capture: true, passive: true });
     self.camera = {
       get moving() { return !!cam.done; },
@@ -1418,6 +1418,7 @@
           cam.done = done; let t0 = null;
           const frame = (now) => { if (seq !== state.seq || !state.bars.length) { camEnd(false); return; } if (t0 == null) t0 = now; const k = Math.min(1, (now - t0) / ms); at(k); if (k < 1) cam.raf = requestAnimationFrame(frame); else camEnd(true); };
           cam.raf = requestAnimationFrame(frame);
+          cam.late = setTimeout(() => { if (seq === state.seq && state.bars.length) at(1); camEnd(true); }, ms + 600); // a screen that paints nothing (idle, dark) ends no glide: the view goes there at once (26 Dec 2026)
         });
       },
       // while the replay plays on a price scale that is set, the newest candle stays in sight: the view goes after it a little a candle

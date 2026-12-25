@@ -395,7 +395,7 @@
       if (goal.to != null || goal.hi != null) await c.camera.to(goal, calm() ? 0 : 600);
       left = goal.to != null ? goal.to - goal.from : span;
       // moved sideways the scale fits itself to other candles: what stood clear of the words may lie under them now (24 Dec 2026)
-      if (goal.to != null && !twice) { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); if (live()) await reach(list, clear, live, true); }
+      if (goal.to != null && !twice) { await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 300); }); /* or without a painted frame, on a screen that rests */ if (live()) await reach(list, clear, live, true); }
     }
     // the Nexus table comes a moment after the candles, and shows the rows of the moment before until then (25 Dec 2026: the light read the swing
     // of the candle before). False: it did not come

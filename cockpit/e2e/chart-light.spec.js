@@ -38,6 +38,17 @@ test("the desk's words and light come together, the number is the chart's, and t
   const now = await candle(page, 6); expect(await dark(page, now.x, now.y)).toBeLessThan(0.06); expect(await dark(page, 200, 500)).toBeGreaterThan(0.3);
 });
 
+test("on a screen that paints nothing the light still answers, out of view too", async ({ page }) => { // 26 Dec 2026: the show broke off on an idle laptop
+  const got = await page.evaluate(async () => {
+    const c = ChartView.chart, n = c.bars.length; await c.camera.to({ from: n - 40, to: n + 10 }, 0); const far = c.bars[n - 90];
+    window.requestAnimationFrame = () => 0; const t0 = performance.now();
+    const told = await Promise.race([c.light.show({ on: [{ on: "candle", t: far.time }] }), new Promise((ok) => setTimeout(() => ok("no answer"), 12000))]);
+    const slid = await Promise.race([c.camera.to({ from: n - 60, to: n + 10 }, 450), new Promise((ok) => setTimeout(() => ok("no end"), 4000))]); // the glide has its own end
+    return { told, slid, ms: performance.now() - t0 };
+  });
+  expect(got.told).toMatchObject([{ on: "candle" }]); expect(got.told[0].missing).toBeUndefined(); expect(got.slid).toBe(true); expect(got.ms).toBeLessThan(12000);
+});
+
 test("a thing that is not on the chart: no light, no words, and the desk hears why", async ({ page, app }) => {
   await page.evaluate(() => { window.__said = 0; new MutationObserver(() => { if (document.querySelector(".play-say.on")) __said++; }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] }); });
   write(app, "light", { on: [{ on: "candle", back: 2 }, { on: "level", name: "XYZ" }], say: "The level XYZ." });
