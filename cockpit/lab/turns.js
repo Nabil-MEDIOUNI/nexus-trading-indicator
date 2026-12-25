@@ -17,7 +17,7 @@ function read({ tf, moment, bars, marks }) {
   let at = first; for (let k = first; k <= shut; k++) if (worst(c[k]) <= worst(c[at])) at = k; // the last of two equal points: the turn starts there
   const got = S.read({ tf, moment, bars, marks, since: c[first].time }), side = e.dir === 1 ? "low" : "high";
   const swept = got.all.filter((l) => l.side === side && l.i >= first && l.i <= at && (l.state === "swept" || l.state === "late")).map((l) => ({ name: l.name, side, p: l.p, how: l.state })).sort((a, b) => (a.p - b.p) * e.dir || (a.name < b.name ? -1 : 1));
-  const shape = V.shape(c, at, shut, e.level, e.dir, C.atrs(c)[at]);
+  const shape = V.shape(c, at, shut, e.level, e.dir, C.atrs(c)[at], TF[tf]);
   return { dir: e.dir, level: e.level, point: { p: s(worst(c[at])), t: c[at].time }, shape, swept, v: !swept.length ? "no level" : shape.word === "V" ? "yes" : "no" };
 }
 

@@ -30,7 +30,9 @@ function turns(minutes, tf, clock = K.byDate, rule = RULE) {
     const low = (x) => (dir === 1 ? x.l : -x.h), high = (x) => (dir === 1 ? x.h : -x.l), line = broken.p * dir;
     let at = start.n; for (let i = start.n + 1; i <= n; i++) if (rule.furthest(low(c[i]), low(c[at]))) at = i;
     const point = low(c[at]); let from = 0; for (let i = 0; i < at; i++) if (high(c[i]) >= line) from = i;
-    const fall = Math.max(1, at - from), rise = Math.max(1, n - at), depth = (line - point) / size[at], leg = c.slice(from, n + 1);
+    // one step of the clock after the other, a silence keeps the last price
+    const unit = K.TF[tf], leg = []; for (let t = c[from].t, i = from; t <= b.t; t += unit) { while (i < n && c[i + 1].t <= t) i++; leg.push(c[i]); }
+    const fall = Math.max(1, (c[at].t - c[from].t) / unit), rise = Math.max(1, (b.t - c[at].t) / unit), depth = (line - point) / size[at];
     const near = leg.filter((x) => 4 * (x.c * dir - point) <= line - point).length, slow = Math.max(fall, rise), quick = Math.min(fall, rise);
     const word = depth < rule.deep ? "small" : near > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";
     const swept = met.filter((x) => x.side === (dir === 1 ? "low" : "high") && x.n >= start.n && x.n <= at && rule.counts(x.how)).map(({ name, side, p, how }) => ({ name, side, p, how })).sort((x, y) => (x.p - y.p) * dir || (x.name < y.name ? -1 : 1));

@@ -24,8 +24,8 @@ def read(over=None, under=None, did=(), open_=(), turn=None, vees=()):
 def wick(n, word="V", side="under", candles=1, **more):
     """A level taken and closed back by candle n of the 5m chart, read on 1m."""
     back = T0 + (n + 1) * STEP
-    turned = {} if word in taken.OPEN else {"kind": "choch", "line": 100.5, "broke": back - 60000, "start": back - 240000, "in": 2, "out": 1}  # fmt: skip
-    return {"side": side, "low": "1m", "step": STEP, "from": back - candles * STEP, "back": back, "point": 98.5, "at": back - 120000, "word": word, **turned, **more}  # fmt: skip
+    turned = {} if word in taken.OPEN else {"kind": "choch", "line": 100.5, "broke": back - 60000, "start": back - 240000, "height": 100.6, "done": back - 60000, "in": 2, "out": 1}  # fmt: skip
+    return {"side": side, "low": "1m", "step": STEP, "from": back - candles * STEP, "back": back, "levels": ["PDL"], "point": 98.5, "at": back - 120000, "word": word, **turned, **more}  # fmt: skip
 
 
 TURN = {"dir": 1, "level": 101.0, "point": 98.0, "swept": ["Asia low", "PDL"], "v": "yes", "word": "V"}  # fmt: skip
@@ -139,6 +139,8 @@ class Counting(unittest.TestCase):
         end = lambda *l: taken.happened(taken.spend([read(vees=l[0]), *(read(vees=x) for x in l[1:])]), [c(n, 100, 99, 99.5) for n in range(len(l) - 1)])  # noqa: E731, E741  # fmt: skip
         self.assertEqual([x for x in end([], [wick(0, "waiting")], [wick(0, "no turn")]) if "wick" in x], ["a wick, none came or failed", "the wick: no turn"])  # fmt: skip
         self.assertIn("a wick, a V down", end([wick(-1, "waiting", "over")], [wick(-1, "V", "over")]))  # it waited over the stop  # fmt: skip
+        self.assertIn("a V that did not hold", end([wick(-1)], [wick(-1, lost=T0 + STEP)]))  # fmt: skip
+        self.assertFalse([x for x in end([wick(-1, "waiting")], [wick(0, candles=2)]) if "turn" in x])  # taken in by the next  # fmt: skip
         self.assertFalse([x for x in end([wick(-1)], [wick(-1)]) if "wick" in x])  # told at the stop before  # fmt: skip
         two = end([], [wick(0, "slow back", candles=2)])
         self.assertIn("a wick, no V", two)
@@ -164,11 +166,23 @@ class Telling(unittest.TestCase):
 
     def test_the_wick_is_told_by_its_shape(self):
         up, down = taken.wick_words(wick(0)), taken.wick_words(wick(0, side="over"))
-        self.assertEqual(up, "Inside the wick, on 1m: a V.\n2 candles down, 1 candle back up, then the CHoCH up.")  # fmt: skip
-        self.assertIn("an upside down V.\n2 candles up, 1 candle back down", down)
+        self.assertEqual(up, "Under PDL, on 1m: a V.\nDown in 2 minutes, back up in 1 minute, with the CHoCH up.")  # fmt: skip
+        self.assertIn(
+            "Over PDL, on 1m: an upside down V.\nUp in 2 minutes, back down in 1 minute",
+            down,
+        )
         self.assertIn("no V", taken.wick_words(wick(0, "slow back")))
         for word in taken.OPEN:
             self.assertIn("turn", taken.wick_words(wick(0, word)))
+        self.assertIn("did not hold", taken.wick_words(wick(0, lost=T0 + 2 * STEP)))
+        self.assertEqual(taken.lasted(9, "15m"), "2 hours 15")
+        self.assertEqual(taken.lasted(3, "1h"), "3 hours")
+
+    def test_a_break_the_chart_no_longer_draws_is_never_named(self):
+        for word in ("V", "slow back", "slow in", "wide", "U", "short"):
+            for side in ("over", "under"):
+                said = taken.wick_words(wick(0, word, side), False)
+                self.assertNotRegex(said, "CHoCH|BOS")
 
     def test_one_level_is_it_and_two_are_both(self):
         one = taken.one_candle(c(0, 102, 99, 101.5), [["Asia high", "past", 101]], [])[
@@ -177,6 +191,14 @@ class Telling(unittest.TestCase):
         two = taken.one_candle(c(0, 102, 99, 101.5), [["PDH", "past", 101.2], ["Asia high", "past", 101]], [])[1]  # fmt: skip
         self.assertIn("Past it, not back yet", one)
         self.assertIn("Past both, not back yet", two)
+        three = [
+            ["P4HL", "past", 99.27],
+            ["PDL", "past", 99.18],
+            ["EQL", "past", 99.18],
+        ]
+        said = taken.one_candle(c(0, 99.6, 99.1, 99.12), three, [])[1]
+        self.assertEqual(said, "This candle closed under P4HL, PDL and EQL. Past all of them, not back yet.")  # fmt: skip
+        self.assertEqual(taken.named(["P4HL", "P4HL", "PDL"]), "P4HL and PDL")
 
 
 class Lighting(unittest.TestCase):
@@ -193,7 +215,7 @@ class Lighting(unittest.TestCase):
 
         was, taken.T.seen = taken.T.seen, one
         try:
-            return taken.broken({}, T0, [{"on": "path"}], [{"on": "path"}], "words"), seen  # fmt: skip
+            return taken.broken({}, T0, [{"on": "path"}], [{"on": "path"}], "words", "unlit"), seen  # fmt: skip
         finally:
             taken.T.seen = was
 
@@ -205,7 +227,7 @@ class Lighting(unittest.TestCase):
 
     def test_two_wicks_take_the_chart_down_once_and_up_once(self):
         way, was = [], (taken.T.move, taken.T.seen, taken.READ)
-        taken.T.move, taken.READ = lambda w, s: way.append(s["tf"]), 0
+        taken.T.move, taken.READ = lambda w, s, many=None: way.append(s["tf"]), 0
         taken.T.seen = lambda w, on, words: way.append("lit") or [{"word": "CHoCH", "dir": "up", "price": 100.5}]  # fmt: skip
         try:
             w = {"id": "x", "moment": T0 + 3 * STEP}

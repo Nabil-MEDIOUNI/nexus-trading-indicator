@@ -97,11 +97,16 @@ https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr125.html)
 **The rule**
 1. On the chart's timeframe a candle takes a level that stood and closes back, or the very next candle does. One or two candles, no more. Longer is a late sweep: told as before, no wick to look into.
 2. Inside those candles, one timeframe down, the point is the furthest price. The pairs are the teacher's, and 5m with 1m, which is his.
-3. The turn is Nexus's first CHoCH or BOS of the lower timeframe away from the level, closed after the point. It may come up to one candle of the higher
-   timeframe after the close back. Until then the word is "waiting". After that it is "no turn".
-4. Price past the point again before the turn: "failed".
-5. Both arms are measured on the lower timeframe from the turn's line. Fast in, fast back. An arm that travels an average candle or more with each candle is fast,
-   however long the other is: that is his V (2 in, 6 back, 1.28 a candle). A slow second arm is the checkmark he ruled out.
+3. The turn is Nexus's first CHoCH or BOS of the lower timeframe away from the level, closed after the point. **It counts at the close that is also back
+   over every level taken and an average candle and a half from the point** (the critic and chart 4, 25 December): the V goes fast through the level and
+   comes back fast through it. A break past the level is not yet a return, and a tiny first break does not end the reading. It may come up to one
+   candle of the higher timeframe after the close back. Until then the word is "waiting". After that it is "short" (it broke, but did not get back
+   far enough) or "no turn".
+4. Price past the point again before the turn counts: "failed". After it: the word stands and is told as **lost** ("a V that did not hold").
+5. Both arms are measured between the point and that same height, **by the clock**. Minutes without a trade have no candle, and a silence is no speed.
+   Fast in, fast back. An arm that travels an average candle or more in each candle's time is fast, however long the other is: that is his V
+   (2 minutes in, 6 back). A slow second arm is the checkmark he ruled out.
+6. Every wick is told to its end, also when the next candle is a wick too. One that began inside the wick before it is one wick with it.
 
 **Which timeframe holds more** (theory, not counted): the older and higher the level, the more stops lie past it: week, day, then 4H and session, then the chart's equal highs.
 The bigger candle rules: a 1m CHoCH against a 4H candle that closed past its level is only a pause. **Idea to count in the mixes:** on how many timeframes
@@ -112,3 +117,13 @@ slow in, a U, small, wide. Two levels at once. Both sides in one candle. A new s
 **How it fools us:** the point is known only at the close back, never before. A 1m V without a level is noise, there are many a day. On a chart of the higher timeframe the
 lower CHoCH is not drawn: it is shown on its own timeframe, one step down and back up.
 **Who judges:** the raw minutes, a walk forward with no code shared, over years, each rule broken on purpose. Then his own V as the first fixture. Then played.
+
+**The critic's first round by the trigger (25 December, `critic/2026-12-25-liquidity-v.md`).** Mended the same evening, each with a test: a wick left waiting for good, a
+V that did not hold and was never told so, arms counted in candles, a CHoCH named that the chart no longer draws, a V that never came back over its level, the far view, thin tests.
+**Left open, in this order:**
+1. The line between V and "slow back" rests on one V of his. Six borderline shapes for his yes or no when he is back. Until then the limit is ours.
+2. The lower timeframe breaks back the other way before the wick's candle has closed (43 of 466 V's). Not told yet: a 1m break against it is common noise. To count in the mixes, where an entry waits on it.
+3. Closed past a used level a second time: "the sweep did not hold" (Arjo, https://www.youtube.com/watch?v=Fom_7tuVqmc 7:10, 14:22). An idea for the mix of level and sweep.
+4. A V that only touched the level, and one out of a zone (his words 234): the second with concept 5.
+5. The same candles one timeframe up, closed back or past (234, "how different hold more power"): counted in the mixes.
+6. A BOS as the turn, a V on 4H and 1D, wicks on both sides of one candle, a week's level: never played yet.

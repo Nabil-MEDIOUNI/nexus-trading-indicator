@@ -21,9 +21,12 @@ const WRONG = {
   "a rest at the point is let through": { rest: 1 },
   "any depth": { deep: 0 },
   "any width": { steep: 0 },
+  "a turn still past the level counts": { home: false },
+  "a sweep is dropped when the next one comes": { each: false },
+  "the arms count candles, a silence is speed": { clock: false },
   "the wrong timeframe down": { down: (tf) => ({ "5m": 5, "15m": 5, "1h": 15, "4h": 60, "1d": 240 })[tf] * MIN },
 };
-const lv = (l) => l.map((x) => `${x.name} ${x.p}`).join("+"), said = (list) => (list || []).map((x) => `${x.side} ${lv(x.levels)} ${x.from}-${x.back} at ${x.point.t} ${x.point.p} ${x.word}${x.shape ? ` ${x.turn.kind} ${x.turn.level} ${x.turn.at} ${x.shape.in}/${x.shape.out}` : x.kind ? ` ${x.kind} ${x.line} ${x.at} ${x.in}/${x.out}` : ""}`).join(" | ") || "none";
+const lv = (l) => l.map((x) => `${x.name} ${x.p}`).join("+"), said = (list) => (list || []).map((x) => `${x.side} ${lv(x.levels)} ${x.from}-${x.back} at ${x.point.t} ${x.point.p} ${x.word}${x.turn ? ` ${x.turn.kind} ${x.turn.level} ${x.turn.at}` : x.kind ? ` ${x.kind} ${x.line} ${x.at}` : ""}${x.shape ? ` ${x.turn.done} ${x.shape.in}/${x.shape.out}` : x.done ? ` ${x.done} ${x.in}/${x.out}` : ""}${x.lost ? ` lost ${x.lost}` : ""}`).join(" | ") || "none";
 
 function run(windows, seed) {
   const db = new DatabaseSync(T.HISTORY, { readOnly: true }), rnd = random(seed), weeks = require("../../docs/build/split.json").weeks.study.map((d) => Date.parse(d));
@@ -42,10 +45,10 @@ function run(windows, seed) {
       const moment = c.time + step, his = judge.get(moment) || [], one = said(V.read({ tf, moment, bars, marks, breaks })), two = said(his); closes++;
       if (one !== two) bad.push(`${coin} ${tf} window ${n} ${new Date(moment).toISOString()}: script ${one}\n     judge  ${two}`);
       for (const [k, w] of wrong) if (said(w.get(moment)) !== two) noticed[k]++;
-      if (his.length > 1) add("one of each side at once");
+      if (new Set(his.map((x) => x.side)).size > 1) add("one of each side at once"); if (new Set(his.map((x) => x.side)).size < his.length) add("a sweep while the one before is still open");
       for (const x of his) {
         const at = x.back === moment ? "at the close back" : "a candle later"; add(`${tf}, ${x.kind ? "turned" : x.word}`); add(`${at}: ${x.word}`); if (x.kind) add(`the turn is a ${x.kind.toUpperCase()}`);
-        if (x.back === moment) add(x.back - x.from > step ? "taken by two candles" : "taken by one candle"); if (x.levels.length > 1) add("two levels or more at once"); if (x.kind && x.at < x.back) add("turned before the close back");
+        if (x.back === moment) add(x.back - x.from > step ? "taken by two candles" : "taken by one candle"); if (x.levels.length > 1) add("two levels or more at once"); if (x.kind && x.at < x.back) add("turned before the close back"); if (x.lost) add(`${x.word}, lost since`); if (x.done > x.at) add("broke first, back over the level later");
       }
     }
   }

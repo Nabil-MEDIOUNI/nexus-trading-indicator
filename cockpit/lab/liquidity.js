@@ -73,7 +73,7 @@ function onOne(bars, from, tf, sides) {
     // a V is one only where price swept a level the chart draws or came into a supply or demand zone (24 Dec 2026). A 15m swing alone is neither
     const side = { exits: sides[d], turn: { low: d * point.p, lowAt: point.t, whole: false } }; side.place = side.exits.placeOf(side.turn, e.knownAt);
     const inZone = !!(side.place && side.place.entered && side.place.what === "zone"), swept = taken.filter((l) => !/15m swing/.test(l.name)), needs = inZone ? null : swept;
-    const v = V.shape(low, at, shut - 1, e.level, d, atr[at]);
+    const v = V.shape(low, at, shut - 1, e.level, d, atr[at], ms);
     let got = null, gap = null;
     // the moment the last of the four is there
     for (let i = at; i < low.length; i++) {

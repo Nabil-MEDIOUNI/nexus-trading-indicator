@@ -68,7 +68,7 @@ test("the two arms of a V end at one height, and its word follows its measures",
   for (const { low, e } of all) {
     const s = (p) => e.dir * p, k = low.findIndex((c) => c.time === e.v.from), at = low.findIndex((c) => c.time === e.point.t), top = (c) => s(e.dir === 1 ? c.high : c.low);
     assert.equal(e.v.level, e.choch.level); assert.equal(e.v.to + Q, e.choch.t);
-    assert.ok(k <= at && low.slice(k + 1, at + 1).every((c) => top(c) < s(e.v.level)) && (k === 0 || top(low[k]) >= s(e.v.level)), "the arm down starts where price last stood at the line");
+    assert.ok(k <= at && low.slice(k + 1, at).every((c) => top(c) < s(e.v.level)) && (k === 0 || top(low[k]) >= s(e.v.level)), "the arm down starts where price last stood at the line");
     if (e.v.word === "V") assert.ok(e.v.depth >= 1.5 && (Math.abs(e.v.in - e.v.out) <= 3 || Math.max(e.v.in, e.v.out) <= 2.5 * Math.min(e.v.in, e.v.out)), "a V is no checkmark");
   }
 });

@@ -325,11 +325,12 @@ def look(k):
     G.tell(w, f"Chart {k} of {len(items)}. I read it by eye first.")
 
 
-def move(w, s):
+def move(w, s, many=None):
+    """The chart to a timeframe, wide, or so many candles when something small is looked at from close by."""
     # no words on the way: the last chart's stood under this one until it had arrived (25 Dec 2026, chart 23 of the levels). The new ones come
     # after it, as a page that opens another day leaves out what was said before it
     P.say(s["id"], "")
-    P.send_to(s["id"], s["moment"], s["tf"], G.wide(w, s["tf"]) * G.TF_MIN[s["tf"]] * MIN)  # fmt: skip
+    P.send_to(s["id"], s["moment"], s["tf"], min(many or 9999, G.wide(w, s["tf"])) * G.TF_MIN[s["tf"]] * MIN)  # fmt: skip
     G.shown(w)
 
 

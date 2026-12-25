@@ -14,8 +14,10 @@ open: the levels price is past at this moment, closed past and not come back, wh
 once more, a session's until Berlin's midnight). turns: each CHoCH of the stretch: up or down, the line it closed past, the point the
 turn started from and the levels swept on the way to that point. vees: each wick, one or two candles that took a level and closed back,
 by the candle that closed back, over or under, read one timeframe down (the trader, 25 Dec 2026: "V happens on higher TF and be visible V
-shape on lower"): "V", "no V" (it turned in another shape), both with the line the lower timeframe closed past, "waiting" (no turn yet),
-"no turn" (none by the end of the next candle) or "failed" (price past the point first), all three with null.
+shape on lower"). The lower timeframe turns with the first line it closes past after the point, and the turn counts at the close that is also
+back over the level and an average candle and a half from the point. "V", "V, lost" (price went past the point again before the next candle
+closed), "no V" (another shape, or not far enough in time), all with that first line. "waiting" (no turn that counts yet), "no turn" (none by
+the end of the next candle) or "failed" (price past the point first), all three with null.
 The script answers every close from the candles up to it, the judge from the raw minutes (sweeps-check.js, turns-check.js,
 vees-check.js)."""
 
@@ -34,6 +36,10 @@ import train as T  # noqa: E402
 G, B, P, MIN, DAY = T.G, T.B, T.P, T.MIN, 1440 * T.MIN
 TFS, CHART, DONE = T.TFS, "taken-chart.json", "taken-played.jsonl"
 MOST, LONG, PACE, READ = 12, 5, 0.45, 3.0
+FAR, CLOSE = (
+    150,
+    60,
+)  # candles of the lower timeframe: a wick further back is told up here, and the closest view
 CYCLE = ("5m", "15m", "1h", "15m", "4h", "5m", "15m", "1h", "1d", "5m", "15m")
 AHEAD, SPREAD = 60, {"5m": 300, "15m": 200, "1h": 110, "4h": 60, "1d": 40}
 BACK = {"5m": 7, "15m": 14, "1h": 21, "4h": 56, "1d": 280}  # days both readings start before the first moment, on a Monday  # fmt: skip
@@ -103,16 +109,18 @@ def ask(day, tf, moments):
 
 
 def word_of(v):
-    return v["word"] if v["word"] in OPEN else "V" if v["word"] == "V" else "no V"
+    return v["word"] if v["word"] in OPEN else "no V" if v["word"] != "V" else "V, lost" if v.get("lost") else "V"  # fmt: skip
 
 
 def wicks(reads):
-    """Each wick as the stretch left it: its newest word. One that had its last word at the stop before is no news."""
-    out, told = {}, {(v["side"], v["back"]) for v in reads[0].get("vees", []) if v["word"] != "waiting"}  # fmt: skip
+    """Each wick as the stretch left it: its newest word. One that says what it said at the stop before is no news, and one that a newer wick
+    took in while it still waited is part of that one."""
+    key = lambda v: (v["side"], v["back"])  # noqa: E731
+    out, told = {}, {key(v): word_of(v) for v in reads[0].get("vees", [])}
     for r in reads[1:]:
-        for v in r.get("vees", []):
-            if (v["side"], v["back"]) not in told:
-                out[v["side"], v["back"]] = v
+        now = {key(v): v for v in r.get("vees", [])}
+        out = {k: v for k, v in out.items() if k in now or v["word"] != "waiting"} | now
+    out = {k: v for k, v in out.items() if word_of(v) != told.get(k)}
     return sorted(out.values(), key=lambda v: (v["back"], v["side"]))
 
 
@@ -141,7 +149,12 @@ def want(reads, cs):
             if (t := r["turn"])
         ],  # fmt: skip
         "vees": [
-            [R.stamp(v["back"] - v["step"]), v["side"], word_of(v), v.get("line")]
+            [
+                R.stamp(v["back"] - v["step"]),
+                v["side"],
+                word_of(v),
+                None if v["word"] in OPEN else v["line"],
+            ]
             for v in wicks(reads)
         ],  # fmt: skip
     }
@@ -190,8 +203,9 @@ def happened(reads, cs):
             out.append("a CHoCH with no level" if t["v"] == "no level" else "a CHoCH after a level swept")  # fmt: skip
     for v in wicks(reads):
         word = word_of(v)
-        out.append({"V": f"a wick, a V {'down' if v['side'] == 'over' else 'up'}", "no V": "a wick, no V", "waiting": "a wick, no turn yet"}.get(word, "a wick, none came or failed"))  # fmt: skip
-        out += [f"the wick: {v['word']}"] if word not in ("V", "waiting") else []
+        out.append({"V, lost": f"a wick, a V {'down' if v['side'] == 'over' else 'up'}", "V": f"a wick, a V {'down' if v['side'] == 'over' else 'up'}", "no V": "a wick, no V", "waiting": "a wick, no turn yet"}.get(word, "a wick, none came or failed"))  # fmt: skip
+        out += [f"the wick: {v['word']}"] if v["word"] not in ("V", "waiting") else []
+        out += ["a V that did not hold"] if word == "V, lost" else []
         out += ["a wick of two candles"] if v["back"] - v["from"] > v["step"] else []
     for side in ("over", "under"):
         out += [f"nothing stands {side}"] if not reads[-1][side] else []
@@ -377,7 +391,7 @@ def words(read):
     out = []
     for side in ("over", "under"):
         x = read[side]
-        out.append(f"{side.capitalize()} price, untouched: {' and '.join(sorted(x['names']))} {x['p']:.2f}." if x else f"No untouched level {side} price.")  # fmt: skip
+        out.append(f"{side.capitalize()} price, untouched: {named(sorted(x['names']))} {x['p']:.2f}." if x else f"No untouched level {side} price.")  # fmt: skip
     return "\n".join(out)
 
 
@@ -407,10 +421,16 @@ def show(w, read, marks):
     return [x for (n, p), told in zip(on, got, strict=True) for x in differs(told, n, p)]  # fmt: skip
 
 
+def named(names):
+    """The names once each, as a sentence joins them: A, B and C."""
+    one = list(dict.fromkeys(names))
+    return " and ".join([", ".join(one[:-1]), one[-1]] if len(one) > 1 else one)
+
+
 def one_candle(c, met, late):
     """What one candle did, in one short line, and what is lit. met: [name, how, p] of one side, the furthest first."""
     s = 1 if side_of((met or late)[0][0]) == "over" else -1
-    names = lambda l: " and ".join(dict.fromkeys(x[0] for x in l))  # noqa: E731, E741
+    names = lambda l: named(x[0] for x in l)  # noqa: E731, E741
     if not met:
         return {"on": "candle", "t": c[0], "part": "close"}, f"Price is back {'under' if s == 1 else 'over'} {names(late)}: swept, a few candles later."  # fmt: skip
     how, p = met[0][1], met[0][2]
@@ -419,36 +439,52 @@ def one_candle(c, met, late):
     if how == "touched":
         return {"on": "candle", "t": c[0], "part": "high" if s == 1 else "low"}, f"{names(same)} touched to the tick. Nothing went past it: used up, not swept."  # fmt: skip
     if how == "past":
-        return {"on": "candle", "t": c[0], "part": "close"}, f"This candle closed {way} {names(same)}. Past {'it' if len({x[2] for x in same}) == 1 else 'both' if len({x[2] for x in same}) == 2 else 'all of them'}, not back yet."  # fmt: skip
+        many = max(len({x[0] for x in same}), len({x[2] for x in same}))
+        return {"on": "candle", "t": c[0], "part": "close"}, f"This candle closed {way} {names(same)}. Past {('it', 'both')[many - 1] if many < 3 else 'all of them'}, not back yet."  # fmt: skip
     return {"on": "sweep", "p": p, "t": c[0]}, f"Swept: this candle went {way} {names(same)} and closed back."  # fmt: skip
 
 
 def turn_words(t):
     if t["v"] == "no level":
         return "No level was swept on the way to this CHoCH."
-    return f"{' and '.join(dict.fromkeys(t['swept']))} swept, then the CHoCH."
+    return f"{named(t['swept'])} swept, then the CHoCH."
 
 
-def wick_words(v):
-    """What the lower timeframe shows inside the wick, in two short lines."""
-    up, small = v["side"] == "over", v["low"]
-    if v["word"] == "waiting":
-        return f"Inside the wick, on {small}: no turn {'down' if up else 'up'} yet.\nThe next candle may still bring it."  # fmt: skip
-    if v["word"] == "failed":
-        return f"Inside the wick, on {small}: price went past the point again.\nNo turn came first, so there is no V."  # fmt: skip
-    if v["word"] == "no turn":
-        return f"Inside the wick, on {small}: no turn {'down' if up else 'up'} came in time.\nThere is no V."
+def lasted(n, tf):
+    """A stretch of the clock in words: 4 minutes, 2 hours."""
+    m = n * G.TF_MIN[tf]
+    if m < 120:
+        return f"{m} minute{'' if m == 1 else 's'}"
+    return f"{m // 60} hours" + (f" {m % 60}" if m % 60 else "")
+
+
+def wick_words(v, lit=True):
+    """What the lower timeframe shows inside the wick, in two short lines. lit: Nexus still draws the break. When it does not, the words never
+    name it: the reader would look for it and find another one (the critic, 25 Dec 2026)."""
+    up = v["side"] == "over"
     there, back = ("up", "down") if up else ("down", "up")
-    many = lambda n: f"{n} candle{'' if n == 1 else 's'}"  # noqa: E731
-    arms = f"{many(v['in'])} {there}, {many(v['out'])} back {back}"
-    name = "CHoCH" if v["kind"] == "choch" else "BOS"
+    end = "high" if up else "low"
+    head = f"{'Over' if up else 'Under'} {named(v['levels'])}, on {v['low']}:"
+    if v["word"] == "waiting":
+        return f"{head} no turn {back} yet.\nThe next candle may still bring it."
+    if v["word"] == "failed":
+        return f"{head} price went past the {end} again.\nNo turn came first, so there is no V."  # fmt: skip
+    if v["word"] == "no turn":
+        return f"{head} no turn {back} came in time.\nThere is no V."
+    if v["word"] == "short":
+        return f"{head} it turned {back}, but not far enough in time.\nThere is no V."
+    arms = f"{there.capitalize()} in {lasted(v['in'], v['low'])}, back {back} in {lasted(v['out'], v['low'])}"  # fmt: skip
+    name = f"{'CHoCH' if v['kind'] == 'choch' else 'BOS'} {back}"
     if v["word"] == "V":
-        return f"Inside the wick, on {small}: {'an upside down' if up else 'a'} V.\n{arms}, then the {name} {back}."  # fmt: skip
-    why = {"small": "the move is too small", "U": "price rested at the point", "slow back": "it came back slowly", "slow in": "it went there slowly", "wide": "it is wide and flat"}[v["word"]]  # fmt: skip
-    return f"Inside the wick, on {small}: a {name} {back}, but no V.\n{arms}: {why}."
+        shape = f"{'an upside down' if up else 'a'} V"
+        if v.get("lost"):
+            return f"{head} {shape} that did not hold.\n{arms}, then past the {end} again."  # fmt: skip
+        return f"{head} {shape}.\n{arms}{f', with the {name}' if lit else ''}."
+    why = {"U": f"price rested at the {end}", "slow back": "too slow", "slow in": "it went there slowly", "wide": "wide and flat"}[v["word"]]  # fmt: skip
+    return f"{head} {f'a {name}' if lit else f'it turned {back}'}, but no V.\n{arms}: {why}."  # fmt: skip
 
 
-def broken(w, t, beside, instead, words):
+def broken(w, t, beside, instead, words, unlit):
     """The break Nexus draws at a candle, in the light. It keeps the last two: an older one is gone, then only what stays is lit. The play
     stopped there on 25 Dec 2026, chart 2: the first of two wicks had turned three breaks before."""
     try:
@@ -456,20 +492,25 @@ def broken(w, t, beside, instead, words):
     except SystemExit as e:
         if "no break" not in str(e):
             raise
-    T.seen(w, instead, words)
+    T.seen(w, instead, unlit)
     return None
 
 
 def insides(w, tf, wicks):
     """The wicks on their lower timeframe, one after the other: the chart goes down once and comes back up once."""
     small, bad = LOW[tf], []
-    near = lambda v: (w["moment"] - v["from"]) // (G.TF_MIN[small] * MIN) <= 150  # noqa: E731
-    down = [v for v in wicks if near(v)]
+    ago = lambda v: (w["moment"] - v["from"]) // (G.TF_MIN[small] * MIN)  # noqa: E731
+    down = [v for v in wicks if ago(v) <= FAR]
     for v in wicks:
-        if not near(v):  # it stands left of the lower chart: said, never drawn half
-            G.tell(w, wick_words(v))
+        if (
+            v not in down
+        ):  # it stands left of the lower chart: its candle is lit up here, never drawn half
+            at = v["at"] - (v["at"] - v["from"]) % v["step"]
+            T.seen(w, [{"on": "candle", "t": at, "part": part(v)}], wick_words(v, False))  # fmt: skip
+            time.sleep(READ)
     if down:
-        T.move(w, {"id": w["id"], "moment": w["moment"], "tf": small})
+        # close by, or the V is five candles among two hundred (the critic, 25 Dec 2026)
+        T.move(w, {"id": w["id"], "moment": w["moment"], "tf": small}, max(CLOSE, max(map(ago, down)) + CLOSE // 3))  # fmt: skip
         for v in down:
             bad += inside(w, v)
             time.sleep(READ)
@@ -477,16 +518,20 @@ def insides(w, tf, wicks):
     return bad
 
 
+def part(v):
+    return "high" if v["side"] == "over" else "low"
+
+
 def inside(w, v):
     """One wick, read on the lower timeframe the chart stands on."""
     step, small, bad = G.TF_MIN[v["low"]] * MIN, v["low"], []
-    point = {"on": "candle", "t": v["at"], "part": "high" if v["side"] == "over" else "low"}  # fmt: skip
-    if v["word"] in OPEN:
+    point = {"on": "candle", "t": v["at"], "part": part(v)}
+    if "done" not in v:
         T.seen(w, [point], wick_words(v))
     else:
         end = v["broke"] - step
-        on = {"on": "path", "tag": "", "points": [{"t": v["start"], "p": v["line"]}, {"t": v["at"], "p": v["point"]}, {"t": end, "p": v["line"]}]}  # fmt: skip
-        told = broken(w, end, [on], [on], wick_words(v))
+        on = {"on": "path", "tag": "", "points": [{"t": v["start"], "p": v["height"]}, {"t": v["at"], "p": v["point"]}, {"t": v["done"] - step, "p": v["height"]}]}  # fmt: skip
+        told = broken(w, end, [on], [on], wick_words(v), wick_words(v, False))
         name, way = "CHoCH" if v["kind"] == "choch" else "BOS", "down" if v["side"] == "over" else "up"  # fmt: skip
         if told and (told.get("word") != name or told.get("dir") != way or abs(told.get("price", 1e9) - v["line"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')} on {small}, it was {name} {way} {v['line']}")  # fmt: skip
@@ -515,7 +560,7 @@ def tell(w, tf, reads, cs, off):
         told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t))  # fmt: skip
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
-    bad += insides(w, tf, wicks(reads)[-2:])
+    bad += insides(w, tf, wicks(reads)[-3:])
     if off:
         G.tell(w, off)
     return bad

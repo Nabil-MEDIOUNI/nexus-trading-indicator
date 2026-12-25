@@ -1248,7 +1248,8 @@ def ask_node(ask, script="read-chart.js"):
         timeout=60,
     )
     if r.returncode:
-        raise SystemExit(f"The chart could not be read: {r.stderr.strip()[-300:]}")
+        why = re.search(r"^\w*Error: .*$", r.stderr, re.M)
+        raise SystemExit(f"The chart could not be read: {why.group() if why else r.stderr.strip()[-300:]}")  # fmt: skip
     return r.stdout
 
 
