@@ -36,7 +36,7 @@ const turn = (x) => (x ? `${x.dir} ${x.level} point ${x.point.p ?? x.point} ${x.
 // one reading in words, the same for both
 const row = (l) => l.map((x) => `${x.name} ${x.p}${x.how ? ` ${x.how}` : ""}${x.candles ? ` after ${x.candles}` : ""}${x.state ? ` ${x.state}` : ""}`).join(" | "), near = (x) => (x ? `${x.p} ${x.names.join("+")}` : "none");
 const any = (l) => row(l).split(" | ").sort().join(" | "); // met and back keep their order, the furthest first
-const said = (r) => `${near(r.over)} # ${near(r.under)} # ${any(r.rest)} # ${row(r.met)} # ${row(r.back)} # ${any(r.used)}`;
+const said = (r) => `${near(r.over)} # ${near(r.under)} # ${any(r.rest)} # ${row(r.met)} # ${row(r.back)} # ${any(r.used)} # ${any(r.open)}`;
 // the script's reading of one closed candle, with the levels that candle still had and that hold nothing any more
 const script = (ask, c) => { const r = S.read(ask); return { ...r, used: r.all.filter((l) => l.born <= c.time && l.gone > c.time && l.state !== "stands").map(({ name, side, p, state }) => ({ name, side, p, state })) }; };
 // the levels of the periods are the very ones Nexus draws at that candle

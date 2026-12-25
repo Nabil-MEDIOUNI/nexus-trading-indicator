@@ -42,10 +42,11 @@ def bars(day, moment):
 
 
 # ---- the raw minutes, read apart from the script: its own candles, its own words
-def minutes(day, a, b):
-    out, step = [], 3000 * MIN
+def minutes(day, a, b, tf="1m"):
+    """The closed candles from a to b in pieces: the desk hands out 5,000 at a time."""
+    out, step = [], 3000 * MIN * G.TF_MIN[tf]
     while a < b:
-        out += B.candles(day, "1m", a, min(b, a + step) - 1, until=b)["candles"]
+        out += B.candles(day, tf, a, min(b, a + step) - 1, until=b)["candles"]
         a += step
     return out
 

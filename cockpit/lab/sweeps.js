@@ -2,11 +2,12 @@
 // Which levels hold liquidity for the next candle, and what the last candle did to them. The levels and the equal highs and lows are those Nexus
 // draws. A level is met once: the first candle that reaches it uses it up, whatever the chart goes on drawing. A new day, 4H, week or pair
 // of its kind replaces it, a session's level ends at his midnight. One that price had just closed past is watched until it is replaced once more, so a close back after midnight counts.
-//   read({ tf, moment, bars, marks })   as lab/levels.js   -> { over, under, rest, met, back, all }
+//   read({ tf, moment, bars, marks })   as lab/levels.js   -> { over, under, rest, met, back, open, all }
 //     over, under  the nearest level that stands on each side for the candle after the moment: { p, names }
 //     met          the levels the candle that closed at the moment was the first to reach, the furthest first: { name, side, p, how }
 //                  how: "touched" to the tick, "swept" past it and closed back, "past" closed past it and not back yet
 //     back         levels closed past before that this candle closed back over: { name, side, p, candles }, swept late
+//     open         the levels price has closed past and not come back over, still watched for the next candle
 //     rest, all    every level that stands, and every one still told of: { name, side, p, state } stands, touched, swept, past, late
 // The words are those of its timeframe: one 15m candle can sweep what three 5m candles closed past. Equal highs lean on the average of 200
 // candles, which remembers its first ones: give WARM candles before the first moment, in a backtest and live alike.
@@ -75,7 +76,7 @@ function read({ tf, moment, bars, marks, since }) {
   };
   const row = ({ name, side, p }) => ({ name, side, p }), far = (a, b) => (a.side === b.side ? (b.p - a.p) * (a.side === "high" ? 1 : -1) || (a.name < b.name ? -1 : 1) : a.side === "high" ? -1 : 1);
   return {
-    over: near(1), under: near(-1), rest: rest.map(row), all,
+    over: near(1), under: near(-1), rest: rest.map(row), all, open: all.filter((l) => l.state === "past" && l.lost > moment).map(row),
     met: all.filter((l) => l.i === last).sort(far).map((l) => ({ ...row(l), how: l.k === undefined && l.state !== "stands" ? l.state : "past" })),
     back: all.filter((l) => l.k === last).sort(far).map((l) => ({ ...row(l), candles: l.k - l.i })),
   };

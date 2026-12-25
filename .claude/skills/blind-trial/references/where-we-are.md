@@ -1,6 +1,6 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 22:23.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 22:19.
 
 **He said "continue" (231, 25 December, 22:09).** The training goes on without a question.
 
@@ -18,7 +18,7 @@ with 0 different, 1,294 lights with 0 faults, his own trades as before (4 of 6).
 [plans/swing.md](plans/swing.md). Then 12 more charts of internal breaks, until each had come 4 times on each timeframe. The last 20 of both rounds: the swing 20 of
 20, structure 19 of 20, the script 20 and 20, no drawing fault. The critic agreed to both.
 **229: now only the concepts, by Claude and by the scripts. Then the mixes, then setups and a system together. His page is the theory of the tools.**
-**Concept 3 is passed (25 December, 22:22): levels and sessions.** 76 charts in the exam, 270 stops. The last 20 (charts 70 to 89): 19 by Claude, 20 by the script,
+**Concept 3 is passed (25 December, 22:19): levels and sessions.** 76 charts in the exam, 270 stops. The last 20 (charts 70 to 89): 19 by Claude, 20 by the script,
 no drawing fault, every timeframe at least twice, on 10 days. The critic read all 270 stops again from the raw minutes with its own judge: every live count is
 met, nothing blocks. Rounds: `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). What it carries on: the last 20 hold
 few kill zone lines taken (3), a level met from its other side never decided a stop, yesterday's or last week's level to the tick was never played, nor a gap at

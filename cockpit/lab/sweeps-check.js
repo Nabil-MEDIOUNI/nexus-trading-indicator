@@ -2,6 +2,7 @@
 // or the script: the script looks back from a moment, this walks forward and keeps what stands. RULE holds the plain rules, each broken on
 // purpose by lab/sweeps-years.js.
 //   walk(minutes, tf, clock, rule)   -> [{ t, close, over, under, rest, met, back, used }], one a candle, as it stood at its close.
+//   open: the levels price closed past and has not come back over, while they are watched
 //   used: the levels that candle still had and that hold nothing any more, each with its word
 "use strict";
 const K = require("./levels-check.js"), MIN = 60000;
@@ -79,7 +80,7 @@ function walk(minutes, tf, clock = K.byDate, rule = RULE) {
       return l.length ? { p: l[0][1].p, names: l.filter((x) => x[1].p === l[0][1].p).map((x) => x[0]).sort() } : null;
     };
     const order = (list) => ["high", "low"].flatMap((side) => list.filter((x) => x.side === side).sort((x, y) => (side === "high" ? y.p - x.p : x.p - y.p) || (x.name < y.name ? -1 : 1)));
-    out.push({ t: b.t, close: b.c, over: near(1), under: near(-1), rest: rest.map(([name, l]) => row(name, l)), met: order(met), back: order(back), used });
+    out.push({ t: b.t, close: b.c, over: near(1), under: near(-1), rest: rest.map(([name, l]) => row(name, l)), met: order(met), back: order(back), used, open: [...before, ...live].filter(([, l]) => l.state === "past").map(([name, l]) => row(name, l)) });
   });
   return out;
 }

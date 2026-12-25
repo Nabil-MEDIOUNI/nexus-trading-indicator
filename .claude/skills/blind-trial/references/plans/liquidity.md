@@ -69,3 +69,46 @@
 - **Marked wrong by the chart** when Nexus shows another price for a level, another CHoCH, or no such pair.
 
 **The exam:** the years first, no difference allowed. Then 20 charts on 5m, 15m, 1h and 4h, 19 by Claude, 20 by the script, no drawing fault.
+
+## The V over two timeframes (his words 233 and 234, written 25 December 2026 before its first line of code)
+
+His words: "V happens on higher TF and be visible V shape on lower". "it's about the price move fast and then reverse back the other way after
+tocuhing a certain level, passing a certain zone". His own V, on the 5m of a school day: two candles past the Lunch and PM highs. On the 1m it is up in
+2 candles, back in 6, and the 1m CHoCH closed 21 minutes before the 5m one.
+
+**What the teachers say** (watched whole, 25 December)
+
+| Rule | Who, where |
+|---|---|
+| The pairs: 1W with 4H, 1D with 1H, 4H with 15m, 1H with 5m, 15m with 1m | TTrades, https://www.youtube.com/watch?v=ubCe509_JLY 2:15 |
+| A wick is a turn of the lower timeframe, seen from above | TTrades, https://www.youtube.com/watch?v=LKNQDAdId4s 0:13 |
+| The higher candle closes back AND the lower one closed through its last run: both, or no setup. The next candle may still bring it | TTrades, https://www.youtube.com/watch?v=vn1RYjhJUnQ 0:52, 1:30, 2:25 |
+| A lower close that comes after half a candle of rest is only a pause: the V has to be there | the same, 8:17 |
+| The same sweep is a wick on 15m and candles closed past it on 1m: the word belongs to its timeframe | Justin Bennett, https://www.youtube.com/watch?v=XH4TAoLCFBk 13:52 |
+| Swept highs send price to a gap inside, a gap inside sends it to the far highs | TTrades, https://www.youtube.com/watch?v=3OivsP1j_UE 0:55 |
+| Last week, yesterday, then the sessions: the levels always marked | TTrades, https://www.youtube.com/watch?v=U8xH2dEgH5A 5:15 |
+| Wait for the CHoCH, better the BOS too, and read the biggest timeframe first | Trader Tips, https://www.youtube.com/watch?v=Skn0eSmryO8 8:55, 12:02 |
+
+**Where they differ.** Bennett enters at the close under the low that started the sweep, before the CHoCH. TTrades closes through the run into the
+point (CISD). He uses the CHoCH Nexus draws. Nexus is the foundation, so the script takes Nexus's break of the lower timeframe. What they claim about winning is
+not counted anywhere. Fed studies find that stops past a level make a move faster and that take profits turn it (https://www.newyorkfed.org/research/staff_reports/sr150,
+https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr125.html). So a level taken can run as well as turn: the close back and the V tell which.
+
+**The rule**
+1. On the chart's timeframe a candle takes a level that stood and closes back, or the very next candle does. One or two candles, no more. Longer is a late sweep: told as before, no wick to look into.
+2. Inside those candles, one timeframe down, the point is the furthest price. The pairs are the teacher's, and 5m with 1m, which is his.
+3. The turn is Nexus's first CHoCH or BOS of the lower timeframe away from the level, closed after the point. It may come up to one candle of the higher
+   timeframe after the close back. Until then the word is "waiting". After that it is "no turn".
+4. Price past the point again before the turn: "failed".
+5. Both arms are measured on the lower timeframe from the turn's line. Fast in, fast back. An arm that travels an average candle or more with each candle is fast,
+   however long the other is: that is his V (2 in, 6 back, 1.28 a candle). A slow second arm is the checkmark he ruled out.
+
+**Which timeframe holds more** (theory, not counted): the older and higher the level, the more stops lie past it: week, day, then 4H and session, then the chart's equal highs.
+The bigger candle rules: a 1m CHoCH against a 4H candle that closed past its level is only a pause. **Idea to count in the mixes:** on how many timeframes
+did the same sweep close back? A wick on 5m, 15m and 1H at once says more than one on 5m alone. It weighs, it is no must.
+
+**Situations:** one candle, two candles, three (none). The turn before the close back, in the next candle, too late. The point beaten before the turn, after it. A V, slow back,
+slow in, a U, small, wide. Two levels at once. Both sides in one candle. A new sweep while the first waits. The turn is a BOS. A gap in the 1m. The close of a period in between. A clock change.
+**How it fools us:** the point is known only at the close back, never before. A 1m V without a level is noise, there are many a day. On a chart of the higher timeframe the
+lower CHoCH is not drawn: it is shown on its own timeframe, one step down and back up.
+**Who judges:** the raw minutes, a walk forward with no code shared, over years, each rule broken on purpose. Then his own V as the first fixture. Then played.

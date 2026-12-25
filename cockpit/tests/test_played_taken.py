@@ -1,0 +1,216 @@
+"""The played round of liquidity and the V (lab/taken.py): every part of an answer is judged, and what happened live is counted from the judge."""
+
+import os
+import sys
+import unittest
+
+import test_server  # noqa: F401  its paths, never the trader's data
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lab"))  # fmt: skip
+import taken  # noqa: E402
+
+T0, STEP = 1786860000000, 300000
+
+
+def c(n, h, l, x):  # noqa: E741
+    return [T0 + n * STEP, x, h, l, x]
+
+
+def read(over=None, under=None, did=(), open_=(), turn=None, vees=()):
+    near = lambda x: {"p": x[0], "names": x[1]} if x else None  # noqa: E731
+    return {"over": near(over), "under": near(under), "rest": [], "did": [list(x) for x in did], "open": [list(x) for x in open_], "turn": turn, "vees": list(vees)}  # fmt: skip
+
+
+def wick(n, word="V", side="under", candles=1, **more):
+    """A level taken and closed back by candle n of the 5m chart, read on 1m."""
+    back = T0 + (n + 1) * STEP
+    turned = {} if word in taken.OPEN else {"kind": "choch", "line": 100.5, "broke": back - 60000, "start": back - 240000, "in": 2, "out": 1}  # fmt: skip
+    return {"side": side, "low": "1m", "step": STEP, "from": back - candles * STEP, "back": back, "point": 98.5, "at": back - 120000, "word": word, **turned, **more}  # fmt: skip
+
+
+TURN = {"dir": 1, "level": 101.0, "point": 98.0, "swept": ["Asia low", "PDL"], "v": "yes", "word": "V"}  # fmt: skip
+
+
+class Judging(unittest.TestCase):
+    CS = [c(0, 100, 98, 99.5), c(1, 102, 99, 101.5)]
+    READS = [
+        read((103, ["PDH"]), (99, ["PDL", "Asia low"])),
+        read(
+            (103, ["PDH"]),
+            None,
+            [("PDL", "swept", 99), ("Asia low", "swept", 99)],
+            vees=[wick(0, "waiting")],
+        ),
+        read(
+            (103, ["PDH"]),
+            None,
+            [("EQL", "late", 99.2)],
+            [("P4HL", 98.5)],
+            TURN,
+            [wick(0)],
+        ),
+    ]
+
+    def setUp(self):
+        self.truth = taken.want(self.READS, self.CS)
+
+    def test_the_whole_answer_is_the_stop_and_each_candle_since(self):
+        a, b = (taken.R.stamp(x[0]) for x in self.CS)
+        self.assertEqual(self.truth["over"], [103, ["PDH"]])
+        self.assertIsNone(self.truth["under"])
+        self.assertEqual(self.truth["did"], [[a, "PDL", "swept"], [a, "Asia low", "swept"], [b, "EQL", "late"]])  # fmt: skip
+        self.assertEqual(self.truth["turns"], [[b, "up", 101.0, 98.0, ["Asia low", "PDL"]]])  # fmt: skip
+        self.assertEqual(
+            self.truth["vees"], [[a, "under", "V", 100.5]]
+        )  # the newest word of the wick
+
+    def test_a_right_answer_in_any_order_and_any_capitals(self):
+        t = self.truth
+        said = {**t, "did": [[x[0], x[1].upper(), x[2]] for x in reversed(t["did"])], "turns": [[*t["turns"][0][:4], ["pdl", "asia low"]]]}  # fmt: skip
+        self.assertEqual(taken.judge(t, said, 0), [])
+
+    def test_each_part_said_wrong_is_found_and_nothing_else(self):
+        t, turn = self.truth, self.truth["turns"][0]
+        wrong = [
+            ("over", None),
+            ("over", [103.1, ["PDH"]]),
+            ("over", [103, ["PDH", "EQH"]]),
+            ("under", [97, ["PDL"]]),
+            ("did", t["did"][:2]),
+            ("did", [[t["did"][0][0], "PDL", "touched"], *t["did"][1:]]),
+            ("did", [[t["did"][2][0], "PDL", "swept"], *t["did"][1:]]),
+            ("did", [*t["did"], t["did"][0]]),
+            ("open", []),
+            ("open", [["P4HL", 98.6]]),
+            ("open", [["PDL", 98.5]]),
+            ("turns", []),
+            ("turns", [[t["did"][0][0], *turn[1:]]]),
+            ("turns", [[turn[0], "down", *turn[2:]]]),
+            ("turns", [[*turn[:2], 101.1, *turn[3:]]]),
+            ("turns", [[*turn[:3], 98.1, *turn[4:]]]),
+            ("turns", [[*turn[:4], ["PDL"]]]),
+            ("vees", []),
+            ("vees", [[*t["vees"][0][:2], "no V", 100.5]]),
+            ("vees", [[*t["vees"][0][:3], 100.6]]),
+            ("vees", [[*t["vees"][0][:3], None]]),
+            ("vees", [[t["vees"][0][0], "over", *t["vees"][0][2:]]]),
+            ("vees", [[t["did"][2][0], *t["vees"][0][1:]]]),
+        ]
+        for k, x in wrong:
+            self.assertEqual(taken.judge(t, {**t, k: x}, 1e-6), [k], x)
+
+
+class Counting(unittest.TestCase):
+    def test_what_happened_is_told_a_side_and_a_kind(self):
+        got = taken.happened(taken.spend([dict(x) for x in Judging.READS]), Judging.CS)
+        for k in ("swept under", "a day's level taken", "a session's level taken", "late under", "a wick, a V up", "a CHoCH after a level swept", "nothing stands under"):  # fmt: skip
+            self.assertIn(k, got)
+        self.assertNotIn("EQL taken", got)  # it was taken before, now it only came back
+        self.assertNotIn(
+            "one candle at two prices of a side", got
+        )  # two names, one price
+
+    def test_two_prices_of_a_side_in_one_candle(self):
+        reads = [
+            read(),
+            read(None, None, [("EQH", "swept", 101), ("PDH", "swept", 100)]),
+        ]
+        got = taken.happened(taken.spend(reads), [c(0, 102, 98, 99)])
+        self.assertIn("one candle at two prices of a side", got)
+        self.assertIn("EQH taken", got)
+
+    def test_a_used_level_met_again_is_counted_as_no_news(self):
+        reads = taken.spend([read(), read(None, None, [("PDH", "swept", 100)]), read()])
+        again = taken.happened(reads, [c(0, 101, 98, 99), c(1, 101, 98, 99)])
+        self.assertEqual(again.count("a used level met again, no news"), 1)
+        under = taken.happened(reads, [c(0, 101, 98, 99), c(1, 100, 98, 99)])  # only to the price  # fmt: skip
+        self.assertNotIn("a used level met again, no news", under)
+        beyond = taken.happened(reads, [c(0, 101, 98, 99), c(1, 103, 101, 102)])  # price trades over it, it is no meeting  # fmt: skip
+        self.assertNotIn("a used level met again, no news", beyond)
+
+    def test_no_kind_is_asked_of_a_timeframe_that_does_not_draw_it(self):
+        self.assertFalse(taken.can("a session's level taken", "1h"))
+        self.assertFalse(taken.can("a 4H level taken", "4h"))
+        self.assertFalse(taken.can("a week's level taken", "4h"))
+        self.assertTrue(taken.can("a day's level taken", "4h"))
+        self.assertTrue(taken.can("a week's level taken", "1d"))
+
+    def test_a_wick_is_counted_once_by_its_newest_word(self):
+        end = lambda *l: taken.happened(taken.spend([read(vees=l[0]), *(read(vees=x) for x in l[1:])]), [c(n, 100, 99, 99.5) for n in range(len(l) - 1)])  # noqa: E731, E741  # fmt: skip
+        self.assertEqual([x for x in end([], [wick(0, "waiting")], [wick(0, "no turn")]) if "wick" in x], ["a wick, none came or failed", "the wick: no turn"])  # fmt: skip
+        self.assertIn("a wick, a V down", end([wick(-1, "waiting", "over")], [wick(-1, "V", "over")]))  # it waited over the stop  # fmt: skip
+        self.assertFalse([x for x in end([wick(-1)], [wick(-1)]) if "wick" in x])  # told at the stop before  # fmt: skip
+        two = end([], [wick(0, "slow back", candles=2)])
+        self.assertIn("a wick, no V", two)
+        self.assertIn("a wick of two candles", two)
+
+    def test_the_chart_ends_after_a_wick_that_turned(self):
+        turned = [read(), read(vees=[wick(0)])]
+        self.assertFalse(taken.over_now(2, turned))
+        self.assertTrue(taken.over_now(3, turned))
+        self.assertFalse(taken.over_now(3, [read(), read(vees=[wick(0, "waiting")])]))
+        self.assertFalse(
+            taken.over_now(3, [read(vees=[wick(0)]), read(vees=[wick(0)])])
+        )
+        self.assertTrue(taken.over_now(taken.LONG + 1, [read(), read()]))
+
+
+class Telling(unittest.TestCase):
+    def test_a_v_that_took_a_level_is_told_though_a_small_turn_came_after_it(self):
+        small, down = {**TURN, "v": "no level", "swept": []}, {**TURN, "dir": -1}
+        self.assertEqual(taken.told_turns([("a", down), ("b", small)]), [("a", down)])
+        self.assertEqual(taken.told_turns([("a", small), ("b", small)]), [("b", small)])
+        self.assertEqual(taken.told_turns([]), [])
+
+    def test_the_wick_is_told_by_its_shape(self):
+        up, down = taken.wick_words(wick(0)), taken.wick_words(wick(0, side="over"))
+        self.assertEqual(up, "Inside the wick, on 1m: a V.\n2 candles down, 1 candle back up, then the CHoCH up.")  # fmt: skip
+        self.assertIn("an upside down V.\n2 candles up, 1 candle back down", down)
+        self.assertIn("no V", taken.wick_words(wick(0, "slow back")))
+        for word in taken.OPEN:
+            self.assertIn("turn", taken.wick_words(wick(0, word)))
+
+    def test_one_level_is_it_and_two_are_both(self):
+        one = taken.one_candle(c(0, 102, 99, 101.5), [["Asia high", "past", 101]], [])[
+            1
+        ]
+        two = taken.one_candle(c(0, 102, 99, 101.5), [["PDH", "past", 101.2], ["Asia high", "past", 101]], [])[1]  # fmt: skip
+        self.assertIn("Past it, not back yet", one)
+        self.assertIn("Past both, not back yet", two)
+
+
+class Reading(unittest.TestCase):
+    def test_the_judges_fifteen_minutes_give_the_same_candles_as_its_minutes(self):
+        raw = [[T0 + n * 60000, 100 + n % 7, 101 + n % 11, 99 - n % 5, 100 + n % 3] for n in range(180)]  # fmt: skip
+
+        def whole(rows):
+            return [rows[0][1], max(x[2] for x in rows), min(x[3] for x in rows), rows[-1][4]]  # fmt: skip
+
+        got = taken.squeeze(raw, "4h")
+        self.assertEqual(len(got), 12)
+        for n in range(3):
+            self.assertEqual(whole(got[n * 4 : n * 4 + 4]), whole(raw[n * 60 : n * 60 + 60]))  # fmt: skip
+        self.assertEqual(taken.squeeze(raw, "5m"), raw)
+        self.assertEqual(
+            len(taken.squeeze(raw, "1h")), 36
+        )  # the 1H looks into its 5m candles
+
+    def test_an_old_pair_tells_whether_price_closed_past_it_and_came_back(self):
+        never = taken.since_then([c(0, 99, 98, 98.5)], 100, 1)
+        self.assertTrue(never.endswith("went to 99"))
+        wick = taken.since_then([c(0, 101, 98, 99.5)], 100, 1)
+        self.assertTrue(wick.endswith("went to 101"))
+        rows = [c(0, 98, 97, 97.5), c(1, 103, 98, 102), c(2, 104, 100, 101)]
+        self.assertTrue(taken.since_then(rows, 100, 1).endswith("closed at 102 at the furthest and then back to 101"))  # fmt: skip
+        under = [c(0, 100, 97, 97.5), c(1, 100, 98, 99.5)]
+        self.assertTrue(taken.since_then(under, 99, -1).endswith("closed at 97.5 at the furthest and then back to 99.5"))  # fmt: skip
+
+    def test_both_readings_start_on_a_monday(self):
+        for tf in taken.TFS:
+            at = taken.begins(tf, T0)
+            self.assertEqual(taken.D.weekday(at - 7200000), 0)
+            self.assertLessEqual(at, T0 - taken.BACK[tf] * taken.DAY)
+
+
+if __name__ == "__main__":
+    unittest.main()

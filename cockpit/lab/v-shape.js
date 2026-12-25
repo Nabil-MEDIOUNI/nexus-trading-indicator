@@ -11,7 +11,7 @@
 // "As fast back up as it fell" is the teacher's rule (https://www.youtube.com/watch?v=GVNCBQ2I09E, 1:38). The limits below are mine,
 // set on 24 Dec 2026 from how CHoCHs of random charts lie, never from what a trade made. The word ranks a turn, it forbids nothing.
 "use strict";
-const DEPTH = 1.5, EVEN = 2.5, FLOOR = 0.5, SHARP = 0.3;
+const DEPTH = 1.5, EVEN = 2.5, FAST = 1, FLOOR = 0.5, SHARP = 0.3;
 
 // low: closed candles. at: the point's index. shut: the index of the CHoCH's candle. dir: 1 a turn up. atr: the average candle at the point
 function shape(low, at, shut, level, dir, atr) {
@@ -20,8 +20,9 @@ function shape(low, at, shut, level, dir, atr) {
   const into = Math.max(1, at - k), out = Math.max(1, shut - at), all = low.slice(k, shut + 1), depth = height / atr;
   const floor = all.filter((c) => s(c.close) - s(point) <= height / 4).length / all.length, sharp = depth / Math.max(into, out);
   const even = Math.max(into, out) / Math.min(into, out);
-  // few candles make any V uneven: one candle more or less says nothing
-  const word = depth < DEPTH ? "small" : floor > FLOOR && all.length >= 6 ? "U" : even > EVEN && Math.abs(into - out) > 3 ? (out > into ? "slow back" : "slow in") : sharp < SHARP ? "wide" : "V";
+  // few candles make any V uneven: one candle more or less says nothing. And an arm that travels an average candle with each candle is fast, however
+  // much faster the other was: "the price move fast and then reverse back the other way" (the trader, 25 December 2026, his own V: 2 in, 6 back)
+  const word = depth < DEPTH ? "small" : floor > FLOOR && all.length >= 6 ? "U" : even > EVEN && Math.abs(into - out) > 3 && depth < FAST * Math.max(into, out) ? (out > into ? "slow back" : "slow in") : sharp < SHARP ? "wide" : "V";
   return { word, depth, in: into, out, floor, sharp, from: low[k].time, to: low[shut].time, level };
 }
 

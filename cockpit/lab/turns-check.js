@@ -4,7 +4,7 @@
 "use strict";
 const K = require("./levels-check.js"), W = require("./sweeps-check.js");
 const RULE = {
-  deep: 1.5, uneven: 2.5, few: 3, rest: 0.5, long: 6, steep: 0.3, // the limits of a V, ours: no source names a number
+  deep: 1.5, uneven: 2.5, few: 3, fast: 1, rest: 0.5, long: 6, steep: 0.3, // the limits of a V, ours: no source names a number
   counts: (how) => how === "swept" || how === "late", // a touch swept nothing, one still past is none yet
   furthest: (a, b) => a <= b, // of two equal points the last one
   needs: (swept) => swept.length > 0, // no V without liquidity taken
@@ -32,7 +32,7 @@ function turns(minutes, tf, clock = K.byDate, rule = RULE) {
     const point = low(c[at]); let from = 0; for (let i = 0; i <= at; i++) if (high(c[i]) >= line) from = i;
     const fall = Math.max(1, at - from), rise = Math.max(1, n - at), depth = (line - point) / size[at], leg = c.slice(from, n + 1);
     const near = leg.filter((x) => 4 * (x.c * dir - point) <= line - point).length, slow = Math.max(fall, rise), quick = Math.min(fall, rise);
-    const word = depth < rule.deep ? "small" : near > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";
+    const word = depth < rule.deep ? "small" : near > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";
     const swept = met.filter((x) => x.side === (dir === 1 ? "low" : "high") && x.n >= start.n && x.n <= at && rule.counts(x.how)).map(({ name, side, p, how }) => ({ name, side, p, how })).sort((x, y) => (x.p - y.p) * dir || (x.name < y.name ? -1 : 1));
     out.set(b.t + K.TF[tf], { dir, level: broken.p, point: point * dir, word, in: fall, out: rise, swept, v: !rule.needs(swept) ? "no level" : word === "V" ? "yes" : "no" });
   });

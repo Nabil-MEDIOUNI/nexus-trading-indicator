@@ -30,6 +30,10 @@ test("a close past the level that comes back is swept late, told at the candle t
   const past = [...DAYS, ...five(at(5), 111, 99.5, 110.5)], more = [...past, ...five(at(5, 5), 112, 110.2, 111)], back = [...more, ...five(at(5, 10), 111, 99.5, 100)];
   assert.ok(![...both(more).back, ...both(more).met].some((x) => x.name === "PDH"));
   assert.deepEqual(both(back).back.filter((x) => x.name === "PDH"), [{ name: "PDH", side: "high", p: 110, candles: 2 }]);
+  // while price is past it the level is told as open, for the next candle to close back over. A sweep in one candle leaves nothing open
+  const open = (m) => both(m).open.filter((x) => x.name === "PDH");
+  assert.deepEqual([past, more].map(open), [[{ name: "PDH", side: "high", p: 110 }], [{ name: "PDH", side: "high", p: 110 }]]);
+  assert.deepEqual([back, [...DAYS, ...five(at(5), 111, 99.5, 100)]].map(open), [[], []]);
 });
 
 test("a level is met once: the second wick past it is no sweep, though the chart still draws it", () => {
