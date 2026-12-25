@@ -1,6 +1,6 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 22:19.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 23:33.
 
 **He said "continue" (231, 25 December, 22:09).** The training goes on without a question.
 
@@ -27,6 +27,10 @@ a period's edge. A screenshot with every answer: a dark screen stops the page.
 (the tools tab of his page) before every concept.
 **Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
 44,904 closes, seven planted faults noticed. Its V is `lab/turns.js` (0 different in 18,147 closes). Its played round is `lab/taken.py`, with its tests since 25 December, 22:10. Its first charts are warm up. In `tmp`: `tk.py` plays it, `nx.sh tk` opens the next.
+
+**The warm up stands at 6 charts (25 December, 23:29):** the script right on all, Claude missed one stop on charts 2, 4 and 6, twice for a newer small turn: write down every
+small turn of the stretch in order first. The V is read one timeframe down and must come back over its level (his 233 and 234, the critic's first round). Chart 7 is next (15m).
+Then the exam: `FIRST` in `lab/taken.py`, kill zone lines first. **His 235: the critic starts by a trigger**, `.claude/hooks/critic.py status`, its brief `.claude/agents/cockpit-critic.md`.
 
 - Every answer goes candle by candle from the numbers, the swing too. No change in `cockpit/web` while a play runs: the page loads anew.
 - The training desks: 1192 (he watches it) and 1193 (spare), data in `C:/Users/nabil/.claude/jobs/cfa99a0e/desk`. `desks.py` in that job's `tmp` starts both
