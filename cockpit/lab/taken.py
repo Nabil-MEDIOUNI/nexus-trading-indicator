@@ -465,8 +465,12 @@ def tf_name(tf):
 def lasted(n, tf):
     """A stretch of the clock in words: 4 minutes, 2 hours."""
     m = n * G.TF_MIN[tf]
+    if m == 60:
+        return "1 hour"
     if m < 120:
         return f"{m} minute{'' if m == 1 else 's'}"
+    if m >= 2880:  # nobody pictures 176 hours (25 Dec 2026, chart 9)
+        return f"{m // 1440} days"
     return f"{m // 60} hours" + (f" and {m % 60} minutes" if m % 60 else "")
 
 
@@ -567,6 +571,8 @@ def first_words(t, tf, at, lit=True):
 def came_first(w, tf, turns):
     """The newest turn that had taken a level, seen where it began: one timeframe down (the trader, 25 Dec 2026, 236)."""
     turns = [(c, t) for c, t in turns if t["v"] != "no level" and t.get("first")]
+    # only one that came after the point grew into this turn: an older one is about something else
+    turns = [(c, t) for c, t in turns if t["first"]["at"] > t["at"]]
     if not turns:
         return []
     (c, t), small = turns[-1], DOWN[tf]

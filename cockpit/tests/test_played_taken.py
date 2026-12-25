@@ -28,7 +28,7 @@ def wick(n, word="V", side="under", candles=1, **more):
     return {"side": side, "low": "1m", "step": STEP, "from": back - candles * STEP, "back": back, "levels": ["PDL"], "point": 98.5, "at": back - 120000, "word": word, **turned, **more}  # fmt: skip
 
 
-TURN = {"dir": 1, "level": 101.0, "point": 98.0, "swept": ["Asia low", "PDL"], "v": "yes", "word": "V"}  # fmt: skip
+TURN = {"dir": 1, "level": 101.0, "point": 98.0, "at": T0 - STEP, "swept": ["Asia low", "PDL"], "v": "yes", "word": "V"}  # fmt: skip
 
 
 class Judging(unittest.TestCase):
@@ -176,6 +176,7 @@ class Telling(unittest.TestCase):
             self.assertIn("turn", taken.wick_words(wick(0, word)))
         self.assertIn("did not hold", taken.wick_words(wick(0, lost=T0 + 2 * STEP)))
         self.assertEqual(taken.lasted(9, "15m"), "2 hours and 15 minutes")
+        self.assertEqual([taken.lasted(n, "1h") for n in (1, 24, 48, 176)], ["1 hour", "24 hours", "2 days", "7 days"])  # fmt: skip
         # as the buttons over the chart say them (25 Dec 2026, chart 8: "The 1h CHoCH")
         self.assertEqual([taken.tf_name(x) for x in ("1m", "5m", "15m", "1h", "4h", "1d")], ["1m", "5m", "15m", "1H", "4H", "daily"])  # fmt: skip
         self.assertEqual(taken.lasted(3, "1h"), "3 hours")
@@ -210,7 +211,8 @@ class Telling(unittest.TestCase):
             price[0] = 100.0
             self.assertEqual(len(taken.came_first(w, "5m", [(c(0, 102, 99, 100), turn)])), 1)  # fmt: skip
             moved.clear()
-            for t in ({**turn, "v": "no level"}, {**turn, "first": None}):
+            old = {**turn, "at": first["at"]}  # it turned before the point
+            for t in ({**turn, "v": "no level"}, {**turn, "first": None}, old):
                 self.assertEqual(taken.came_first(w, "5m", [(c(0, 102, 99, 100), t)]), [])  # fmt: skip
             self.assertEqual(moved, [])
         finally:
