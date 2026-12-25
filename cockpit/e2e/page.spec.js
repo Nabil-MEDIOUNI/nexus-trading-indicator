@@ -18,6 +18,20 @@ test.describe("the desk", () => {
     for (const name of ["Forward Testing", "Backtesting", "Evidence", "Plan"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
   });
 
+  test("a file that came without its content is fetched anew and the page opens by itself, once and never in a loop", async ({ page }) => {
+    // 25 Dec 2026: the browser had lost its copy of 12 files, the desk said "not changed", and the chart page stood there empty
+    let empty = 1, asked = 0, opened = 0;
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) opened++; });
+    await page.route("**/chart-view.js", (route) => { asked++; return empty-- > 0 ? route.fulfill({ status: 200, contentType: "text/javascript", body: "" }) : route.continue(); });
+    await page.goto("/help");
+    await expect.poll(() => page.evaluate(() => typeof ChartView).catch(() => "")).toBe("object"); // gone at first, there after the page opened again
+    expect(opened).toBe(2);
+    await page.unroute("**/chart-view.js"); opened = 0; asked = 0;
+    await page.route("**/chart-view.js", (route) => { asked++; return route.fulfill({ status: 200, contentType: "text/javascript", body: "" }); }); // and one that stays empty
+    await page.goto("/help"); await page.waitForTimeout(1500);
+    expect(opened).toBe(1); // mended a moment ago: no second try within the minute
+  });
+
   test("the rail's links look alike", async ({ page }) => {
     await page.goto(`${SYS}/live`);
     const look = (sel) => page.locator(sel).evaluate((el) => { const s = getComputedStyle(el); return { h: Math.round(el.getBoundingClientRect().height), font: s.fontSize + " " + s.fontWeight, radius: s.borderRadius }; });

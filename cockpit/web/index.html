@@ -808,6 +808,16 @@
   <script src="/status-view.js"></script>
   <script src="/main.js"></script>
   <!-- scripts:end -->
+  <script>
+  /* A file that came without its content (25 Dec 2026): the browser had lost its copy, the desk said "not changed", and the page stood there empty.
+     Such files are fetched anew and the page opens again, once a minute at most. */
+  addEventListener("load", function () {
+    var lost = performance.getEntriesByType("resource").filter(function (r) { return /\.(js|css)$/.test(r.name.split("?")[0]) && r.name.indexOf(location.origin) === 0 && r.encodedBodySize === 0 && (r.responseStatus === 200 || r.responseStatus === 304); });
+    if (!lost.length) return;
+    try { if (Date.now() - Number(sessionStorage.getItem("nexusHealed") || 0) < 60000) return; sessionStorage.setItem("nexusHealed", String(Date.now())); } catch (e) { return; } /* no memory, no second try: never a loop */
+    Promise.all(lost.map(function (r) { return fetch(r.name, { cache: "reload" }).then(function (x) { return x.text(); }); })).then(function () { location.reload(); }, function () { /* the desk is down: the page says so itself */ });
+  });
+  </script>
   <script src="/dev-reload.js"></script>
 </body>
 </html>

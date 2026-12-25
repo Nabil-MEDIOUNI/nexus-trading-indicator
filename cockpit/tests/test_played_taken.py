@@ -237,6 +237,37 @@ class Lighting(unittest.TestCase):
             taken.T.move, taken.T.seen, taken.READ = was
         self.assertEqual(way, ["1m", "lit", "lit", "5m"])
 
+    def test_a_whole_stretch_is_told_to_its_end_whatever_happened_in_it(self):
+        """25 Dec 2026, chart 5: the step of the turn broke off in front of the reader, and no test had ever played it."""
+        said, was = [], (taken.T.move, taken.T.seen, taken.READ, taken.G.tell)
+        gone = [False]
+
+        def seen(w, on, words):
+            if gone[0] and on[0]["on"] == "break":
+                raise SystemExit("Not in the light: Nexus shows no break there.")
+            said.append(words)
+            return [{"word": "CHoCH", "dir": way, "price": line} for _ in on]
+
+        taken.T.move, taken.T.seen, taken.READ = lambda *a, **k: None, seen, 0
+        taken.G.tell = lambda w, words: said.append(words)
+        w, cs = {"id": "x", "moment": T0 + 3 * STEP}, [c(0, 102, 99, 100)]
+        did = [["PDL", "swept", 99.5], ["PDH", "past", 101.5], ["EQH", "late", 101], ["P4HL", "touched", 99]]  # fmt: skip
+        try:
+            for gone[0] in (False, True):
+                for d in (1, -1):
+                    for v in ("yes", "no level"):
+                        way, line = ("up" if d == 1 else "down"), 101.0
+                        turn = {**TURN, "dir": d, "v": v}
+                        self.assertEqual(taken.tell(w, "5m", [read(), read(did=did, turn=turn)], cs, "I missed."), [])  # fmt: skip
+                for word in ("V", "slow back", "slow in", "wide", "U", *taken.OPEN):
+                    for side in ("over", "under"):
+                        way, line = ("down" if side == "over" else "up"), 100.5
+                        self.assertEqual(taken.tell(w, "5m", [read(), read(vees=[wick(0, word, side)])], cs, ""), [])  # fmt: skip
+                self.assertEqual(any("CHoCH" in x for x in said), not gone[0])
+                said.clear()
+        finally:
+            taken.T.move, taken.T.seen, taken.READ, taken.G.tell = was
+
 
 class Reading(unittest.TestCase):
     def test_the_judges_fifteen_minutes_give_the_same_candles_as_its_minutes(self):

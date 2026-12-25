@@ -319,7 +319,11 @@ def within(at):
     r = T.kept(CHART)
     low, now = LOW[r["tf"]], r["moment"]
     step = G.TF_MIN[low] * MIN
-    a = next(c[0] for c in reversed(R.rows(r["id"], r["tf"], now - 400 * G.TF_MIN[r["tf"]] * MIN, now)) if R.stamp(c[0]) == at)  # fmt: skip
+    a = next((c[0] for c in reversed(R.rows(r["id"], r["tf"], now - 60 * G.TF_MIN[r["tf"]] * MIN, now)) if R.stamp(c[0]) == at), None)  # fmt: skip
+    if a is None:  # never the same day of the month before (25 Dec 2026)
+        raise SystemExit(
+            f"No {r['tf']} candle opened at {at} in the last 60: the replay stands at {R.stamp(now)}."
+        )
     every = R.rows(r["id"], low, a - 600 * step, now)
     rows = [
         (c, x)
@@ -444,10 +448,11 @@ def one_candle(c, met, late):
     return {"on": "sweep", "p": p, "t": c[0]}, f"Swept: this candle went {way} {names(same)} and closed back."  # fmt: skip
 
 
-def turn_words(t):
+def turn_words(t, lit=True):
+    way = "up" if t["dir"] == 1 else "down"
     if t["v"] == "no level":
-        return "No level was swept on the way to this CHoCH."
-    return f"{named(t['swept'])} swept, then the CHoCH."
+        return f"No level was swept on the way to {'this CHoCH' if lit else f'this turn {way}'}."  # fmt: skip
+    return f"{named(t['swept'])} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
 
 def lasted(n, tf):
@@ -557,7 +562,7 @@ def tell(w, tf, reads, cs, off):
                 T.seen(w, [g], line)
     for c, t in told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]):  # fmt: skip
         way = "up" if t["dir"] == 1 else "down"
-        told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t))  # fmt: skip
+        told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t), turn_words(t, False))  # fmt: skip
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
     bad += insides(w, tf, wicks(reads)[-3:])
