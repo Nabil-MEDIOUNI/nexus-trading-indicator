@@ -56,3 +56,12 @@ found wrong, it still counted a met level a day after its period was replaced (r
 counts from chart 10 to chart 29.
 
 **The exam, set before it began:** the scripts over the years first, no difference allowed. Then 20 played charts, 5m, 15m, 1h, 4h and daily, 19 right by Claude, 20 by the script, no drawing fault. A fail starts another 20.
+
+**The exam anew, 25 December 2026** (the critic had found the first one weak: one session line taken live, no Asia, no midnight). It counts from chart 14 on.
+- Said at each stop now too: everything the clock changed since the last stop. Sessions that opened or ended, a new 4H, day, week, Berlin's midnight.
+- Passed when 20 charts in a row are right, 19 by Claude and 20 by the script, no drawing fault, AND each of these happened live: 10 session lines taken
+  over and 10 under, one touched to the tick on each side, each of the five sessions opened, ended and taken twice, midnight 5 times with a line of the day
+  standing, a new 4H 5 times, a new day 5, a new week 3, two names at one price 5, the 4H's and the day's pair passed by a wick and by a close twice on each side.
+- A stop never stands at the very close where a period or session changes. There Nexus still draws the old pair, the next candle meets the new one. `next` in
+  `levels.js` says the new one, judged by the years and not in play.
+- A clock change week cannot be picked by hand on a blind day: the years hold it (row 19), and it is asked when one comes.

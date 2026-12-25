@@ -297,7 +297,7 @@ def say(file):
     right, got = (want(x[-1], stood(x[-1], begun, now) if cs else []) for x in (truth, script))  # fmt: skip
     got["hour"], right["hour"] = hour_of(day, tf, now)
     said.setdefault("hour", None)
-    off, off2 = judge(right, said, T.EYE * T.average(day, tf, now)), judge(right, got, 0)  # fmt: skip
+    off, off2 = judge(right, said, T.DIGITS * R.rows(day, tf, now - 1000 * step, now)[-1][4]), judge(right, got, 0)  # fmt: skip
     if script[-1]["turns"] != truth[-1]["turns"]:
         off2.append("an older point")
     one = {"moment": now, "said": said, "script": got, "truth": right, "eye_wrong": off, "script_wrong": off2, "happened": happened(truth, cs, begun, now) if cs else [], "chart_wrong": []}  # fmt: skip

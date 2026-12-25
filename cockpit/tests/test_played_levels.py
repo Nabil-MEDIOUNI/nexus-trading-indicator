@@ -32,6 +32,27 @@ class Judging(unittest.TestCase):
             self.assertEqual(levels.judge(self.TRUTH, {**self.TRUTH, k: wrong}, 0.05), [k], wrong)  # fmt: skip
 
 
+class Clock(unittest.TestCase):
+    """What the clock changed is asked too. The critic, 25 Dec 2026: a session that opened and ended between two stops was ticked unasked."""
+
+    def test_a_session_that_opens_and_ends_between_two_stops_is_named_whole(self):
+        shut, on = {**NEAR, "session": None}, {**NEAR, "session": "London"}
+        t = 1786860000000  # a summer day, 08:00 in Berlin
+        cs = [c(1, 1, 1, 1, t + n * 300000) for n in range(3)]
+        got = levels.clock("5m", [shut, on, on, shut], cs, t)
+        self.assertEqual(got, ["London opens", "London ends"])
+        truth = {**Judging.TRUTH, "clock": got}
+        self.assertEqual(levels.judge(truth, {**truth, "clock": ["London ends"]}, 0), ["clock"])  # fmt: skip
+
+    def test_midnight_is_berlins_and_only_where_sessions_show(self):
+        t, a = 1786831200000, {**NEAR, "session": None}  # 00:00 in Berlin, summer
+        cs = [c(1, 1, 1, 1, t - 600000), c(1, 1, 1, 1, t - 300000)]
+        self.assertEqual(levels.clock("5m", [a, a, a], cs, t - 600000), ["midnight"])
+        self.assertEqual(levels.clock("1h", [a, a], [c(1, 1, 1, 1, t - 3600000)], t - 3600000), [])  # fmt: skip
+        # no candle at midnight itself: the next one says it
+        self.assertEqual(levels.clock("5m", [a, a], [c(1, 1, 1, 1, t + 600000)], t - 300000), ["midnight"])  # fmt: skip
+
+
 class Meeting(unittest.TestCase):
     def test_touched_wick_and_closed_on_both_sides(self):
         for candle, want in (

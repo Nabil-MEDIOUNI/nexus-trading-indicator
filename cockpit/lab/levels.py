@@ -5,10 +5,12 @@
   python cockpit/lab/levels.py score      the charts so far, and the situations seen
 
 FILE holds {"over": [PRICE, NAMES] or null, "under": [PRICE, NAMES] or null, "session": NAME or null, "did": [[NAME, HOW], ...],
-"last": the newest candle read}.
+"clock": [WHAT, ...], "last": the newest candle read}.
 over, under: the nearest level that stands above and below the last close, with all its names. A running session's high and low are not
 levels yet. session: the one open at the last candle. did: what the candles since the last stop did to the levels said then, in time's
 order: HOW is touched, wick or closed. NAMES as the chart has them: P4HH, P4HL, PDH, PDL, PWH, PWL, "Asia high", "New York PM low".
+clock: what the clock changed since the last stop, in any order: "London opens", "London ends", "a new 4H", "a new day", "a new week", and
+"midnight" for Berlin's on a chart with sessions (the critic, 25 Dec 2026: a session that opened and ended between two stops was ticked unasked).
 The chart stops when a candle reaches a price the READER named, or after twelve candles, never because of what the code knows. The script
 answers every close from the candles up to it. The judge reads the raw minutes alone (levels-check.js), with today's clock rule, for a
 blind day stands in an old year."""
@@ -110,6 +112,23 @@ def judge(truth, said, room):
         out.append("session")
     if [[*plain([n]), how] for n, how in truth["did"]] != [[*plain([n]), how] for n, how in said.get("did") or []]:  # fmt: skip
         out.append("did")
+    if plain(truth.get("clock") or []) != plain(said.get("clock") or []):
+        out.append("clock")
+    return out
+
+
+def clock(tf, reads, cs, since):
+    """What the clock changed over these closes: sessions that open and end, a new 4H, day and week, and Berlin's midnight where sessions show."""
+    out, was = [], since
+    row = lambda r, p: [x for x in r["list"] if x[0].startswith(p)]  # noqa: E731
+    for a, b, c in zip(reads, reads[1:], cs, strict=False):
+        at = c[0] + G.TF_MIN[tf] * MIN
+        if a["session"] != b["session"]:
+            out += [f"{x['session']} {w}" for x, w in ((a, "ends"), (b, "opens")) if x["session"]]  # fmt: skip
+        out += [name for p, name in (("P4", "a new 4H"), ("PD", "a new day"), ("PW", "a new week")) if row(a, p) != row(b, p)]  # fmt: skip
+        if G.TF_MIN[tf] < 60 and day_of(was) != day_of(at):
+            out.append("midnight")
+        was = at
     return out
 
 
@@ -240,14 +259,10 @@ def happened(tf, reads, cs, since):
         for n in x["names"]:
             who = n[:2] if n.startswith("P") else "session"
             out += [f"{who} {how} {side}", *([] if who != "session" else [f"a session line taken {side}", n.rsplit(" ", 1)[0] + " taken"])]  # fmt: skip
-    for a, b, c in zip(reads, reads[1:], cs, strict=False):
-        if a["session"] != b["session"]:
-            out += [f"{x['session']} {w}" for x, w in ((a, "ends"), (b, "opens")) if x["session"]]  # fmt: skip
-        row = lambda r, p: [x for x in r["list"] if x[0].startswith(p)]  # noqa: E731
-        out += [name for p, name in (("P4", "a new 4H"), ("PD", "a new day"), ("PW", "a new week")) if row(a, p) != row(b, p)]  # fmt: skip
-        lived = [x for x in a["list"] if not x[0].startswith("P")]
-        if lived and day_of(c[0] + G.TF_MIN[tf] * MIN) != day_of(c[0]):
-            out.append("midnight ends a kill zone's line")
+    for n, c in enumerate(cs):
+        for x in clock(tf, reads[n : n + 2], [c], cs[n - 1][0] + G.TF_MIN[tf] * MIN if n else since):  # fmt: skip
+            lived = [y for y in reads[n]["list"] if not y[0].startswith("P")]
+            out += [x] if x != "midnight" else ["midnight ends a kill zone's line"] if lived else []  # fmt: skip
     for side in ("over", "under"):
         x = reads[-1][side]
         out += ["two names at one price"] if x and len(x["names"]) > 1 else []
@@ -317,7 +332,7 @@ def open_chart():
 
 def misread(off, truth):
     out = [say_near({k: truth[k] and {"p": truth[k][0], "names": truth[k][1]}}, k) for k in ("over", "under") if k in off]  # fmt: skip
-    return " ".join(out + [f"the {'open session' if k == 'session' else 'meeting'}" for k in ("session", "did") if k in off])  # fmt: skip
+    return " ".join(out + [f"the {dict(session='open session', did='meeting', clock='turn of the clock')[k]}" for k in ("session", "did", "clock") if k in off])  # fmt: skip
 
 
 def say(file):
@@ -330,19 +345,22 @@ def say(file):
         said = r["stops"].pop()["said"]
         print("Answered before: the first answer stands.")
     day, tf, now, step = r["id"], r["tf"], r["moment"], G.TF_MIN[r["tf"]] * MIN
-    lack = [k for k in ("over", "under", "session", "did", "last") if k not in said]
+    lack = [
+        k for k in ("over", "under", "session", "did", "clock", "last") if k not in said
+    ]
     if lack:
         raise SystemExit(f"Say it whole first: {', '.join(lack)}.")
-    last = R.stamp(R.rows(day, tf, now - 1000 * step, now)[-1][0])
+    newest = R.rows(day, tf, now - 1000 * step, now)[-1]
+    last = R.stamp(newest[0])
     if said["last"] != last:
         raise SystemExit(f"Read up to the newest candle first. The answer ends at {said['last']}.")  # fmt: skip
     begun = r.get("begun", now)
     cs = R.rows(day, tf, begun, now) if r["stops"] else []
     script, truth = readings(day, tf, [begun, *(c[0] + step for c in cs)])
-    unit = T.average(day, tf, now)
     right = want(truth[-1], met(truth, cs, begun)[0])
     got = want(script[-1], met(script, cs, begun)[0])
-    off, off2 = judge(right, said, T.EYE * unit), judge(right, got, 0)
+    right["clock"], got["clock"] = (clock(tf, x, cs, begun) for x in (truth, script))
+    off, off2 = judge(right, said, T.DIGITS * newest[4]), judge(right, got, 0)
     if script[-1]["list"] != truth[-1]["list"]:
         off2.append("a level further off")
     w = {"id": day, "moment": now, "start": B.start(B.one(day))}

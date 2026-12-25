@@ -26,6 +26,9 @@ import playground as G  # noqa: E402
 
 P, B, MIN = G.P, G.blind_days, G.MIN
 EYE = 0.25  # how far a price by eye may be off, in average candles
+# in the played rounds the reader gets numbers, six digits long. Nothing more is allowed: on chart 55 of structure the turn before the
+# newest one was named, 0.05 off, and counted as right (the critic, 25 Dec 2026)
+DIGITS = 6e-6  # of the price
 TFS = ("5m", "15m", "1h", "4h", "1d")
 FORM = {
     "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "word 1": "HH|LH|HL|LL|High|Low", "price 1": PRICE, ... "word 4", "price 4"}  the last four swing points of Nexus, the newest last. Only those on the screen. On 5m and 15m the dashed swings too: "dash 1": "HH|LH|HL|LL|High|Low", "dash price 1": PRICE, ...',

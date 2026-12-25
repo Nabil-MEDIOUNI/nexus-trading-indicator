@@ -54,3 +54,13 @@ Ended at chart 30, its ninth: all read right by both, but the daily opened over 
 stretch asked was lost with the step after it). Fixed, with its test. Try 3: charts 31 to 50.
 Ended at chart 50 on 24 December at 23:19: Claude 19 of 20, the script 20 of 20, no drawing fault. **Passed.** The miss: chart 40, the swing named without the
 candles that made it. The lines marked scripts only were never met in play: the years and made up charts hold them.
+
+## Reopened for the rare breaks, 25 December 2026
+
+The critic: 85 breaks were played, but BOS up once on the 5m, CHoCH down twice on the 15m, CHoCH up twice on the 4H. The bar now, set before the first chart:
+each of the four breaks 4 times on each timeframe, all of these charts right by the script and no drawing fault, Claude 19 of 20 over the last 20 charts.
+Charts are picked by code on a timeframe that still lacks one, two times of three where one may come within 14 candles, never in the first two.
+
+**Ended at chart 62, 25 December, 03:12.** Each break 4 times or more on each timeframe. The last 20 (43 to 62): Claude 19, the script 20, no drawing fault. The
+critic read all 62 charts with a reading of its own: **"PASSED: concept 2 as a whole, structure and swing."** It found the miss on chart 55 that the round had let
+through (row 84 of mistakes.md). Its limits: charts 43 to 50 were judged clean by eye only, and what is still rare is never printed before a chart is read.

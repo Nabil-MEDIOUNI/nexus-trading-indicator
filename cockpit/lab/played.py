@@ -1,8 +1,8 @@
 """The played round of the training: say it, then play it (the trader, 24 Dec 2026: "you say choch down come next but i din't see you hit
 the play and see it get drawn"). The plan is in the blind-trial skill, references/how-we-test.md and references/plans/structure.md.
 
-  python cockpit/lab/played.py open          the next chart: the closed candles in numbers. One day gives five, from the 5m up to the daily, each
-                                             later than the one before, so nothing asked was seen
+  python cockpit/lab/played.py open          the next chart: the closed candles in numbers. A day gives two,
+                                             where a break still rare may come, or anywhere (deal.py)
   python cockpit/lab/played.py say FILE      what the reader says there. It is written down, judged and shown, then the chart plays on to the next stop
   python cockpit/lab/played.py score         the last 20 charts and the situations still open
 
@@ -15,16 +15,21 @@ The script answers every close from the candles up to it. The second reading (co
 import datetime
 import json
 import os
-import random
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import deal as D  # noqa: E402
 import train as T  # noqa: E402
 
 G, B, P, MIN, TFS = T.G, T.B, T.P, T.MIN, T.TFS
 MOST, LONG = 6, 8  # candles between two stops, stops of one chart
+WORDS = ("BOS up", "BOS down", "CHoCH up", "CHoCH down")
+EACH, AHEAD = (
+    4,
+    14,
+)  # each break played on each timeframe, candles looked ahead for one still rare (the critic, 25 Dec 2026)
 BLUE = "rgba(41, 98, 255, 1)"  # what price may do, as A and B
 PACE = 0.7  # seconds a candle stands before the next one
 LINES = ("BOS", "CHoCH", "wick only", "opened past, closed back", "level moved", "equal turn", "nearly equal turn", "past older turns too",
@@ -267,18 +272,49 @@ def done():
         return []
 
 
+def breaks(got):
+    """How often each break closed in play, by timeframe."""
+    out = {(tf, w): 0 for tf in TFS for w in WORDS}
+    for x in got:
+        for s in x["stops"]:
+            for d in s["truth"]["did"]:
+                out[x["tf"], d[0]] += 1
+    return out
+
+
+def rare(got):
+    return {k for k, n in breaks(got).items() if n < EACH}
+
+
+def pick(day, tf, first, lack):
+    """A moment on this day from first on: two times of three where a break still rare closes within the next candles (deal.py)."""
+    step = G.TF_MIN[tf] * MIN
+    span = {"5m": 150, "15m": 130, "1h": 110, "4h": 100, "1d": 60}[tf]
+    cs = rows(day, tf, first, first + (span + AHEAD) * step)
+    if len(cs) <= AHEAD + 1:
+        return -(-first // step) * step
+    ms = [c[0] + step for c in cs]
+    read = readings(day, tf, ms)[1]
+    new = [{(tf, b[0]) for b in fresh([r], [c])} for r, c in zip(read, cs, strict=True)]  # fmt: skip
+    free = ms[: len(ms) - AHEAD]
+    # not in the first two candles: a break that comes at once proves little
+    held = [set() if new[i + 1] | new[i + 2] else set().union(*new[i + 3 : i + AHEAD + 1]) for i in range(len(free))]  # fmt: skip
+    return D.pick(free, held, lack)
+
+
 def open_chart():
     T.planned("structure")
-    r = T.kept("structure-chart.json")
+    r, got = T.kept("structure-chart.json"), done()
     if r and not r.get("end"):
         print("The chart is still being played.")
-    elif r and r["tf"] != TFS[-1]:
-        tf = TFS[TFS.index(r["tf"]) + 1]
-        step = G.TF_MIN[tf] * MIN
-        r = {"id": r["id"], "tf": tf, "moment": -(-r["moment"] // step) * step, "stops": []}  # fmt: skip
     else:
-        day = P.day("random", school=True)["id"]
-        r = {"id": day, "tf": TFS[0], "moment": B.start(B.one(day)) + random.SystemRandom().randrange(8 * 12, 20 * 12) * 5 * MIN, "stops": []}  # fmt: skip
+        lack = rare(got)
+        tfs = [tf for tf in TFS if any(k[0] == tf for k in lack)] or TFS
+        tf, same = D.next_tf(got, tfs)
+        same = same and bool(r) and G.TF_MIN[tf] >= G.TF_MIN[r["tf"]]
+        day = r["id"] if same else P.day("random", school=True)["id"]
+        first = r["moment"] if same else B.start(B.one(day)) + 60 * MIN
+        r = {"id": day, "tf": tf, "moment": pick(day, tf, first, lack), "stops": []}
     T.kept("structure-chart.json", r)
     w = {"id": r["id"], "moment": r["moment"], "start": B.start(B.one(r["id"]))}
     P.save_skill(r["id"], [])
@@ -301,7 +337,8 @@ def say(file):
         said = r["stops"].pop()["said"]
         print("Answered before: the first answer stands.")
     day, tf, now = r["id"], r["tf"], r["moment"]
-    last = stamp(rows(day, tf, now - 5000 * MIN * (G.TF_MIN[tf] // 5), now)[-1][0])
+    newest = rows(day, tf, now - 5000 * MIN * (G.TF_MIN[tf] // 5), now)[-1]
+    last = stamp(newest[0])
     if why := unread(said, last):
         raise SystemExit(why)
     step, start = G.TF_MIN[tf] * MIN, B.start(B.one(day))
@@ -318,7 +355,7 @@ def say(file):
     unit = T.average(day, tf, now)
     want = state(truth[-1], fresh(truth[1:], cs))
     got = state(code, fresh(script[1:], cs))
-    off, off2 = judge(want, said, T.EYE * unit), judge(want, got, 0)
+    off, off2 = judge(want, said, T.DIGITS * newest[4]), judge(want, got, 0)
     old = rows(day, tf, 0, begun)[-80:]
     lines = seen_lines(truth[0], truth[1:], cs, old, unit, step)
     w = {"id": day, "moment": now, "start": start}
@@ -375,6 +412,9 @@ def say(file):
 
 def score():
     got = done()
+    n = breaks(got)
+    for tf in TFS:
+        print(f"  {tf}: " + ", ".join(f"{w} {n[tf, w]} of {EACH}" for w in WORDS))
     last = got[-20:]
     print(f"Played charts: {len(got)}. The last {len(last)}: eye {sum(x['eye'] for x in last)}, script {sum(x['script'] for x in last)}, Nexus as said {sum(x['chart'] for x in last)}, drawing faults {sum(bool(x.get('fault')) for x in last)}.")  # fmt: skip
     seen = {}

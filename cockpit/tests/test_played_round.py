@@ -44,6 +44,15 @@ class Played(unittest.TestCase):
         self.assertEqual(played.judge({**SAID, "up": None}, SAID, 0.01), ["up"])
         self.assertEqual(played.judge(SAID, {**SAID, "up": None}, 0.01), ["up"])
 
+    def test_the_turn_before_the_newest_one_is_wrong_however_close_it_lies(self):
+        # chart 55, 25 Dec 2026: 101.987 named, the newer low was 102.037, and a quarter of a candle was allowed
+        want = {"did": [["CHoCH down", 102.037, "06 06:15"]], "up": 102.4941, "down": None, "internal": "down", "swing": "up"}  # fmt: skip
+        room = played.T.DIGITS * 101.904
+        self.assertEqual(played.judge(want, {**want, "did": [["CHoCH down", 101.987, "06 06:15"]]}, room), ["did"])  # fmt: skip
+        self.assertEqual(
+            played.judge(want, {**want, "up": 102.494}, room), []
+        )  # the last digit is not shown
+
     def test_what_was_missed_is_said_in_trading_words(self):
         want = {**SAID, "down": None, "did": [["BOS down", 99.0, "19 09:00"]]}
         self.assertEqual(played.misread(["did", "down"], SAID, want), "the BOS down at 99.00 and the low to break")  # fmt: skip
@@ -83,6 +92,12 @@ class Played(unittest.TestCase):
         self.assertEqual(on, {"part": "upper wick"})
         on, words = played.no_break([0, 98.90, 99.10, 98.90, 99.05], 99.00, "down", "lower wick")  # fmt: skip
         self.assertEqual((on, words), ({}, "It opened under 99.00 and closed back. No break."))  # fmt: skip
+
+    def test_a_break_too_rare_on_one_timeframe_is_never_hidden_by_the_others(self):
+        # the critic, 25 Dec 2026: 17 BOS up in play, and only one of them on the 5m
+        did = [["BOS up", 1.0, "x"]]
+        got = [{"tf": tf, "stops": [{"truth": {"did": did}}] * (1 if tf == "5m" else played.EACH)} for tf in played.TFS]  # fmt: skip
+        self.assertEqual({k for k in played.rare(got) if k[1] == "BOS up"}, {("5m", "BOS up")})  # fmt: skip
 
     def test_nobody_answers_the_same_stop_twice(self):
         # the critic, 24 Dec 2026: the verdict was printed, the page broke off, and a second answer was kept as right

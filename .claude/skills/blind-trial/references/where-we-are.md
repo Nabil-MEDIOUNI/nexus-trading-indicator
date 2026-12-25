@@ -1,6 +1,6 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 23:49.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 25 December 2026, 03:20.
 
 ## The training (his words 190, all of it holds)
 
@@ -12,9 +12,12 @@ A deep thinker and a critic for each concept (their words: [plans/thinkers.md](p
 
 **Concept 2 is passed (24 December, 23:19): structure.** Charts 31 to 50: 19 of 20 by Claude, 20 by the script, no drawing fault. Closing checks: 233,640 closes
 with 0 different, 1,294 lights with 0 faults, his own trades as before (4 of 6). Its rounds: `lab/played.py`, [plans/structure.md](plans/structure.md).
-**Open again for the swing (his question 226, 24 December 23:53).** In the exam's 20 charts the swing turned only 2 times live, 8 in all 50, beside 32 and 85 internal
-breaks, and the one miss was the swing. Next: 20 charts picked where the swing is about to turn, the turn and its new name said before Nexus draws it.
-**Concept 3, levels and sessions, is being played:** `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). Its exam counts charts 10 to 29.
+**It was opened again for the swing (his 226) and is now truly closed (25 December, 03:15).** The swing had its own round: 47 charts, `lab/swings.py`,
+[plans/swing.md](plans/swing.md). Then 12 more charts of internal breaks, until each had come 4 times on each timeframe. The last 20 of both rounds: the swing 20 of
+20, structure 19 of 20, the script 20 and 20, no drawing fault. The critic agreed to both.
+**229: now only the concepts, by Claude and by the scripts. Then the mixes, then setups and a system together. His page is the theory of the tools.**
+**Concept 3, levels and sessions, is being played:** `lab/levels.py open`, `say FILE`, `score`, the plan [plans/levels.md](plans/levels.md). Its exam counts from
+chart 14, with everything that has to happen live counted. A screenshot with every answer: a dark screen stops the page.
 **His words 224 and 225: a level has an age.** The last 4H, yesterday, last week, and only today's kill zones, until midnight in Berlin. Read [his-tools.md](his-tools.md)
 (the tools tab of his page) before every concept.
 **Concept 4, liquidity, has its plan and its script:** [plans/liquidity.md](plans/liquidity.md), `lab/sweeps.js`, `sweeps-check.js`, `sweeps-years.js`: 0 different in
