@@ -460,9 +460,11 @@ def one_candle(c, met, late, next_one=False, tf="5m"):
     return [{"on": "sweep", "p": p, "t": c[0]}, *lines(c, tf, same)], f"Swept: this candle went {way} {names(same)} and closed back."  # fmt: skip
 
 
-def standing(r):
-    """Every level that stands at a close: name to prices."""
-    out = {}
+def spoken(reads):
+    """Every level the reader has in mind: the ones that stand now and the ones this stretch took. Name to prices."""
+    out, r = {}, reads[-1]
+    for n, _, p in (d for x in reads[1:] for d in x["did"]):
+        out.setdefault(n, set()).add(p)
     for x in (r["over"], r["under"]):
         for n in (x or {}).get("names", []):
             out.setdefault(n, set()).add(x["p"])
@@ -472,12 +474,15 @@ def standing(r):
 
 
 def turn_words(t, lit=True, now=None):
-    """now: the levels that stand. One of the same name that was replaced since is told with its price, or two PWL seem one (the critic, 26 Dec 2026)."""
+    """now: spoken(). A level of a name that has another price there too is told with its price, or two PWL seem one (the critic, 26 Dec 2026)."""
     way = "up" if t["dir"] == 1 else "down"
     if t["v"] == "no level":
         return f"No level was swept on the way to {'this CHoCH' if lit else f'this turn {way}'}."  # fmt: skip
     now, price = now or {}, dict(t.get("took") or [])
-    old = lambda n: n in price and n in now and price[n] not in now[n]  # noqa: E731
+
+    def old(n):  # the days' and weeks' names come again, a session's is today's alone
+        return n in price and now.get(n, set()) - {price[n]} and n[:2] in ("P4", "PD", "PW", "EQ")  # fmt: skip
+
     who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])
     return f"{who[0].upper()}{who[1:]} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
@@ -628,7 +633,7 @@ def tell(w, tf, reads, cs, off):
                 next_one = bool(late) and [late[0][0], "past"] in [x[:2] for x in before]  # fmt: skip
                 on, line = one_candle(c, met, late, next_one, tf)
                 T.seen(w, on, line)
-    turns, now = told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]), standing(reads[-1])  # fmt: skip
+    turns, now = told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]), spoken(reads)  # fmt: skip
     for c, t in turns:
         way = "up" if t["dir"] == 1 else "down"
         told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t, True, now), turn_words(t, False, now))  # fmt: skip
@@ -725,7 +730,7 @@ def say(file):
     T.kept(CHART, r)
 
 
-FIRST = 0  # the charts before it were warm up
+FIRST = 12  # the charts before it were warm up
 
 
 def exam():

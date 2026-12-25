@@ -253,7 +253,11 @@ class Telling(unittest.TestCase):
 
     def test_a_level_replaced_since_is_told_with_its_price(self):
         t = {**TURN, "swept": ["PWL"], "took": [["PWL", 97.39]]}
-        now = taken.standing(read(None, (95.81, ["PWL"])))
+        now = taken.spoken([read(None, (95.81, ["PWL"]))])
+        # chart 12: the stretch itself had just swept another one of that name
+        self.assertEqual(taken.spoken([read(), read(did=[("PWL", "swept", 96.2)])]), {"PWL": {96.2}})  # fmt: skip
+        both = {"PWL": {96.2, 97.39}}
+        self.assertIn("The older PWL (97.39) swept", taken.turn_words(t, True, both))
         self.assertEqual(taken.turn_words(t, True, now), "The older PWL (97.39) swept, then the CHoCH.")  # fmt: skip
         for same in ({}, {"PWL": {97.39}}):
             self.assertEqual(taken.turn_words(t, True, same), "PWL swept, then the CHoCH.")  # fmt: skip
