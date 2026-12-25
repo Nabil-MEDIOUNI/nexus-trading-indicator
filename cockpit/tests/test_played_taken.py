@@ -179,6 +179,43 @@ class Telling(unittest.TestCase):
         self.assertIn("Past both, not back yet", two)
 
 
+class Lighting(unittest.TestCase):
+    """The show goes on when Nexus no longer draws a break, and stops for every other thing the chart does not show."""
+
+    def lit(self, error):
+        seen = []
+
+        def one(w, on, words):
+            seen.append([x["on"] for x in on])
+            if error and on[0]["on"] == "break":
+                raise SystemExit(error)
+            return [{"word": "CHoCH"} for _ in on]
+
+        was, taken.T.seen = taken.T.seen, one
+        try:
+            return taken.broken({}, T0, [{"on": "path"}], [{"on": "path"}], "words"), seen  # fmt: skip
+        finally:
+            taken.T.seen = was
+
+    def test_a_break_nexus_no_longer_draws_leaves_its_two_arms(self):
+        self.assertEqual(self.lit(""), ({"word": "CHoCH"}, [["break", "path"]]))
+        self.assertEqual(self.lit("Not in the light: Nexus shows no break there."), (None, [["break", "path"], ["path"]]))  # fmt: skip
+        with self.assertRaises(SystemExit):
+            self.lit("Not in the light: the page did not answer.")
+
+    def test_two_wicks_take_the_chart_down_once_and_up_once(self):
+        way, was = [], (taken.T.move, taken.T.seen, taken.READ)
+        taken.T.move, taken.READ = lambda w, s: way.append(s["tf"]), 0
+        taken.T.seen = lambda w, on, words: way.append("lit") or [{"word": "CHoCH", "dir": "up", "price": 100.5}]  # fmt: skip
+        try:
+            w = {"id": "x", "moment": T0 + 3 * STEP}
+            self.assertEqual(taken.insides(w, "5m", [wick(0), wick(1)]), [])
+            self.assertEqual(taken.insides(w, "5m", []), [])
+        finally:
+            taken.T.move, taken.T.seen, taken.READ = was
+        self.assertEqual(way, ["1m", "lit", "lit", "5m"])
+
+
 class Reading(unittest.TestCase):
     def test_the_judges_fifteen_minutes_give_the_same_candles_as_its_minutes(self):
         raw = [[T0 + n * 60000, 100 + n % 7, 101 + n % 11, 99 - n % 5, 100 + n % 3] for n in range(180)]  # fmt: skip

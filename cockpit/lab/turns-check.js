@@ -29,7 +29,7 @@ function turns(minutes, tf, clock = K.byDate, rule = RULE) {
     const start = was; was = { dir, n: broken.n }; if (!start) return;
     const low = (x) => (dir === 1 ? x.l : -x.h), high = (x) => (dir === 1 ? x.h : -x.l), line = broken.p * dir;
     let at = start.n; for (let i = start.n + 1; i <= n; i++) if (rule.furthest(low(c[i]), low(c[at]))) at = i;
-    const point = low(c[at]); let from = 0; for (let i = 0; i <= at; i++) if (high(c[i]) >= line) from = i;
+    const point = low(c[at]); let from = 0; for (let i = 0; i < at; i++) if (high(c[i]) >= line) from = i;
     const fall = Math.max(1, at - from), rise = Math.max(1, n - at), depth = (line - point) / size[at], leg = c.slice(from, n + 1);
     const near = leg.filter((x) => 4 * (x.c * dir - point) <= line - point).length, slow = Math.max(fall, rise), quick = Math.min(fall, rise);
     const word = depth < rule.deep ? "small" : near > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";

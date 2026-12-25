@@ -30,6 +30,11 @@ test("one candle past the level and back: the V is read inside it, one timeframe
   assert.equal(r.word, "V"); assert.equal(r.low, "1m"); assert.deepEqual(r.levels.map((x) => x.name).includes("PDH"), true); assert.ok(r.turn.at <= r.back); assert.equal(r.back, at(5, 5));
 });
 
+test("the candle that makes the point and closes past the line too: the way there is counted from before it", () => {
+  const r = high([...DAYS, ...path(at(5), [100.15, 100.4, 100.65, 100.68, 99.7])]);
+  assert.ok(r.shape.in >= 4, `${r.shape.in} in`); assert.equal(r.shape.out, 1);
+});
+
 test("two candles count as the wick, three are a late sweep with none to look into", () => {
   const two = [...DAYS, ...path(at(5), [100, 99.95, 100, 100.4, 100.75, 100.9, 100.4, 99.9, 99.7, 99.6])], r = high(two);
   assert.equal(r.from, at(5)); assert.equal(r.back, at(5, 10)); assert.equal(r.word, "V");

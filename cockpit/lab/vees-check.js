@@ -43,7 +43,7 @@ function vees(minutes, tf, clock = K.byDate, rule = RULE) {
       const e = turns.slice(first(turns, rule.after ? low[at].t + 1 : w.from + 1)).find((y) => y.t > now || (y.dir === -s && (rule.bos || y.kind === "choch"))), ok = e && e.t <= now && e.t < gone;
       const row = { side, levels: w.levels, from: w.from, back: w.back, point: { p: far(low[at]) * s, t: low[at].t }, word: gone < Infinity ? "failed" : w.n === n ? "waiting" : "no turn" };
       if (ok) {
-        const line = -e.line * s, near = (b) => (s === 1 ? -b.l : b.h), point = -far(low[at]), tall = line - point; let from = 0; for (let i = at; i >= 0; i--) if (near(low[i]) >= line) { from = i; break; }
+        const line = -e.line * s, near = (b) => (s === 1 ? -b.l : b.h), point = -far(low[at]), tall = line - point; let from = 0; for (let i = at - 1; i >= 0; i--) if (near(low[i]) >= line) { from = i; break; }
         const fall = Math.max(1, at - from), rise = Math.max(1, e.n - at), leg = low.slice(from, e.n + 1), slow = Math.max(fall, rise), quick = Math.min(fall, rise), depth = tall / size[at];
         const rests = leg.filter((b) => 4 * (-b.c * s - point) <= tall).length;
         row.word = depth < rule.deep ? "small" : rests > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";

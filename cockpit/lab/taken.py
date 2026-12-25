@@ -448,31 +448,48 @@ def wick_words(v):
     return f"Inside the wick, on {small}: a {name} {back}, but no V.\n{arms}: {why}."
 
 
-def inside(w, tf, v):
-    """The wick on its lower timeframe, then the chart goes back up."""
+def broken(w, t, beside, instead, words):
+    """The break Nexus draws at a candle, in the light. It keeps the last two: an older one is gone, then only what stays is lit. The play
+    stopped there on 25 Dec 2026, chart 2: the first of two wicks had turned three breaks before."""
+    try:
+        return T.seen(w, [{"on": "break", "t": t}, *beside], words)[0]
+    except SystemExit as e:
+        if "no break" not in str(e):
+            raise
+    T.seen(w, instead, words)
+    return None
+
+
+def insides(w, tf, wicks):
+    """The wicks on their lower timeframe, one after the other: the chart goes down once and comes back up once."""
+    small, bad = LOW[tf], []
+    near = lambda v: (w["moment"] - v["from"]) // (G.TF_MIN[small] * MIN) <= 150  # noqa: E731
+    down = [v for v in wicks if near(v)]
+    for v in wicks:
+        if not near(v):  # it stands left of the lower chart: said, never drawn half
+            G.tell(w, wick_words(v))
+    if down:
+        T.move(w, {"id": w["id"], "moment": w["moment"], "tf": small})
+        for v in down:
+            bad += inside(w, v)
+            time.sleep(READ)
+        T.move(w, {"id": w["id"], "moment": w["moment"], "tf": tf})
+    return bad
+
+
+def inside(w, v):
+    """One wick, read on the lower timeframe the chart stands on."""
     step, small, bad = G.TF_MIN[v["low"]] * MIN, v["low"], []
-    if (
-        w["moment"] - v["from"]
-    ) // step > 150:  # it stands left of the lower chart: said, never drawn half
-        G.tell(w, wick_words(v))
-        return bad
-    T.move(w, {"id": w["id"], "moment": w["moment"], "tf": small})
     point = {"on": "candle", "t": v["at"], "part": "high" if v["side"] == "over" else "low"}  # fmt: skip
     if v["word"] in OPEN:
         T.seen(w, [point], wick_words(v))
     else:
         end = v["broke"] - step
         on = {"on": "path", "tag": "", "points": [{"t": v["start"], "p": v["line"]}, {"t": v["at"], "p": v["point"]}, {"t": end, "p": v["line"]}]}  # fmt: skip
-        told = T.seen(w, [{"on": "break", "t": end}, on], wick_words(v))[0]
+        told = broken(w, end, [on], [on], wick_words(v))
         name, way = "CHoCH" if v["kind"] == "choch" else "BOS", "down" if v["side"] == "over" else "up"  # fmt: skip
-        if told.get(
-            "missing"
-        ):  # Nexus keeps the last breaks: an older one is gone, its two arms are not
-            T.seen(w, [on], wick_words(v))
-        elif told.get("word") != name or told.get("dir") != way or abs(told.get("price", 1e9) - v["line"]) > 1e-6:  # fmt: skip
+        if told and (told.get("word") != name or told.get("dir") != way or abs(told.get("price", 1e9) - v["line"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')} on {small}, it was {name} {way} {v['line']}")  # fmt: skip
-    time.sleep(READ)
-    T.move(w, {"id": w["id"], "moment": w["moment"], "tf": tf})
     return bad
 
 
@@ -495,13 +512,10 @@ def tell(w, tf, reads, cs, off):
                 T.seen(w, [g], line)
     for c, t in told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]):  # fmt: skip
         way = "up" if t["dir"] == 1 else "down"
-        told = T.seen(w, [{"on": "break", "t": c[0]}], turn_words(t))[0]
-        if told.get("missing"):  # Nexus keeps the last two breaks: this one is older
-            T.seen(w, [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t))
-        elif told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6:  # fmt: skip
+        told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t))  # fmt: skip
+        if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
-    for v in wicks(reads)[-2:]:
-        bad += inside(w, tf, v)
+    bad += insides(w, tf, wicks(reads)[-2:])
     if off:
         G.tell(w, off)
     return bad
@@ -519,6 +533,9 @@ def say(file):
     if r["stops"] and r["stops"][-1]["moment"] == r["moment"]:
         said = r["stops"].pop()["said"]
         print("Answered before: the first answer stands.")
+        T.move(
+            {"id": r["id"], "moment": r["moment"], "start": B.start(B.one(r["id"]))}, r
+        )  # the show may have broken off on the lower timeframe
     day, tf, now, step = r["id"], r["tf"], r["moment"], G.TF_MIN[r["tf"]] * MIN
     lack = [k for k in ("over", "under", "did", "open", "turns", "vees", "last") if k not in said]  # fmt: skip
     if lack:
