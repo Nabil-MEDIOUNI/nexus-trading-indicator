@@ -81,3 +81,7 @@ a kill zone's line lives only while each reading itself lists it, and a period's
 were read again: in the exam only charts 29 and 68 change. Charts 49 to 67 were clean. Chart 69 then
 showed the last chart's words on the way there, a drawing fault (mistakes, row 94), so the next twenty are 70 to 89. After chart 85 the calm days
 ran out: 78 dealt days had never been opened, and they come first now (row 95).
+
+**One answer to "the nearest level" (the critic, 26 December 2026).** Concept 3 names the nearest line Nexus still draws. Concept 4 names the nearest one price has not reached yet. On 15m they differ on 184
+of 440 sides, nearly always because the drawn line was used already. Both are right by their own plan. **For a stop, a target and a sweep the mixes ask concept 4 (`sweeps.js`)**, concept 3 says what is on the chart. A
+script that decides at a close never uses `levels.js` `read` for what comes next, but `next`.

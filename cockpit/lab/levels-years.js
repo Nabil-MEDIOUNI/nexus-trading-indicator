@@ -19,11 +19,13 @@ const WRONG = {
   "the day of the exchange in place of his": { rule: { day: (t) => Math.floor(t / DAY) } },
   "of two equal extremes the last one holds": { rule: { first: (v, best, s) => v * s >= best * s } },
   "the running day used as yesterday": { rule: { before: (blocks, now) => blocks.findLast((b) => b.t <= now) } },
+  "a level at the very close counts as over or under": { rule: { beyond: (p, close, s) => p * s >= close * s } },
+  "a price with two names holds until the last of them ends": { rule: { end: (ends) => Math.max(...ends) } },
 };
 // one reading in words, the same for both, so they can be held against each other
 const said = (r) => {
   const row = (x) => `${x.name} ${x.p}${/^P/.test(x.name) || !x.from ? "" : ` from ${x.from}`}${x.running ? " running" : ""}${x.old ? " old" : ""}`;
-  return `${(r.all || r.list).filter((x) => x.stands !== false).map(row).sort().join(" | ")} # ${(r.gone || r.taken).map(row).sort().join(" | ")} # ${r.session || "none"}`;
+  return `${(r.all || r.list).filter((x) => x.stands !== false).map(row).sort().join(" | ")} # ${(r.gone || r.taken).map(row).sort().join(" | ")} # ${r.session || "none"} # ${JSON.stringify([r.over, r.under])}`; // the next level over and under is the answer he needs live
 };
 const script = (bars, tf, moment) => { const r = L.read({ tf, moment, bars }); return { ...r, session: r.session && L.NAMES[r.session], gone: r.all.filter((x) => !x.stands) }; };
 

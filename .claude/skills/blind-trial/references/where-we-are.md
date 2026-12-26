@@ -196,3 +196,7 @@ sentence.
 **Trust as numbers (241, 26 Dec):** `trust.md` holds eleven claims with the number that proves each, `lab/trust.py` prints four of them. At the critic's next round: faults hidden in a COPY of the scripts, to measure the critic. Then the situations never met on a timeframe as made up charts, then the list of drawing tools. Chart 80 (4H) waits at its first stop.
 
 **The order (242, 26 Dec):** concepts, then mixes, fixing on the way, ONLY THEN setups, backtests, Live and tutorials. `method-of-training.md` says why and what others found. The critic's points about one machine for backtest and Live wait until then. A mix is training of its own: as many charts as a concept. Chart 80 done, both right. Chart 81 (15m) waits at its fourth stop.
+
+**The critic, round 8 (26 Dec, `plans/critic/2026-12-26-passed-2.md`):** concepts 1 to 3 PASSED stands. It found 6 of 6 hidden faults. Mended: seven rules no test guarded (`edges.test.js`), `over` and `under` in the years of levels (6,049 closes, 0
+different), `trust.py` (no answer is no right answer, days counted, each timeframe), `trust.md`. The exam's twenty are FIXED now: 78 to 97, a second miss begins a new twenty. Open for the story and the mixes: one line when the solid and the dashed swing name one
+point differently ("On the 1H this is a lower high. On the 15m alone it is a high."), "4H swing down, inside it price turned up. A pullback until the swing turns.", the small BOS and ChoCH on the daily hard to read.

@@ -28,6 +28,8 @@ const RULE = {
   old: (ended, now) => ended < now, // a session of an earlier day counts no more, its line may still be drawn
   now: (t, span) => t + span, // read at its close: midnight's close belongs to the new day
   first: (v, best, s) => v * s > best * s, // of two equal extremes the first one holds
+  beyond: (p, close, s) => p * s > close * s, // a level at the very close is neither over nor under
+  end: (ends) => Math.min(...ends), // a price with two names holds until the first of them ends
 };
 
 function group(minutes, span, start) {
@@ -63,7 +65,14 @@ function reader(minutes, clock = byDate, rule = RULE) {
         if (hit < 0) out.push(one); else if (hit === candles.length - 1) taken.push(one);
       }
     }
-    return { list: out, taken, session: open, last };
+    // the next level over and under the close, with every name it has. A session's line has no end of its own but the touch and midnight
+    const near = (s) => {
+      const free = out.filter((x) => !x.running && !x.old && rule.beyond(x.p, last.c, s)); if (!free.length) return null;
+      const p = s === 1 ? Math.min(...free.map((x) => x.p)) : Math.max(...free.map((x) => x.p)), mine = free.filter((x) => x.p === p);
+      const ends = mine.map((x) => { const big = { P4: "4h", PD: "1d", PW: "1w" }[x.name.slice(0, 2)]; return big ? rule.start(last.t, TF[big]) + TF[big] : null; });
+      return { p, names: mine.map((x) => x.name).sort(), until: ends.includes(null) ? null : rule.end(ends) };
+    };
+    return { list: out, taken, session: open, last, over: near(1), under: near(-1) };
   };
 }
 module.exports = { reader, group, byDate, byRule, RULE, SESSIONS, TF };

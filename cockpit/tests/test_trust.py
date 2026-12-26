@@ -31,8 +31,24 @@ class Trust(unittest.TestCase):
         got = trust.sheet(rows, 2)
         self.assertTrue(got[0].startswith("Claude's eye: 2 of 3 "))
         self.assertTrue(got[1].startswith("The scripts alone: 3 of 3 "))
-        self.assertTrue(got[2].startswith("The drawing: 2 of 3 "))
+        self.assertIn("5m 2 of 3", got[2])
+        self.assertTrue(got[3].startswith("The drawing: 2 of 3 "))
         self.assertEqual(trust.sheet(rows, 9), ["No chart of the exam is finished yet."])  # fmt: skip
+
+    def test_a_chart_nobody_answered_is_not_right(self):
+        got = trust.sheet([chart("5m", "x"), chart("5m", "x", eye=None)])
+        self.assertIn("1 of 2 charts", got[0])
+        self.assertIn("5m 1 of 2", got[2])
+
+    def test_a_record_without_situations_is_never_a_full_list(self):
+        rows = [{**chart("5m"), "stops": [{}]} for _ in range(25)]
+        self.assertNotIn("25 of 20", trust.sheet(rows)[-1])
+        self.assertIn("not written down on 25 of 25", trust.sheet(rows)[-1])
+
+    def test_two_charts_of_one_day_prove_no_more_than_one(self):
+        rows = [chart("5m", id="a"), chart("15m", id="a"), chart("5m", id="b", eye=False), chart("1h", id="b")]  # fmt: skip
+        got = trust.sheet(rows)[0]
+        self.assertIn("3 of 4 charts right, 1 of 2 days", got)
 
 
 if __name__ == "__main__":
