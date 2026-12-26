@@ -552,12 +552,7 @@ def turn_words(t, lit=True, now=None):
     def old(n):  # the days' and weeks' names come again, a session's is today's alone
         return n in price and now.get(n, set()) - {price[n]} and n[:2] in ("P4", "PD", "PW", "EQ")  # fmt: skip
 
-    # a level price had stood past for longer was no sweep: it is named only when nothing else was taken
-    held = {x[0] for x in t.get("took") or [] if len(x) > 2 and x[2] > HOLD}
-    true = [n for n in t["swept"] if n not in held]
-    who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in true or t["swept"])  # fmt: skip
-    if not true:
-        return f"Price came back {'over' if t['dir'] == 1 else 'under'} {who}, then {'the CHoCH' if lit else f'turned {way}'}."  # fmt: skip
+    who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])  # fmt: skip
     return f"{who[0].upper()}{who[1:]} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
 
@@ -814,7 +809,7 @@ def say(file):
     T.kept(CHART, r)
 
 
-FIRST = 12  # the charts before it were warm up
+FIRST = 24  # the exam. 1 to 12 were warm up. At 24 the rule of a sweep before a turn grew truer (lab/turns.js, HOLD), so it began again
 
 
 def exam():

@@ -57,6 +57,12 @@
 - **Said at each stop:** the nearest level that still STANDS over and under (every name). What each candle since the last stop did: candle, name,
   touched, swept, past or late. Which levels price is past now and has not come back over. Each CHoCH of the stretch: way, line, point, the levels
   swept on the way to its point, and V, no V or no level.
+- **Which sweep belongs to a turn (26 December 2026, 01:45, a truer rule).** Before: every level taken between the start of the leg and its point
+  that stood as swept. On chart 24 the page said "the older PWH (94.73) swept, then the CHoCH", while price had gone on from 94 to 140. Now: every
+  level taken from the start of the leg to the close of the CHoCH, when the last time price closed past it, it was back within four candles, and it is
+  back still. So a level swept after the point, a day before the turn, is named, and one price ran through is not. Teachers say one to four candles
+  (Brain Titans, https://www.youtube.com/watch?v=J4xhPFGUs6Y 8:14, and three written guides in `critic/2026-12-26-passed.md`), the four is ours.
+  On learn weeks one in four of the 15m turns that had "a level swept" lost it. The exam began again at chart 25.
 - **What is given and what is asked.** Given: the candles, the average candle, the marks EQH and EQL as Nexus drew them with both prices (Nexus is the
   foundation), older ones with how far price went since. Asked: whether they still stand. Nothing on the screen or in the numbers says so before.
 - **The chart stops** when a candle reaches a price the reader named, else after twelve candles. Never at a close where a period or session changes.

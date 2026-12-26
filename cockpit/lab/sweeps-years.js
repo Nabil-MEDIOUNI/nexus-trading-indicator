@@ -27,6 +27,7 @@ const WRONG = {
 const BENT = {
   "V: a touch counts as a sweep": { counts: (how) => how !== "past" },
   "V: a level still past counts as a sweep": { counts: () => true },
+  "V: hours past a level still count as a sweep": { most: Infinity },
   "V: no liquidity needed": { needs: () => true },
   "V: one arm may be as long as it likes": { uneven: Infinity },
   "V: a rest at the point is let through": { rest: 1 },

@@ -36,8 +36,8 @@ lines first. His 236: every concept from high to low, the count and sources in [
 ([the look](plans/critic/2026-12-26-look.md)) said NOT PASSED for the look. Mended the same night: no silence, the level lit, one trip down the timeframes, the true first
 turn, an older level with its price, and a light that answers on a resting screen. Open from it: the phone's view (candles one pixel wide), a sweep that is "past, then
 back" one step down asked in the round, the three titles of a video, the high candle beside the low ones.
-**The exam at chart 23 (26 December, 01:33): 11 charts, Claude 9 right (missed 19 and 23), the script 11, no drawing fault.** The last 20 can hold one miss, so chart 39 is
-the first that can end it. The critic's third report (`plans/critic/2026-12-26-passed.md`): concepts 1 to 3 hold, liquidity not yet. Its five points are mended with tests: a
+**The exam began again at chart 25 (26 December, 01:45, `FIRST = 24`),** because the rule of which sweep belongs to a turn grew truer (`plans/liquidity.md`). Under the old rule
+charts 13 to 24: Claude 10 of 12 (missed 19 and 23), the script 12, no drawing fault. Chart 44 is the first that can end it. The critic's third report (`plans/critic/2026-12-26-passed.md`): concepts 1 to 3 hold, liquidity not yet. Its five points are mended with tests: a
 candle told with all it did, five candles or more past a level no sweep, a sweep undone is told, one word for a V on its limit, the story by the clock. A replay now holds 2,000
 candles before its moment, as the script. Still open: the live chart starts its average 1,000 candles back (2 of 41 pairs on 1H differ), the 4H swing against a turn is never
 said, charts with yesterday's level to the tick, a gap over midnight and a clock week, the years scripts draw from both halves of the Study weeks.

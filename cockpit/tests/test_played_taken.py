@@ -254,11 +254,10 @@ class Telling(unittest.TestCase):
         self.assertEqual(said[0], "Earlier on the way: P4HL swept, P4HH closed past.")
         self.assertEqual(len(said), 4)
 
-    def test_a_level_price_had_accepted_is_no_sweep_before_the_turn(self):
-        t = {**TURN, "swept": ["Asia low", "PDL"], "took": [["Asia low", 99, 38], ["PDL", 98.5, 0]]}  # fmt: skip
-        self.assertEqual(taken.turn_words(t), "PDL swept, then the CHoCH.")
-        t = {**t, "swept": ["Asia low"], "took": [["Asia low", 99, 38]]}
-        self.assertEqual(taken.turn_words(t), "Price came back over Asia low, then the CHoCH.")  # fmt: skip
+    def test_the_words_and_the_turn_know_one_limit_of_a_sweep(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "..", "lab", "turns.js"), encoding="utf-8") as f:
+            self.assertIn(f"const HOLD = {taken.HOLD};", f.read())
 
     def test_a_turn_without_a_sweep_names_its_own_side(self):
         """Chart 23: "Swept: this candle went under P4HL", then a CHoCH down with "No level was swept on the way"."""

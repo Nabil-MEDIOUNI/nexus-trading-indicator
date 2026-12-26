@@ -3,10 +3,11 @@
 // zone (the trader, 24 December 2026). The zones are concept 5: where no level was swept this says so and leaves that question open.
 //   read({ tf, moment, bars, marks })  as lab/sweeps.js  -> null when no CHoCH closed at the moment, else
 //     { dir, level, point: { p, t }, shape, swept: [{ name, side, p, how, candles }], v }
-//     swept   the levels met between the start of the leg and its point that hold now as swept: past it, and closed back by this close. candles: how long it had stood past
+//     swept   the levels met between the start of the leg and this close that hold now as swept: past it, back within HOLD candles, and back still. candles: how long it had stood past
 //     shape   lab/v-shape.js. v: "yes" a clean V with a level swept, "no" a level swept and another shape, "no level" nothing swept
 // Told at the CHoCH's close from closed candles alone. A later candle never changes it: failed() says when price went past the point.
 "use strict";
+const HOLD = 4; // teachers say one to four candles, the exact number is ours (plans/liquidity.md)
 const { TF } = require("./levels.js"), S = require("./sweeps.js"), V = require("./v-shape.js"), C = require("./card.js"), M = require("../engine/map-events.js");
 
 function read({ tf, moment, bars, marks }) {
@@ -16,11 +17,14 @@ function read({ tf, moment, bars, marks }) {
   const s = (p) => p * e.dir, worst = (x) => s(e.dir === 1 ? x.low : x.high), first = c.findIndex((x) => x.time === before.pivotAt);
   let at = first; for (let k = first; k <= shut; k++) if (worst(c[k]) <= worst(c[at])) at = k; // the last of two equal points: the turn starts there
   const got = S.read({ tf, moment, bars, marks, since: c[first].time }), side = e.dir === 1 ? "low" : "high";
-  const swept = got.all.filter((l) => l.side === side && l.i >= first && l.i <= at && (l.state === "swept" || l.state === "late")).map((l) => ({ name: l.name, side, p: l.p, how: l.state, candles: l.state === "late" ? l.k - l.i : 0 })).sort((a, b) => (a.p - b.p) * e.dir || (a.name < b.name ? -1 : 1));
+  // held: the last time price closed past it, it was back within HOLD candles, and it is back now. A week's high swept, then left 45 points behind,
+  // brought no turn (26 Dec 2026, chart 24), and hours of closes past a level are no sweep either
+  const held = (l) => { let run = 0, last = 0; for (let k = l.i; k <= shut; k++) if (s(c[k].close) < s(l.p)) run++; else if (run) { last = run; run = 0; } return !run && last <= HOLD; };
+  const swept = got.all.filter((l) => l.side === side && l.i >= first && l.i <= shut && (l.state === "swept" || l.state === "late") && held(l)).map((l) => ({ name: l.name, side, p: l.p, how: l.state, candles: l.state === "late" ? l.k - l.i : 0 })).sort((a, b) => (a.p - b.p) * e.dir || (a.name < b.name ? -1 : 1));
   const shape = V.shape(c, at, shut, e.level, e.dir, C.atrs(c)[at], TF[tf]);
   return { dir: e.dir, level: e.level, point: { p: s(worst(c[at])), t: c[at].time }, shape, swept, v: !swept.length ? "no level" : shape.word === "V" ? "yes" : "no" };
 }
 
 // the first closed candle after the CHoCH that went past the point: the turn has failed. Told apart, never written back into it
 const failed = (turn, candles, moment) => candles.find((x) => x.time >= moment && (turn.dir === 1 ? x.low < turn.point.p : x.high > turn.point.p)) || null;
-module.exports = { read, failed };
+module.exports = { read, failed, HOLD };
