@@ -49,6 +49,52 @@ def opening(read):
     return f"Stops rest behind {' and '.join(near)}.\nWill price take {'one' if len(near) > 1 else 'it'} and come back, or run on?"  # fmt: skip
 
 
+def answer(read, cs):
+    """What became of each level the opening asked about, the last line of every chart (the critic, 26 Dec 2026: 37 of 72 charts never said)."""
+    out = []
+    for side, s in (("over", 1), ("under", -1)):
+        if not read[side]:
+            continue
+        p, who = read[side]["p"], K.named(sorted(read[side]["names"]))
+        far = max(((c[2 if s == 1 else 3] - p) * s for c in cs), default=-1)
+        if far < 0:
+            was = "not reached"
+        elif far == 0:
+            was = "touched to the tick"
+        else:
+            was = "price ran on past it" if (cs[-1][4] - p) * s > 0 else "taken, and price came back"  # fmt: skip
+        out.append(f"{who} {p:.2f}: {was}.")
+    return "\n".join(out)
+
+
+def seen_before(c, r, tf, met):
+    """A line in front when the candle speaks of a sweep from before the chart: nobody saw it. met: (name, price) of all told so far."""
+    met |= {(n, p) for n, _, p in r["did"]}
+    took = [(n, p) for n, was, p in r.get("undone", []) if was == "swept"]
+    took += [tuple(x) for x in (r["turn"] or {}).get("took") or []]
+    old = [x for x in dict.fromkeys(took) if x not in met]
+    if not old:
+        return None
+    met |= set(old)
+    return K.lines(c, tf, [(n, "", p) for n, p in old]), f"{K.named(n for n, _ in old)} had been swept before this chart began."  # fmt: skip
+
+
+def no_v(v):
+    """Why a wick is no V, said where the chart stands. The way down to the lower timeframe is kept for a V, or a tutorial goes down half of the
+    time to show that nothing is there (the critic, 26 Dec 2026: 61 of 127 wicks)."""
+    end, back = ("high", "down") if v["side"] == "over" else ("low", "up")
+    why = {
+        "failed": f"price went past the {end} again before any turn",
+        "no turn": f"no turn {back} came in time",
+        "short": f"it turned {back}, but not far enough in time",
+        "U": f"price rested at the {end} before it turned {back}",
+        "slow back": f"it turned {back} too slowly",
+        "slow in": "price went there slowly",
+        "wide": f"the way back {back} was wide and flat",
+    }[v["word"]]
+    return f"A sweep, but no V: on {K.tf_name(v['low'])} {why}."
+
+
 def broken_v(v, c):
     """A candle after the wick went past its point."""
     return c[0] >= v["back"] and (c[2] > v["point"] if v["side"] == "over" else c[3] < v["point"])  # fmt: skip
@@ -56,20 +102,31 @@ def broken_v(v, c):
 
 def beats(tf, reads, cs):
     """What is told at which candle, in order: (candle's number, kind, what). It looks at no candle after the one it speaks at."""
-    out, gone, alive, fresh = [], set(), [], False
+    out, gone, alive, fresh, met = [], set(), [], False, set()
+    # every price a name had so far: once it moved, the line says which one it means (four P4HL in one chart, the critic, 26 Dec 2026)
+    told = {(n, x["p"]) for x in (reads[0]["over"], reads[0]["under"]) if x for n in x["names"]}  # fmt: skip
     for i, (c, r) in enumerate(zip(cs, reads[1:], strict=True)):
         lost = [v for v in alive if broken_v(v, c)]
         alive = [v for v in alive if v not in lost]
         out += [(i, "lost", v) for v in lost]
         gone |= {(x[0], x[2]) for x in r.get("undone", [])}
-        lines = K.candle_lines(c, r, tf)
+        if old := seen_before(c, r, tf, met):
+            out.append((i, "candle", old))
+        lines = K.candle_lines(c, {**r, "rest": [*r["rest"], *told]}, tf)
+        told |= {(n, p) for n, _, p in r["did"]}
         out += [(i, "candle", x) for x in lines]
         fresh = fresh or any(x[1] in ("swept", "late") for x in r["did"])
         if (t := r["turn"]) and (t["v"] != "no level" or fresh):
+            if (t.get("first") or {}).get("again", 0) >= 2:
+                t = {
+                    **t,
+                    "first": None,
+                }  # it turned back too often to be the start of this one
             # a turn no sweep came before is on the chart already. It is spoken of only where a sweep just told could mislead
             out.append((i, "turn", (t, K.turn_words(t, True, K.spoken(reads[: i + 2]), gone), K.turn_words(t, False, K.spoken(reads[: i + 2]), gone))))  # fmt: skip
             fresh = False
-        said = [v for v in K.wicks([reads[i], r]) if v["word"] != "waiting"]
+        dead = {(v["side"], v["back"]) for v in lost}  # its end was told a line ago
+        said = [{**v, "broke_later": any(tuple(x) in gone for x in v.get("took", []))} for v in K.wicks([reads[i], r]) if v["word"] != "waiting" and (v["side"], v["back"]) not in dead]  # fmt: skip
         out += [(i, "wick", v) for v in said]
         alive += [v for v in said if v["word"] == "V" and not v.get("lost")]
     return out, alive
@@ -91,7 +148,9 @@ def last_words(alive, cs, tf):
         if broken_v(v, c):
             return n, f"Price went past the {end} again. The V did not hold."
     n = min(END, len(cs))
-    return n, f"{K.lasted(n, tf)[0].upper()}{K.lasted(n, tf)[1:]} later the {end} still stands. The V held so far." if n else ""  # fmt: skip
+    step = G.TF_MIN[tf] * MIN
+    since = K.lasted((cs[n - 1][0] + step - v["back"]) // step, tf) if n else ""
+    return n, f"{since} after the V the {end} still stands. The V held so far." if n else ""  # fmt: skip
 
 
 def step_to(w, tf, c):
@@ -133,6 +192,10 @@ def tell(one):
                 K.broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], in_full(lit, known), in_full(unlit, known))  # fmt: skip
         turns = [(c, x[0]) for _, kind, x in mine if kind == "turn"]
         wicks = [x for _, kind, x in mine if kind == "wick"]
+        for v in wicks:
+            if v["word"] != "V":
+                T.seen(w, [point_of(v)], no_v(v))
+        wicks = [v for v in wicks if v["word"] == "V"]
         if turns or wicks:
             bad += K.below(w, tf, wicks, turns)
         if mine:
@@ -145,6 +208,11 @@ def tell(one):
     if line:
         v = alive[-1]
         T.seen(w, [point_of(v)], line)
+    if on:
+        whole = [*cs, *ahead[:n]]
+        far = {"t": max(begun, w["moment"] - 100 * step)}, {"t": w["moment"] - step}
+        lit = [{"on": "path", "tag": f"{K.named(sorted(first[s]['names']))} {first[s]['p']:.2f}", "points": [{**x, "p": first[s]["p"]} for x in far]} for s in ("over", "under") if first[s]]  # fmt: skip
+        T.seen(w, lit, answer(first, whole))
     G.light(w, [])
     P.say(day, "")
     return bad, T.hidden()
