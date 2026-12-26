@@ -619,7 +619,9 @@ def first_words(t, tf, at, lit=True):
     """The turn one timeframe down, and how long before."""
     one, way = t["first"], "up" if t["dir"] == 1 else "down"
     early = (at - one["at"]) // (G.TF_MIN[one["tf"]] * MIN)
-    when = f"{lasted(early, one['tf'])} earlier" if early else "at the same close"
+    if not early:  # nothing came first then (26 Dec 2026, chart 19: "it turned down first, at the same close")
+        return f"On {tf_name(one['tf'])} it turned {way} at the same close.\nBoth timeframes turned together."  # fmt: skip
+    when = f"{lasted(early, one['tf'])} earlier"
     n, high = one.get("again", 0), f"the {tf_name(tf)} {'CHoCH' if lit else 'turn'}"
     after = f"It turned back {'once' if n == 1 else 'twice' if n == 2 else f'{n} times'} before {high} came." if n else f"T{high[1:]} grew out of this one."  # fmt: skip
     return f"On {tf_name(one['tf'])} it turned {way} first, {when}.\n{after}"

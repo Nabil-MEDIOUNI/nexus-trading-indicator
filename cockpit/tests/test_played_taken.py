@@ -224,7 +224,14 @@ class Telling(unittest.TestCase):
             self.assertEqual(taken.below(w, "5m", [], on), [])
             self.assertIn("On 1m it turned up first, 3 minutes earlier.\nThe 5m CHoCH grew out of this one.", said[-1])  # fmt: skip
             self.assertIn("It turned back once before the 5m turn came.", taken.first_words({**turn, "first": {**first, "again": 1}}, "5m", at, False))  # fmt: skip
-            self.assertIn("The 1H turn grew", taken.first_words({**turn, "first": {**first, "tf": "15m"}}, "1h", at, False))  # fmt: skip
+            together = taken.first_words(
+                {**turn, "first": {**first, "at": at}}, "5m", at
+            )
+            self.assertNotIn("first", together)
+            self.assertIn(
+                "at the same close.\nBoth timeframes turned together.", together
+            )
+            self.assertIn("The 1H turn grew", taken.first_words({**turn, "first": {**first, "tf": "15m"}}, "1h", at + 3600000, False))  # fmt: skip
             self.assertEqual(moved, ["1m", "5m"])
             # one trip down and one up, whatever is looked at down there (the critic, 26 Dec 2026)
             moved.clear()
