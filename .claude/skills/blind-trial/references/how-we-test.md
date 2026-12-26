@@ -89,3 +89,4 @@ None of these is about charts. That they fit here is our judgement. The ISTQB, H
    practice. Each main situation at least 10 times live, else more charts picked for it.
 2. The critic, an agent of its own, gets the files and the raw record, never my conclusion. It names what was not tested. It has to agree.
 3. Only then the alert to him.
+4. The claims of [trust.md](trust.md) that belong to the concept hold (241): a score with what it proves, the situations until none new shows up, the failures read and counted.
