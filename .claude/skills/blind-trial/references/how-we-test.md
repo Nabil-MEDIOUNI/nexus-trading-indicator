@@ -90,3 +90,21 @@ None of these is about charts. That they fit here is our judgement. The ISTQB, H
 2. The critic, an agent of its own, gets the files and the raw record, never my conclusion. It names what was not tested. It has to agree.
 3. Only then the alert to him.
 4. The claims of [trust.md](trust.md) that belong to the concept hold (241): a score with what it proves, the situations until none new shows up, the failures read and counted.
+
+## What a drawing fault is (26 December 2026, written before the twenty that begins at chart 100)
+
+The critic's round 10: 64 of 100 charts showed a word with a fault, and each look found another kind. So the list stands here, and it is not changed inside a twenty.
+
+**A fault, the twenty begins anew:**
+- A word on a candle, or its white edge biting into one. A word on another word, or less than 2 pixels beside it.
+- A name cut in half, at an edge or under the table. A break that lost its own word or colour.
+- A word nearer to another's line than to its own, or more than 14 pixels from its own with nothing pointing there.
+- A pointer through another word. A word across a level's line, a session's line or a box's edge while a free place is near.
+- The light on another thing than the words speak of. A name, a price or a line that is not Nexus's. A jump, a blank chart, a view that is not wide.
+
+**Counted over 100 charts, but the twenty goes on:** a word in an EMA or on a swing line with no free place near, still easy to read.
+
+**No fault:** the dashed line of the present price behind a name, pale volume bars behind a name, a thin pointer over the one candle at its own line, a word on the
+other side of its own line and near it, a swing's name lifted over a neighbour's wick.
+
+**After every mend of the drawings:** 100 charts nobody picked are counted before and after, every kind of word against every kind of line. One mend that heals one word and hurts another shows there. Before this list each fault was mended only for the word that showed it.

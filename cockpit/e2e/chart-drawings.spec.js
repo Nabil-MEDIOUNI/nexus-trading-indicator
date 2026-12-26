@@ -203,7 +203,7 @@ test.describe("drawings sit on their candles", () => {
         const p = up ? b[i].high : b[i].low, j = b.findIndex((q, k) => k > i + 1 && (up ? q.close > p : q.close < p)); if (j < 0 || j > i + 6) continue;
         const word = { type: "label", t: b[Math.floor((i + j) / 2)].time, from: b[i].time, until: b[j].time, p, above: up, text: "BOS", color: "#000", size: 9, offLines: true };
         c.layer.set([word]); await two(); let l = c.layer.labelLayout[0]; out.tried++;
-        if (b.some((q) => { const x = c.xOf(q.time); return x + half > l.left + 1 && x - half < l.right - 1 && c.yOfPrice(Math.max(q.open, q.close)) < l.bottom - 1 && c.yOfPrice(Math.min(q.open, q.close)) > l.top + 1; })) out.body++;
+        if (b.some((q) => { const x = c.xOf(q.time); return x + half > l.left + 0.5 && x - half < l.right - 0.5 && c.yOfPrice(Math.max(q.open, q.close)) < l.bottom + 1.5 && c.yOfPrice(Math.min(q.open, q.close)) > l.top - 1.5; })) out.body++; // its white edge too
       }
       const y = Math.min(...b.slice(-41).map((q) => c.yOfPrice(q.high))) - 40, price = (v) => c.series.coordinateToPrice(v), far = { type: "label", t: b[n - 20].time, p: price(y), color: "#000", size: 9, above: true, text: "EQL" };
       const word = { type: "label", t: b[n - 20].time, from: b[n - 22].time, until: b[n - 18].time, p: price(y), above: true, text: "BOS", color: "#000", size: 9, offLines: true };
@@ -216,6 +216,47 @@ test.describe("drawings sit on their candles", () => {
       return { wide: out.wide, enough: out.tried > 5, body: out.body, near: out.near };
     });
     expect(r).toEqual({ wide: true, enough: true, body: 0, near: 0 });
+  });
+
+  test("a break keeps its own word, no name is cut in half, and no pointer runs through a name", async ({ page }) => {
+    // 26 Dec 2026, the critic: "LH \u00b7 ChoCH" in grey, an "h" of High at the left edge, a pointer through the next word
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), out = { cut: 0, rail: 0 };
+      const show = async (from, to) => { await c.camera.to({ from, to }, 0); await two(); }, set = async (l) => { c.layer.set(l); await two(); return c.layer.labelLayout; }, t = (k) => b.at(k).time;
+      const hi = Math.max(...b.slice(-120).map((q) => q.high)), sky = hi + (hi - Math.min(...b.slice(-120).map((q) => q.low))) * 0.02;
+      const name = (k, p, text, above) => ({ type: "label", t: t(k), p, text, color: "#000", above, size: 10, swing: true }), brk = (i, j, p, text, above) => ({ ...name(i, p, text, above), offLines: true, from: t(i), until: t(j) });
+      await show(n - 120, n + 30); out.joined = (await set([name(-60, sky, "LH", true), brk(-60, -56, sky, "ChoCH", true)])).map((q) => q.text).sort().join();
+      await show(n - 60.2, n + 60); out.half = (await set([name(-60, sky, "High", true)])).filter((q) => q.left < 0).length; await show(n - 120, n + 30);
+      const through = (p, o) => [...Array(101).keys()].some((i) => { const x = p.x1 + (i / 100) * (p.x2 - p.x1), y = p.y1 + (i / 100) * (p.y2 - p.y1); return x > o.left && x < o.right && y > o.top && y < o.bottom; });
+      for (let k = 0; k < 24; k++) {
+        const q = b.at(-40 - k), h = q.high - q.low, low = Math.min(...b.slice(-120).map((x) => x.low));
+        const l = await set([name(-39 - k, q.low - (hi - low) * 0.04, "High", false), brk(-43 - k, -40 - k, q.low + h * 0.3, "ChoCH", false), brk(-42 - k, -39 - k, q.low + h * 0.1, "BOS", false)]);
+        for (const w of l) if (w.points && l.some((o) => o !== w && through(w.points, o))) out.cut++;
+      }
+      // another break's line where the word wants to stand: the word steps off it
+      const at = c.series.coordinateToPrice(c.yOfPrice(sky) - 9), line = { type: "line", t1: t(-66), t2: t(-50), p1: at, p2: at, color: "#000", width: 1 };
+      const w = (await set([line, brk(-62, -54, sky, "BOS", true)])).find((q) => q.text === "BOS"), y = c.yOfPrice(at); if (y > w.top && y < w.bottom) out.rail++;
+      return out;
+    });
+    expect(r).toEqual({ joined: "ChoCH,LH", half: 0, cut: 0, rail: 0 });
+  });
+
+  test("equal highs whose name stands away point at their own dotted line", async ({ page }) => {
+    // 26 Dec 2026, the critic: EQH stood up to 60 px off its line beside a session's line, with nothing pointing home
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), real = NexusOverlay.overlay, out = { away: 0, lost: 0 };
+      const tall = Math.max(...b.slice(-120).map((q) => q.high)) - Math.min(...b.slice(-120).map((q) => q.low)); await c.camera.to({ from: n - 120, to: n + 30 }, 0);
+      for (let k = 20; k < 80; k += 3) {
+        const y1 = b.at(-k).high - tall * 0.05;
+        NexusOverlay.overlay = (...a) => { const o = real(...a); o.equal = [{ text: "EQH", t1: b.at(-k - 5).time, y1, t2: b.at(-k + 5).time, y2: y1, tLabel: b.at(-k).time }]; return o; };
+        c.render(); await two(); const e = c.layer.labelLayout.find((q) => q.text === "EQH"), y = c.yOfPrice(y1);
+        if (e && Math.max(e.top - y, y - e.bottom) > 9) { out.away++; if (!e.points) out.lost++; }
+      }
+      NexusOverlay.overlay = real; return { enough: out.away > 5, lost: out.lost };
+    });
+    expect(r).toEqual({ enough: true, lost: 0 });
   });
 
   test("the word of a break steps off a swing line that runs through it", async ({ page }) => {
@@ -295,7 +336,7 @@ test.describe("drawings sit on their candles", () => {
     const r = await page.evaluate(async () => {
       const c = ChartView.chart, was = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), n = was.length, y = c.mainPaneHeight() / 2, price = (v) => c.series.coordinateToPrice(v), out = [];
       // the rise stands at the line's left, the level just under the line runs through all of it
-      c.state.bars = was.map((b, i) => (i > n - 13 && i < n - 7 ? { ...b, high: price(y - 60), low: price(y + 6), open: price(y - 60), close: price(y + 6) } : i <= n - 13 ? { ...b, high: price(y + 150), low: price(y + 160), open: price(y + 150), close: price(y + 160) } : { ...b, high: price(y - 60), low: price(y - 2), open: price(y - 60), close: price(y - 2) }));
+      c.state.bars = was.map((b, i) => (i > n - 13 && i < n - 7 ? { ...b, high: price(y - 60), low: price(y + 4), open: price(y - 60), close: price(y + 4) } : i <= n - 13 ? { ...b, high: price(y + 150), low: price(y + 160), open: price(y + 150), close: price(y + 160) } : { ...b, high: price(y - 60), low: price(y - 2), open: price(y - 60), close: price(y - 2) }));
       const label = { type: "label", t: was[n - 6].time, until: was[n - 5].time, from: was[n - 7].time, p: price(y), text: "CHoCH", color: "#000", size: 9, above: false, swing: true, offLines: true };
       for (const level of [true, false]) {
         c.layer.set([...(level ? [{ type: "line", level: true, t1: was[n - 40].time, t2: was[n - 1].time, p1: price(y + 10), p2: price(y + 10), color: "#000", width: 1 }] : []), label]); await two();

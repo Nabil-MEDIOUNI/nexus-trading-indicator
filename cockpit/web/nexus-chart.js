@@ -140,7 +140,7 @@
         // the HL of 24 Dec 2026 went without a name, for a High of 43 days before had the very same price, far out of sight
         const NEAR = 60, byPrice = new Map(), merged = [];
         for (const it of labels) {
-          const key = it.p == null ? null : `${it.side || ""}|${it.p}`, met = key && byPrice.get(key), hit = met && (it.side === "right" ? met[0] : met.find((o) => { const a = this.xFor(o, o.t), b = this.xFor(it, it.t); return a != null && b != null && Math.abs(a - b) < NEAR; }));
+          const key = it.p == null || (it.until != null && !it.equal) ? null : `${it.side || ""}|${it.p}`, met = key && byPrice.get(key), hit = met && (it.side === "right" ? met[0] : met.find((o) => { const a = this.xFor(o, o.t), b = this.xFor(it, it.t); return a != null && b != null && Math.abs(a - b) < NEAR; }));
           if (hit) { if (!hit.text.split(" · ").includes(it.text)) hit.text += " · " + it.text; continue; }
           const one = Object.assign({}, it); merged.push(one); if (met) met.push(one); else if (key) byPrice.set(key, [one]);
         }
@@ -155,6 +155,10 @@
         let rails; // the lines of the breaks, read once a drawing
         let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
         let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
+        const hairs = []; // the pointers drawn so far
+        const cuts = (q, a, t, w, h) => { let lo = 0, hi = 1; for (const [p, d, f, e] of [[q.x1, q.x2 - q.x1, a - 1, a + w + 1], [q.y1, q.y2 - q.y1, t, t + h]]) { if (!d) { if (p <= f || p >= e) return false; continue; } const m = (f - p) / d, n = (e - p) / d; lo = Math.max(lo, Math.min(m, n)); hi = Math.min(hi, Math.max(m, n)); } return lo < hi; };
+        // from a word to its own line. null: it stands beside it
+        const hair = (a, t, w, h, x1, x2, y) => { const f = Math.max(x1, a), e = Math.min(x2, a + w), to = f <= e ? (f + e) / 2 : x1 > a + w ? x1 : x2, from = Math.max(a - 1, Math.min(a + w + 1, to)), v = Math.max(t, Math.min(t + h, y)); return Math.hypot(to - from, y - v) > 8 ? { x1: from, y1: v, x2: to, y2: y } : null; };
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of merged) {
@@ -167,7 +171,7 @@
           const align = right ? "left" : it.align || "center";
           let left = right ? x0 + 4 : align === "left" ? x0 : x0 - w / 2;
           // BOS and CHoCH end before the candle that broke, which stands past the line where the word goes (24 Dec 2026: the word lay on its body)
-          if (it.until != null) { const e = this.x(it.until), n = this.x(it.t); if (e != null && n != null) left = Math.min(left, e - (this.owner.chart ? this.owner.chart.timeScale().options().barSpacing : 6) * 0.45 - 2 - w); }
+          if (it.until != null && !it.equal) { const e = this.x(it.until), n = this.x(it.t); if (e != null && n != null) left = Math.min(left, e - (this.owner.chart ? this.owner.chart.timeScale().options().barSpacing : 6) * 0.45 - 2 - w); }
           // a level's name whose place is past the right edge stands at the edge, on its line, so a level is never a line without a
           // name (22 Dec 2026: on the live chart the names of the previous 4H and daily levels were cut off)
           const edge = W / hr - w - 4, x1 = it.pinFrom != null ? this.x(it.pinFrom) : null; let pinned = right && x1 != null && x1 < edge && left > edge;
@@ -208,7 +212,8 @@
             const crossed = (a, t) => near.some((l) => { const from = Math.max(l.x1, a - 1), to = Math.min(l.x2, a + w + 1); if (from >= to) return false; const y1 = at(l, from), y2 = at(l, to); return Math.max(y1, y2) > t - 1 && Math.min(y1, y2) < t + h + 1; });
             const named = (a, t, air = 0) => placed.some((o) => a < o.x2 + air && a + w > o.x1 - air && t < o.y2 && t + h > o.y1);
             const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 - half && q.x < left + w + 17 + half).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low), b1: this.y(Math.max(q.b.open, q.b.close)), b2: this.y(Math.min(q.b.open, q.b.close)) }));
-            const on = (a, t) => beside.some((q) => (q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t) || (q.x > a - half - 1 && q.x < a + w + half + 1 && q.b1 < t + h && q.b2 > t)), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
+            // two pixels of air over and under a candle too: a word's white edge bit into a body's corner (26 Dec 2026)
+            const on = (a, t) => beside.some((q) => (q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h + 2 && q.y2 > t - 2) || (q.x > a - half - 1 && q.x < a + w + half + 1 && q.b1 < t + h + 2 && q.b2 > t - 2)), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
             const free = (a, t) => !crossed(a, t) && !on(a, t) && !named(a, t) && !run(a, t), beyond = (a, t, up, own = 1) => levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - own && l.y >= t + h - 1 : l.y > y + own && l.y <= t + 1));
             // the word of a break stands beside its own line: over it, under it, or level with it before its start, whatever is nearest and free.
             // Never on a candle or a name. Dearer: an EMA under it, another level or a candle between the two, and last a swing line through it
@@ -223,13 +228,14 @@
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 24 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (named(a, t, 3) ? 12 : 0) + (railed(a, t) ? 24 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0);
+                d += (over(a, t) ? 24 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (named(a, t, 3) ? 60 : 0) + (railed(a, t) ? 24 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0) + (hairs.some((q) => cuts(q, a, t, w, h)) ? 60 : 0);
+                if (best && d >= best.d) return; const q = hair(a, t, w, h, start, end, y); if (q && placed.some((o) => cuts(q, o.x1, o.y1, o.x2 - o.x1, o.y2 - o.y1))) d += 60;
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let k = 0; k <= 32; k++) { // to its left in threes, then a few single pixels to its right, never past its line's end
                 const dx = k <= 20 ? k * 3 : 20 - k; if (dx < 0 && left - dx + w > end + 2) break;
                 const a = left - dx, off = Math.max(0, start - a - w), side = Math.abs(dx) * 0.15;
-                for (let dy = 0; dy <= 60 && !(best && dy + off + side >= best.d); dy += 3) for (const other of [false, true]) { const up = !!it.above !== other; take(a, up ? y - 3 - h - dy : y + 3 + dy, up, dy + off + side + (other ? 4 : 0)); }
+                for (let dy = 0; dy <= 60 && !(best && dy + off + side >= best.d); dy += 3) for (const other of [false, true]) { const up = !!it.above !== other; take(a, up ? y - 3 - h - dy : y + 3 + dy, up, dy + off + side + (other ? (it.equal ? 60 : 4) : 0)); }
                 if (dx >= 0 && start - w - 4 - dx <= left) take(start - w - 4 - dx, y - h / 2, null, 6 + dx);
               }
               // calm in a play: the word stays where it stood beside its line while that place is free and hardly dearer than the best one
@@ -237,8 +243,8 @@
               const key = `${it.p}|${it.until}`, was = this.kept.get(key);
               if (best && was) {
                 const now = best, a = end + was.dx, t = y + was.dy, up = t + h <= y ? true : t >= y ? false : null; best = null;
-                take(a, t, up, (up == null ? 6 : Math.max(0, t - y - 3, y - 3 - t - h)) + Math.max(0, start - a - w) + (up != null && up !== !!it.above ? 4 : 0));
-                if (!best || best.d > now.d + 20 || tight(a, t) || crossed(a, t) || through(a, t, w, h) || split(a, t, w, h) || (up != null && beyond(a, t, up))) best = now;
+                take(a, t, up, (up == null ? 6 : Math.max(0, t - y - 3, y - 3 - t - h)) + Math.max(0, start - a - w) + (up != null && up !== !!it.above ? (it.equal ? 60 : 4) : 0));
+                if (!best || best.d > now.d + 20 || tight(a, t) || crossed(a, t) || through(a, t, w, h) || split(a, t, w, h) || hairs.some((q) => cuts(q, a, t, w, h)) || (up != null && beyond(a, t, up))) best = now;
               }
               if (best) { left = best.a; top = best.t; this.keep.set(key, { dx: left - end, dy: top - y }); }
             } else if (crossed(left, top) || named(left, top)) {
@@ -268,16 +274,17 @@
           for (let k = 0; k < 8; k++) {
             const hitBox = placed.find((r) => left < r.x2 && left + w > r.x1 && top < r.y2 && top + h > r.y1);
             if (!hitBox) break;
-            left = pinned || it.until != null ? hitBox.x1 - w - 3 : hitBox.x2 + 3; // a break's word never later than its candle
+            left = pinned || it.until != null ? hitBox.x1 - w - 5 : hitBox.x2 + 5; // a break's word never later than its candle
           }
+          if (it.swing && (left < 0 || left + w > W / hr || top < 0 || top + h > bitmapSize.height / vr)) { ctx.restore(); continue; }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
           // a break's word that had to move away points at its own line with a hair line, so it is never read as another level's (26 Dec 2026)
           let points = null;
           if (it.until != null) {
-            const b = this.x(it.until) ?? left + w, a = Math.min(it.from != null ? this.x(it.from) ?? b : b, b), from = Math.max(a, left), to = Math.min(b, left + w);
-            const x2 = from <= to ? (from + to) / 2 : a > left + w ? a : b, x1 = Math.max(left - 1, Math.min(left + w + 1, x2)), y1 = Math.max(top, Math.min(top + h, y));
-            if (Math.hypot(x2 - x1, y - y1) > 8) {
-              points = { x1, y1, x2, y2: y };
+            const b = this.x(it.until) ?? left + w, a = Math.min(it.from != null ? this.x(it.from) ?? b : b, b);
+            points = hair(left, top, w, h, a, b, y);
+            if (points) {
+              const { x1, y1, x2 } = points; hairs.push(points);
               ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = it.color; ctx.lineWidth = lwOf(1); ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y)); ctx.stroke(); ctx.restore();
             }
           }
@@ -1221,7 +1228,7 @@
         if (on.equal) for (const x of ov.equal) {
           const hi = x.text === "EQH";
           items.push({ type: "line", t1: x.t1, p1: x.y1, t2: x.t2, p2: x.y2, color: C.equal, width: 1, dash: "dotted" });
-          items.push({ type: "label", t: x.tLabel, p: hi ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2), text: x.text, color: C.equal, above: hi, size: FONT.tiny, swing: true, offLines: true });
+          items.push({ type: "label", t: x.tLabel, p: hi ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2), text: x.text, color: C.equal, above: hi, size: FONT.tiny, swing: true, offLines: true, until: x.t2, from: x.t1, equal: true });
         }
         // previous-period levels: from the candle that made the high or low, 20 candles past the last one, the label at the end
         if (on.levels) for (const x of ov.levels) {
