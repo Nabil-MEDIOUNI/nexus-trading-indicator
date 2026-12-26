@@ -217,7 +217,7 @@
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0);
+                d += (over(a, t) ? 24 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let k = 0; k <= 32; k++) { // to its left in threes, then a few single pixels to its right, never past its line's end

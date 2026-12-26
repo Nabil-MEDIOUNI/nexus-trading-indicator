@@ -141,6 +141,19 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual([0, 0]);
   });
 
+  test("a break's word steps out of the two EMAs when a free place is near", async ({ page }) => {
+    // 26 Dec 2026: a BOS stood in the two EMAs, green on green and red, with a free place a few pixels on
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const y = Math.min(...b.slice(-120).map((q) => c.yOfPrice(q.high))) - 45, price = (v) => c.series.coordinateToPrice(v);
+      const word = { type: "label", t: b[n - 8].time, p: price(y), color: "#000", size: 9, above: true, text: "BOS", from: b[n - 12].time, until: b[n - 5].time, offLines: true };
+      const ys = [y - 9, y + 9]; c.layer.set([{ type: "band", up: "rgba(0,0,0,0.1)", down: "rgba(0,0,0,0.1)", points: b.slice(-40).map((q) => ({ t: q.time, a: price(ys[0]), b: price(ys[1]) })) }, word]); await two();
+      const l = c.layer.labelLayout.find((q) => q.text === "BOS"); return { off: ys.every((v) => v <= l.top || v >= l.bottom), near: Math.min(Math.abs(l.bottom - y), Math.abs(l.top - y)) < 25 };
+    });
+    expect(r).toEqual({ off: true, near: true });
+  });
+
   test("equal lows keep their name under them and equal highs over them, beside a level and a break's word", async ({ page }) => {
     // 26 Dec 2026: a CHoCH stood where the name of two equal lows goes and the last 4H low lay two pixels under them. The name went over the
     // candles, where it read as a high
