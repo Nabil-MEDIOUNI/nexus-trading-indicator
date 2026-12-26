@@ -149,7 +149,7 @@
         const levels = this.levelLines = this.items.filter((l) => l.level).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
         // the dotted high and low of a session are levels too: a word keeps off them where it can (26 Dec 2026: a ChoCH lay across the PM high), and so are the edges of its box while it runs (a BOS stood on one)
         const dotted = this.items.flatMap((l) => (l.session ? [[l, l.p1]] : l.type === "box" && l.dash === "dotted" ? [[l, l.top], [l, l.bottom]] : [])).map(([l, p]) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(p) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null),
-          sides = this.items.filter((l) => l.type === "box" && l.dash === "dotted").flatMap((l) => [l.t1, l.t2].map((q) => ({ x: this.xFor(l, q), y1: this.y(l.top), y2: this.y(l.bottom) }))).filter((l) => l.x != null && l.y1 != null && l.y2 != null), split = (a, t, w, h) => sides.some((l) => l.x > a && l.x < a + w && l.y1 < t + h && l.y2 > t), through = (a, t, w, h) => dotted.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
+          sides = this.items.filter((l) => l.type === "box" && l.dash === "dotted").flatMap((l) => [l.t1, l.t2].map((q) => ({ x: this.xFor(l, q), y1: this.y(l.top), y2: this.y(l.bottom) }))).filter((l) => l.x != null && l.y1 != null && l.y2 != null), split = (a, t, w, h, air = 2) => sides.some((l) => l.x > a - air && l.x < a + w + air && l.y1 < t + h && l.y2 > t), through = (a, t, w, h, air = 1) => dotted.some((l) => l.y > t - air && l.y < t + h + air && l.x1 < a + w && l.x2 > a);
         this.kept = this.keep || new Map(); this.keep = new Map(); // where each break's word stood beside its line, one drawing ago
         let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
         let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
@@ -193,7 +193,7 @@
           const cut = (t) => levels.find((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
           if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other;
             // off a session's dotted line the same way, as long as no level's line and no candle comes in for it
-            if (through(left, top, w, h)) { const d = dotted.find((o) => o.y > top + 1 && o.y < top + h - 1 && o.x1 < left + w && o.x2 > left), t = it.above ? d.y - 2 - h : d.y + 2; if (!cut(t) && !through(left, t, w, h)) top = t; } }
+            if (through(left, top, w, h)) { const d = dotted.find((o) => o.y > top - 1 && o.y < top + h + 1 && o.x1 < left + w && o.x2 > left), t = it.above ? d.y - 2 - h : d.y + 2; if (!cut(t) && !through(left, t, w, h)) top = t; } }
           // the word of a break or of equal highs steps off a swing line that runs through it: the nearest free place, never later than
           // its candle and never on a candle. None within reach: it stays (24 Dec 2026: the word CHoCH lay on the line down to a Low).
           // It steps off another name the same way, and past a level only when no other place is free, its line's other side included
@@ -217,7 +217,7 @@
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0) + (split(a, t, w, h) ? 40 : 0);
+                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let k = 0; k <= 32; k++) { // to its left in threes, then a few single pixels to its right, never past its line's end
