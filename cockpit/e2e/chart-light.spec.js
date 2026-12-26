@@ -163,6 +163,23 @@ for (const width of [1440, 1024, 390]) test(`at ${width} wide every tag stays on
   }
 });
 
+test("a level whose line ends under the Nexus table is pointed at where it comes out, never into the table", async ({ page }) => {
+  // 26 Dec 2026, chart 88 of the training: the tag of last week's high stood under the table and its pointer ran up into it
+  await page.waitForFunction(() => ChartView.chart.state.overlay && ChartView.chart.state.overlay.levels.length);
+  const at = await page.evaluate(async () => {
+    const c = ChartView.chart, o = document.getElementById("cvChart").getBoundingClientRect(), el = document.getElementById("cvTable"), out = [];
+    for (const l of c.state.overlay.levels) {
+      const y = c.yOfPrice(l.y); if (y == null || y < 0 || y > c.mainPaneHeight()) continue;
+      const w = el.offsetWidth, h = el.offsetHeight, end = Math.min(c.xOf(l.t2), c.chart.timeScale().width()); // the table laid over the last stretch of this level's line
+      Object.assign(el.style, { position: "fixed", left: `${o.left + end - w + 40}px`, top: `${o.top + y - h / 2}px`, right: "auto", bottom: "auto" });
+      await c.light.show({ on: [{ on: "level", name: l.text }] }); const b = el.getBoundingClientRect(), t = c.light.tags[0];
+      if (t && t.lead) out.push({ name: l.text, inTable: t.lead[1].x > b.left - o.left && t.lead[1].x < b.right - o.left && t.lead[1].y > b.top - o.top && t.lead[1].y < b.bottom - o.top, off: Math.round(Math.abs(t.lead[1].y - y)) });
+    }
+    return out;
+  });
+  expect(at.length).toBeGreaterThan(0); for (const q of at) { expect(q.inTable, JSON.stringify(at)).toBe(false); expect(q.off).toBeLessThan(7); }
+});
+
 // two boxes showed the same candles twice, hid the chart and sent a pointer through it (24 Dec 2026, chart 60 of the training)
 test("two candles side by side share one magnified box, the older one is named Before and stands on top", async ({ page }) => {
   for (const on of [[{ on: "candle", back: 2 }, { on: "candle", back: 1 }], [{ on: "candle", back: 1 }, { on: "candle", back: 2 }]]) {

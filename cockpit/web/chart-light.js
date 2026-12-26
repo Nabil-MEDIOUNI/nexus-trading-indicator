@@ -287,7 +287,8 @@
       }
       const leads = []; // the pointers of the tags placed so far
       for (const x of lit) {
-        if (!x.s) continue; const at = x.host ? wrap(x.s) : both(x), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
+        if (!x.s) continue; const at = x.host ? wrap(x.s) : both(x), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) }, T = rectOf(document.getElementById("cvTable"));
+        if (T && x.s.pts && near.y1 >= T.y1 && near.y2 <= T.y2 && near.x1 < T.x1 - 20 && near.x2 > T.x1) near.x2 = T.x1 - 6; // named where it is seen
         // a long line is named at its middle, a level near its newest end
         const by = x.s.pts && near.x2 - near.x1 > 160 ? (() => { const q = x.s.pts.filter((p) => p.x >= P.x1 && p.x <= P.x2), m = q[Math.floor(q.length / 2)] || x.s.pts[0]; return q.length > 2 ? { x1: m.x - 8, x2: m.x + 8, y1: m.y - 10, y2: m.y + 10 } : { ...near, x1: near.x2 - 120 }; })() : near;
         if (!x.host && (x.f.how || (x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL))) { x.loupeAt = place(by, x.f.how ? LOUPE.how : LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5), stood, leads); if (x.loupeAt) { never.push(x.loupeAt); stood = x.loupeAt; const l = leadOf(x.loupeAt, grow(at, 5)); if (l) leads.push(l); } }
@@ -301,9 +302,12 @@
     }
     // the place on a line nearest to its tag: the pointer ends there, on the line itself
     function onLine(x, a) {
-      const e = x.s.ends, up = (x.f.room || 0) * 5, m = { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 }, P = pane(); let best = null;
+      const e = x.s.ends, up = (x.f.room || 0) * 5, m = { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 }, P = pane(), T = rectOf(document.getElementById("cvTable")); let best = null;
       x.s.pts.forEach((q, i) => {
-        if (!i) return; const p = x.s.pts[i - 1], dx = q.x - p.x, dy = q.y - p.y, k = clamp(((m.x - p.x) * dx + (m.y - p.y) * dy) / (dx * dx + dy * dy || 1), 0, 1), o = { x: clamp(p.x + dx * k, e ? e[0] : -1e9, e ? e[1] : 1e9), y: p.y + dy * k - up }, far = Math.hypot(o.x - m.x, o.y - m.y);
+        if (!i) return; const p = x.s.pts[i - 1], dx = q.x - p.x, dy = q.y - p.y, k = clamp(((m.x - p.x) * dx + (m.y - p.y) * dy) / (dx * dx + dy * dy || 1), 0, 1), o = { x: clamp(p.x + dx * k, e ? e[0] : -1e9, e ? e[1] : 1e9), y: p.y + dy * k - up };
+        // the end of the line lies under the Nexus table: the pointer goes to where it comes out (26 Dec 2026: PWH's tag pointed into the table)
+        if (T && dx && o.x > T.x1 - 6 && o.x < T.x2 + 6 && o.y > T.y1 && o.y < T.y2) { const z = [T.x1 - 6, T.x2 + 6].map((v) => (v - p.x) / dx).filter((v) => v >= 0 && v <= 1).sort((v, w) => Math.abs(v - k) - Math.abs(w - k))[0]; if (z == null) return; o.x = p.x + dx * z; o.y = p.y + dy * z - up; }
+        const far = Math.hypot(o.x - m.x, o.y - m.y);
         if (o.x >= P.x1 && o.x <= P.x2 && (!best || far < best.far)) best = { ...o, far };
       });
       return best ? { x1: best.x, x2: best.x, y1: best.y, y2: best.y } : x.by;
