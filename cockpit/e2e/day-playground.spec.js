@@ -580,4 +580,6 @@ test("a line of words stands clear under the lowest candle and its name", async 
   const t = told(app); await opened(page, app); t.say("I read it by eye first."); const words = page.locator(".play-say"); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });
   const gap = () => page.evaluate(() => { const c = ChartView.chart, w = c.chart.timeScale().width(), top = document.getElementById("cvChart").getBoundingClientRect().top; const ys = c.bars.filter((b) => { const x = c.xOf(b.time); return x != null && x >= 0 && x <= w; }).map((b) => top + c.yOfPrice(b.low)); return document.querySelector(".play-say.on").getBoundingClientRect().top - Math.max(...ys); });
   await expect.poll(gap).toBeGreaterThanOrEqual(16);
+  t.say("Over price, untouched: PDH 101.20.\nUnder price, untouched: PDL 98.40. I press play."); await expect(words).toContainText("Under price", { timeout: 4000 }); await expect(words).toHaveClass(/\bon\b/);
+  await expect.poll(gap).toBeGreaterThanOrEqual(16); // two lines too (26 Dec 2026)
 });

@@ -829,7 +829,7 @@ def say(file):
         return
     r["begun"], r["moment"] = now, ahead[-1][0] + step
     G.light(w, [])
-    P.say(day, words(script[-1]) + "\nI press play.")
+    P.say(day, words(script[-1]) + " I press play.")
     for c in ahead:
         P.send_to(day, c[0] + step, tf)
         G.shown({**w, "moment": c[0] + step})

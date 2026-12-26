@@ -473,9 +473,7 @@ def say(file):
     G.light(w, [])
     P.say(
         day,
-        " ".join([words(script[-1]), "I press play."])
-        if script[-1]["session"]
-        else words(script[-1]) + "\nI press play.",
+        words(script[-1]) + " I press play.",
     )
     for c in ahead:
         P.send_to(day, c[0] + step, tf)
