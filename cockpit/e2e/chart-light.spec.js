@@ -356,6 +356,18 @@ test("the candles get their width back when a light far to the left goes out, a 
   expect(Math.abs(end.px / was - 1)).toBeLessThan(0.02); expect(end.last).toBeLessThan(0.8);
 });
 
+test("a level far from the view is told and never lit, so the candles keep their size", async ({ page, app }) => {
+  // 26 Dec 2026, chart 104: equal highs 20 percent over price were lit beside yesterday's low, and every candle lay flat for them
+  const at = await page.evaluate(async () => { const c = ChartView.chart, n = c.bars.length, v = c.bars.slice(-60), lo = Math.min(...v.map((b) => b.low)), hi = Math.max(...v.map((b) => b.high)); await c.camera.to({ from: n - 60, to: n + 20, auto: true }, 0); await new Promise((ok) => setTimeout(ok, 400)); return { from: c.bars[n - 30].time, to: c.bars[n - 1].time, far: hi + (hi - lo) * 1.2, close: hi + (hi - lo) * 0.2 }; });
+  const size = () => page.evaluate(() => { const c = ChartView.chart, b = c.bars.at(-5); return [c.chart.timeScale().options().barSpacing, c.yOfPrice(b.low) - c.yOfPrice(b.high)]; }), line = (p, tag) => ({ on: "path", near: true, tag, points: [{ t: at.from, p }, { t: at.to, p }] }), was = await size(), said = page.locator(".play-say.on");
+  write(app, "light", { on: [line(at.far, "the far one"), { on: "candle", back: 2, tag: "the near one" }], say: "It stands at 9{1.away}." });
+  await expect(said).toHaveText("It stands at 9, out of this view.", { timeout: 6000 }); await page.waitForTimeout(700);
+  expect(await page.evaluate(() => ChartView.chart.light.tags.map((t) => t.text))).toEqual(["the near one"]); const now = await size(); expect(now[0]).toBeCloseTo(was[0], 1); expect(now[1] / was[1], "a little room for the words, no more").toBeGreaterThan(0.8);
+  // alone too, and one that is near is lit as ever
+  write(app, "light", { on: [line(at.far, "the far one")], say: "Alone{1.away}." }); await expect(said).toHaveText("Alone, out of this view.", { timeout: 6000 });
+  write(app, "light", { on: [line(at.close, "the close one")], say: "Close{1.away}." }); await expect(said).toHaveText("Close.", { timeout: 6000 }); await page.waitForFunction(() => ChartView.chart.light.tags.some((t) => t.text === "the close one"));
+});
+
 test("no pointer runs through another tag, however close two levels are", async ({ page }) => {
   // 26 Dec 2026, the critic: "Closed over P4HH and New York AM high after all" sent one pointer through the other's words
   const bad = await page.evaluate(async () => {

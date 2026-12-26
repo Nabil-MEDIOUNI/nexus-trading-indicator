@@ -413,6 +413,16 @@
       // moved sideways the scale fits itself to other candles: what stood clear of the words may lie under them now (24 Dec 2026)
       if (goal.to != null && !twice) { await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 300); }); /* or without a painted frame, on a screen that rests */ if (live()) await reach(list, clear, live, true); }
     }
+    // a thing asked for with `near` that lies far from the view: the way to it would press the candles to less than about half of their height,
+    // or push them aside. It is told, never lit (the trader, 23 Dec 2026: a far zone waits out of sight until price comes nearer. 26 Dec 2026:
+    // equal highs 20 percent over price pressed every candle of chart 104 flat)
+    function away(f) {
+      const s = shape(f), b = s && wrap(s), v = waits() || c.chart.timeScale().getVisibleLogicalRange(); if (!b || !v || !c.bars.length) return false;
+      const l0 = first(), seen = c.bars.slice(Math.max(0, Math.ceil(v.from - l0)), Math.max(0, Math.floor(v.to - l0)) + 1); if (!seen.length) return false;
+      const top = c.yOfPrice(Math.max(...seen.map((x) => x.high))), foot = c.yOfPrice(Math.min(...seen.map((x) => x.low)));
+      return b.x2 < -0.15 * pane().x2 || Math.max(foot, b.y2) - Math.min(top, b.y1) > (foot - top) * 1.7;
+    }
+    const look = (g) => { const f = find(c, g, view()); if (g.near && !f.missing) f.facts = { ...f.facts, away: away(f) ? ", out of this view" : "" }; return f; };
     // the Nexus table comes a moment after the candles, and shows the rows of the moment before until then (25 Dec 2026: the light read the swing
     // of the candle before). False: it did not come
     async function tableHere(live) {
@@ -438,8 +448,8 @@
       // sets: called when the light sets off, the chart already where it shows it
       async show(step) {
         const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), late = list.some((g) => g.on === "table") && !(await tableHere(() => mine === going)); if (mine !== going) return [];
-        const got = list.map((g) => ({ g, f: late && g.on === "table" ? { missing: "The Nexus table is still on its way." } : find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
-        if (!good.length) { self.off(); return told; }
+        const got = list.map((g) => ({ g, f: late && g.on === "table" ? { missing: "The Nexus table is still on its way." } : look(g) })), good = got.filter((x) => !x.f.missing && !(x.f.facts && x.f.facts.away)), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
+        if (!good.length) { self.off(); if (step && step.sets && !told.some((g) => g.missing)) { step.sets(); const place = newestAt(step.clear); if (place && told.length) told[0].newest = place; } return told; }
         const at = step.clear, e = el.getBoundingClientRect(); await reach(good, at && { x1: at.left - e.left, x2: at.right - e.left, y1: at.top - e.top }, () => mine === going); if (mine !== going) return told;
         // where a thing stands is known once a frame was painted: on a screen that rests nobody can say it lies outside (26 Dec 2026)
         const painted = await new Promise((ok) => { requestAnimationFrame(() => ok(true)); setTimeout(() => ok(false), 1000); }); if (mine !== going) return told;
@@ -460,7 +470,7 @@
         going++; lit = []; stood = null; want = 0; if (done) { const d = done; done = null; d(); } if (cv) wake();
       },
       get back() { return giving; }, // the way back of the view after a light, null once it stands
-      find: (g) => find(c, g, view()),
+      find: look,
       // before words are filled with what the table says
       ready: (list) => (list.some((g) => g.on === "table") ? tableHere(() => true) : Promise.resolve(true)),
     };

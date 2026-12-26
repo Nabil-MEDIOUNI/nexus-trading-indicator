@@ -539,24 +539,29 @@ def open_chart():
 # ---- what he sees
 
 
-def words(read):
-    """What still holds liquidity, a line a side."""
-    out = []
+def words(read, lit=False):
+    """What still holds liquidity, a line a side. lit: they come with the light, which says itself when a level lies out of the view."""
+    out, n = [], 1
     for side in ("over", "under"):
         x = read[side]
-        out.append(f"{side.capitalize()} price, untouched: {named(sorted(x['names']))} {x['p']:.2f}." if x else f"No untouched level {side} price.")  # fmt: skip
+        if not x:
+            out.append(f"No untouched level {side} price.")
+            continue
+        out.append(f"{side.capitalize()} price, untouched: {named(sorted(x['names']))} {x['p']:.2f}{f'{{{n}.away}}' if lit else ''}.")  # fmt: skip
+        n += len(x["names"])
     return "\n".join(out)
 
 
 def light_of(name, p, marks, now):
-    """How the flashlight finds a level: a pair of equal highs by its second turn."""
+    """How the flashlight finds a level: a pair of equal highs by its second turn. near: one far from the view is told, not lit, or the way to
+    it would press every candle flat (chart 104, 26 Dec 2026: equal highs 20 percent over price)."""
     if name[:2] != "EQ":
-        return L.light_of(name)
+        return {**L.light_of(name), "near": True}
     pair = [m for m in marks if m[0] == name and m[5] <= now and p in (m[2], m[4])]
     return (
-        {"on": "equal", "name": name, "t": pair[-1][3]}
+        {"on": "equal", "name": name, "t": pair[-1][3], "near": True}
         if pair
-        else {"on": "price", "p": p}
+        else {"on": "price", "p": p, "near": True}
     )
 
 
@@ -574,7 +579,9 @@ def show(w, read, marks):
     if not on:
         G.tell(w, words(read))
         return []
-    got = T.seen(w, [light_of(n, p, marks, w["moment"]) for n, p in on], words(read))
+    got = T.seen(
+        w, [light_of(n, p, marks, w["moment"]) for n, p in on], words(read, True)
+    )
     return [x for (n, p), told in zip(on, got, strict=True) for x in differs(told, n, p)]  # fmt: skip
 
 

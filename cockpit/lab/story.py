@@ -173,7 +173,7 @@ def tell(one):
     first = reads[0]
     on = [K.light_of(n, first[s]["p"], marks, begun) for s in ("over", "under") if first[s] for n in sorted(first[s]["names"])]  # fmt: skip
     if on:
-        T.seen(w, on, in_full(K.words(first), known))
+        T.seen(w, on, in_full(K.words(first, True), known))
         T.seen(w, on, opening(first))
     G.light(w, [])
     P.say(day, "")
@@ -211,7 +211,7 @@ def tell(one):
     if on:
         whole = [*cs, *ahead[:n]]
         far = {"t": max(begun, w["moment"] - 100 * step)}, {"t": w["moment"] - step}
-        lit = [{"on": "path", "tag": f"{K.named(sorted(first[s]['names']))} {first[s]['p']:.2f}", "points": [{**x, "p": first[s]["p"]} for x in far]} for s in ("over", "under") if first[s]]  # fmt: skip
+        lit = [{"on": "path", "near": True, "tag": f"{K.named(sorted(first[s]['names']))} {first[s]['p']:.2f}", "points": [{**x, "p": first[s]["p"]} for x in far]} for s in ("over", "under") if first[s]]  # fmt: skip
         T.seen(w, lit, answer(first, whole))
     G.light(w, [])
     P.say(day, "")
