@@ -383,6 +383,7 @@
     // the width of the price scale at the right (the alert rows end where it starts)
     self.priceScaleWidth = () => chart.priceScale("right").width();
     self.mainPaneHeight = () => chart.panes()[0].getHeight(); // the price pane, above a lower one such as the RSI
+    self.underPane = () => chart.panes().slice(1).reduce((h, p) => h + p.getHeight() + 1, chart.timeScale().height() + 1); // what stands under it: the time axis, a lower pane
     self.setAlerts = (list) => {
       const l = list || [], sig = l.map((a) => `${a.id}|${a.price}|${a.name || ""}`).join(";");
       if (sig === alertSig) return;

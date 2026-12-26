@@ -575,6 +575,20 @@ test("the previous 4H and daily levels are the day's own on every timeframe, thr
   for (const tf of ["15m", "1h", "4h"]) { await page.locator(`#cvTfs [data-tf="${tf}"]`).click(); await check(tf); }
 });
 
+test("the words' room is right when they come while the window grows", async ({ page, app }) => {
+  // 26 Dec 2026, liquidity chart 48: the box had its new height, the chart in it still the old one. The room came out 55 px short and stayed so
+  await page.addInitScript(() => { const Real = window.ResizeObserver; window.__late = 0; window.ResizeObserver = class extends Real { constructor(f) { super((...a) => (window.__late ? setTimeout(() => f(...a), window.__late) : f(...a))); } }; });
+  await page.setViewportSize({ width: 1280, height: 520 });
+  const t = told(app); await opened(page, app); await page.evaluate(() => { window.__late = 2500; });
+  await page.setViewportSize({ width: 1280, height: 575 });
+  expect(await page.evaluate(() => document.getElementById("cvChart").clientHeight - ChartView.chart.mainPaneHeight()), "the chart is still the old one").toBeGreaterThan(70);
+  t.say("Over price, untouched: PDH 101.20.\nUnder price, untouched: PDL 98.40. I press play."); const words = page.locator(".play-say"); await expect(words).toHaveClass(/\bon\b/, { timeout: 2000 });
+  expect(await page.evaluate(() => document.getElementById("cvChart").clientHeight - ChartView.chart.mainPaneHeight()), "and still when the words came").toBeGreaterThan(70);
+  await expect.poll(() => page.evaluate(() => document.getElementById("cvChart").clientHeight - ChartView.chart.mainPaneHeight()), { timeout: 6000 }).toBeLessThan(40); await page.waitForTimeout(300);
+  const gap = await page.evaluate(() => { const c = ChartView.chart, w = c.chart.timeScale().width(), top = document.getElementById("cvChart").getBoundingClientRect().top; const ys = c.bars.filter((b) => { const x = c.xOf(b.time); return x != null && x >= 0 && x <= w; }).map((b) => top + c.yOfPrice(b.low)); return document.querySelector(".play-say.on").getBoundingClientRect().top - Math.max(...ys); });
+  expect(gap).toBeGreaterThanOrEqual(36);
+});
+
 test("steps made while the day is still loading stay: the replay never goes back to 01:00 by itself", async ({ page }) => {
   await page.route(/\/api\/playground\/candles\?.*tf=(1h|4h|1d|15m)/, async (route) => { await new Promise((ok) => setTimeout(ok, 600)); return route.fallback(); }); // the higher timeframes come late
   await page.addInitScript(() => { const go = setInterval(() => { try { if (ChartView.chart && ChartView.chart.replay.on) { clearInterval(go); for (let i = 0; i < 12; i++) ChartView.chart.replay.step(1); window.__at = ChartView.chart.moment(); } } catch (e) { /* not there yet */ } }, 1); });

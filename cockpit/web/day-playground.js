@@ -111,7 +111,9 @@
     if (!text) { unsay(); return; }
     if (!words) { words = document.createElement("div"); words.className = "play-say"; words.setAttribute("role", "status"); $("cvChart").appendChild(words); }
     // the chart keeps two lines of words free under its candles from now on: their foot and their height, measured (26 Dec 2026: the second line lay on the lowest candles)
-    if (ChartView.chart) ChartView.chart.clearFoot(ChartView.chart.mainPaneHeight() - (placeOf("A\nA").top - $("cvChart").getBoundingClientRect().top));
+    // from the box's foot up, less what the chart has under its candles: a window that just grew has a chart of the old height for a moment, and
+    // the room came out 55 px short and stayed so (26 Dec 2026, liquidity chart 48)
+    if (ChartView.chart) ChartView.chart.clearFoot($("cvChart").getBoundingClientRect().bottom - placeOf("A\nA").top - ChartView.chart.underPane());
     if (words.classList.contains("on") && words.textContent === say(text)) return;
     const was = words.classList.contains("on"); words.classList.remove("on"); clearTimeout(wordsTimer);
     wordsTimer = setTimeout(() => { words.textContent = say(text); words.classList.add("on"); }, was && !calm.matches ? 180 : 20);
