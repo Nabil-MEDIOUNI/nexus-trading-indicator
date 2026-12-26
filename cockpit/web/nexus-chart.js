@@ -147,8 +147,9 @@
         let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
         const taken = this.owner.taken ? this.owner.taken() : []; // what the positions and the selected candles cover (draw-tools.js)
         const levels = this.levelLines = this.items.filter((l) => l.level).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
-        // the dotted high and low of a session are levels too: a word keeps off them where it can (26 Dec 2026: a ChoCH lay across the PM high)
-        const dotted = this.items.filter((l) => l.session).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null), through = (a, t, w, h) => dotted.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
+        // the dotted high and low of a session are levels too: a word keeps off them where it can (26 Dec 2026: a ChoCH lay across the PM high), and so are the edges of its box while it runs (a BOS stood on one)
+        const dotted = this.items.flatMap((l) => (l.session ? [[l, l.p1]] : l.type === "box" && l.dash === "dotted" ? [[l, l.top], [l, l.bottom]] : [])).map(([l, p]) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(p) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null),
+          sides = this.items.filter((l) => l.type === "box" && l.dash === "dotted").flatMap((l) => [l.t1, l.t2].map((q) => ({ x: this.xFor(l, q), y1: this.y(l.top), y2: this.y(l.bottom) }))).filter((l) => l.x != null && l.y1 != null && l.y2 != null), split = (a, t, w, h) => sides.some((l) => l.x > a && l.x < a + w && l.y1 < t + h && l.y2 > t), through = (a, t, w, h) => dotted.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
         this.kept = this.keep || new Map(); this.keep = new Map(); // where each break's word stood beside its line, one drawing ago
         let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
         let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
@@ -216,7 +217,7 @@
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0);
+                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0) + (split(a, t, w, h) ? 24 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let dx = 0; dx <= 60; dx += 3) {
@@ -230,7 +231,7 @@
               if (best && was) {
                 const now = best, a = end + was.dx, t = y + was.dy, up = t + h <= y ? true : t >= y ? false : null; best = null;
                 take(a, t, up, (up == null ? 6 : Math.max(0, t - y - 3, y - 3 - t - h)) + Math.max(0, start - a - w) + (up != null && up !== !!it.above ? 4 : 0));
-                if (!best || best.d > now.d + 20 || tight(a, t) || crossed(a, t) || through(a, t, w, h) || (up != null && beyond(a, t, up))) best = now;
+                if (!best || best.d > now.d + 20 || tight(a, t) || crossed(a, t) || through(a, t, w, h) || split(a, t, w, h) || (up != null && beyond(a, t, up))) best = now;
               }
               if (best) { left = best.a; top = best.t; this.keep.set(key, { dx: left - end, dy: top - y }); }
             } else if (crossed(left, top) || named(left, top)) {
