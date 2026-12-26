@@ -167,3 +167,19 @@ and proves nothing: both candles share one last close. And at any other close th
   1m in 70 to 72 (the critic, at the highest or lowest of ten candles, not at his levels). So "swept" up here is often "past, then back" down there.
 
 How it could fool us: the last low CHoCH may be older than the leg and about something else. The words say only how long before it came.
+
+## What was never asked (26 December 2026, the critic's sixth round, written before its code)
+
+The report: [critic/2026-12-26-liquidity-exam.md](critic/2026-12-26-liquidity-exam.md). Rules and scripts are right, the questions had holes.
+
+1. **Sweep or run.** A close back after one to four candles past is "late": still a sweep. After more than four it is "back": price had stood
+   there, a run and no sweep. It fails when the candles past are not counted. Look-alikes: four and five candles, a level closed past twice.
+2. **One timeframe up.** 5m asks 15m, 15m asks 1H, 1H asks 4H, 4H asks the day. At the close of each bigger candle, for every level first taken
+   inside it: "past" or "back" (exactly on it is back). Look-alikes: swept here and past there, past here and back there, a level taken in the small
+   candle that also closes the bigger one, a bigger candle that began before the chart did. The script reads the kept bigger candle, the judge
+   the last raw minute of it. On charts 25 to 57 they agree at every stop.
+3. **Each timeframe for itself.** Yesterday's level on 5m and 15m, London's level on 5m, equal highs or lows on 1H, a V up on 5m and on the
+   daily, and two small charts in a week when only one clock has changed. The dealer looks for them, the reader is never told.
+4. **Tested, not taken in:** "the trend decides sweep or run" (ETM FX, Fortune Talks). Against the 4H swing 27 and 27 of 100 stayed past on 15m. No rule.
+5. **Which timeframe holds more** stays a theory: teachers disagree. Yesterday's level stayed past more often than the last 4H's (15m 32 and 25
+   of 100). More power means a bigger move, not a surer turn.

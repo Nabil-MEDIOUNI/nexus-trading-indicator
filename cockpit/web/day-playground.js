@@ -94,6 +94,7 @@
   const calm = root.matchMedia("(prefers-reduced-motion: reduce)"), pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
   let hand = 0; // when he last touched the page: from then on it is his, and nothing of Claude's moves his view
   for (const type of ["pointerdown", "wheel", "keydown"]) document.addEventListener(type, (e) => { if (e.isTrusted) hand = performance.now(); }, { capture: true, passive: true });
+  const BACK = 400, MS = { "1m": 6e4, "5m": 3e5, "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5, "1w": 6048e5, "1M": 2592e6 }; // candles back it may go without opening again
   const SOON = 3000; // candles: further on than that the page goes there at once
   // the time a play takes: a candle about 0.3 seconds, a day of 15m about 7, days of a trade 10 at the most
   const timeOf = (n) => (n <= 12 ? Math.max(1, n) * 300 : Math.min(10000, 3600 + (n - 12) * 40));
@@ -139,7 +140,10 @@
 
   async function follow(go, list) {
     followed = go.at;
-    if (go.id !== ID) { try { sessionStorage.setItem(GO, `${go.id} ${go.at}`); } catch (e) { /* the page's own view */ } box.leave(); location.assign(go.href.replace("/5m?", `/${go.tf || "5m"}?`).replace(/&t=-?\d+/, `&t=${Math.round((go.moment - parseInt((/[?&]d=([0-9a-z]+)/.exec(go.href) || [])[1] || "", 36) * 60000) / 60000)}`)); return; }
+    // far back on the same day too: the chart holds the candles before where it stands, so it opens again there with its whole history (the
+    // critic, 26 Dec 2026: 20 days back on 5m the chart stood on candles of after the moment). Once for each ask
+    const was = typeof ChartView !== "undefined" && ChartView.chart ? ChartView.chart.moment() : 0, far = go.at !== opened + 1 && was - go.moment > BACK * MS[go.tf || ChartView.view.tf];
+    if (go.id !== ID || far) { try { sessionStorage.setItem(GO, `${go.id} ${go.at}`); } catch (e) { /* the page's own view */ } box.leave(); location.assign(go.href.replace("/5m?", `/${go.tf || "5m"}?`).replace(/&t=-?\d+/, `&t=${Math.round((go.moment - parseInt((/[?&]d=([0-9a-z]+)/.exec(go.href) || [])[1] || "", 36) * 60000) / 60000)}`)); return; }
     if (ChartView.chart.light) ChartView.chart.light.off(); // the light goes out before the chart moves on
     const c = ChartView.chart, t0 = performance.now(), his = () => hand > t0, quick = calm.matches || document.hidden;
     const tf = go.tf && ChartView.view.tf !== go.tf && $("cvTfs").querySelector(`[data-tf="${go.tf}"]`), here = `${ChartView.view.coin}|${go.tf || ChartView.view.tf}`;

@@ -3,13 +3,17 @@
   python cockpit/lab/taken.py open       the next chart: its closed candles in numbers, with the average candle, and Nexus's equal highs and lows
   python cockpit/lab/taken.py in "DD HH:MM"  the candles inside that candle, one timeframe down, up to the moment
   python cockpit/lab/taken.py say FILE   what the reader says there: written down, judged, shown, then the chart plays on
+  python cockpit/lab/taken.py fault N WORDS  a fault of a drawing the eye found on chart N, kept beside it
   python cockpit/lab/taken.py score      the charts so far, and the situations seen
 
 FILE holds {"over": [PRICE, NAMES] or null, "under": [PRICE, NAMES] or null, "did": [[CANDLE, NAME, HOW], ...], "open": [[NAME, PRICE], ...],
-"turns": [[CANDLE, WAY, LINE, POINT, NAMES], ...], "vees": [[CANDLE, SIDE, WORD, LINE], ...], "last": the newest candle read}. CANDLE is its open, "DD HH:MM" UTC.
+"turns": [[CANDLE, WAY, LINE, POINT, NAMES], ...], "vees": [[CANDLE, SIDE, WORD, LINE], ...], "bigger": [[CANDLE, NAME, WORD], ...], "last": the newest candle read}. CANDLE is its open, "DD HH:MM" UTC.
 over, under: the nearest level that still STANDS on each side, with every name at that price. A level is met once: the first candle that
 reaches it uses it up, whatever the chart goes on drawing. did: what each candle since the last stop did to any level that stood, in any
-order: touched (to the tick), swept (past it, closed back), past (closed past it), late (closed back over one that was past before).
+order: touched (to the tick), swept (past it, closed back), past (closed past it), late (closed back over one that was past for four candles at most: still a sweep) or back (closed back after more
+than four: price had stood there, a run and no sweep).
+bigger: each candle of the next timeframe up that closed since the last stop and first took a level inside it: "past" when it closed past the
+level, "back" when it did not. CANDLE is its open. The daily asks none.
 open: the levels price is past at this moment, closed past and not come back, while they are watched (a period's until it is replaced
 once more, a session's until Berlin's midnight). turns: each CHoCH of the stretch: up or down, the line it closed past, the point the
 turn started from and the levels swept on the way to that point. vees: each wick, one or two candles that took a level and closed back,
@@ -21,6 +25,7 @@ the end of the next candle) or "failed" (price past the point first), all three 
 The script answers every close from the candles up to it, the judge from the raw minutes (sweeps-check.js, turns-check.js,
 vees-check.js)."""
 
+import calendar
 import json
 import os
 import sys
@@ -47,6 +52,7 @@ AHEAD, SPREAD = 60, {"5m": 300, "15m": 200, "1h": 110, "4h": 60, "1d": 40}
 BACK = {"5m": 7, "15m": 21, "1h": 84, "4h": 340, "1d": 400}
 HOLD = 4  # candles price may stand past a level and the way back is still a sweep. Teachers say one to four, the exact number is ours
 KIND = {"P4": "a 4H level", "PD": "a day's level", "PW": "a week's level", "EQ": "equal highs or lows"}  # fmt: skip
+CLOCK = "a small chart in a week with one clock changed"
 NEED = {
     **{f"{how} {side}": n for how, n in (("swept", 5), ("past", 5), ("late", 3), ("touched", 1)) for side in ("over", "under")},
     "one candle at two prices of a side": 3,
@@ -65,6 +71,18 @@ NEED = {
     "a wick of two candles": 2,
     "a CHoCH after a level swept": 5,
     "a CHoCH with no level": 5,
+    # each timeframe on its own: yesterday's level was taken 16 times on 4H and never on 5m, and the count was full (the critic, 26 Dec 2026)
+    "back over": 2,
+    "back under": 2,
+    "the bigger candle closed past": 5,
+    "the bigger candle came back": 5,
+    "a day's level taken, 5m": 3,
+    "a day's level taken, 15m": 3,
+    "equal highs or lows taken, 1h": 2,
+    "London's level taken, 5m": 2,
+    "a wick, a V up, 5m": 3,
+    "a wick, a V up, 1d": 1,
+    CLOCK: 2,
 }  # fmt: skip
 LOW = {
     "5m": "1m",
@@ -75,6 +93,7 @@ LOW = {
 }  # lab/vees.js LOWER
 # where a turn comes first (lab/first.js)
 DOWN = {"5m": "1m", "15m": "5m", "1h": "15m", "4h": "1h", "1d": "4h"}
+UP = {"5m": "15m", "15m": "1h", "1h": "4h", "4h": "1d"}  # the next timeframe up
 OPEN = ("waiting", "no turn", "failed")
 
 
@@ -103,14 +122,50 @@ def ask(day, tf, moments):
     """Script and judge at each close, and the pairs Nexus marked."""
     start, w = begins(tf, moments[0]), {"id": day, "moment": moments[-1]}
     many = (moments[-1] - start) // MIN
-    bars = {k: [c[:5] for c in G.bars_at(w, k, many // G.TF_MIN[k] + 2) if c[0] >= start] for k in dict.fromkeys((tf, "4h", "1d", "1w"))}  # fmt: skip
+    bars = {k: [c[:5] for c in G.bars_at(w, k, many // G.TF_MIN[k] + 2) if c[0] >= start] for k in dict.fromkeys((tf, "4h", "1d", "1w", *([UP[tf]] if tf in UP else [])))}  # fmt: skip
     minutes = T.minutes(day, start, moments[-1])
     raw = squeeze(minutes, tf)
     for low in {LOW[tf], DOWN[tf]} - set(bars):
         small = minutes if low == "1m" else T.minutes(day, start, moments[-1], low)
         bars[low] = [c[:5] for c in small]
     got = json.loads(G.ask_node({"tf": tf, "moments": moments, "bars": bars, "minutes": raw}, os.path.join("..", "lab", "sweeps-ask.js")))  # fmt: skip
+    if tf in UP:
+        size = G.TF_MIN[UP[tf]] * MIN
+        kept, seen = {c[0]: c[4] for c in bars[UP[tf]]}, {}
+        for t, *_, x in raw:  # the judge's own candle: the last close of its minutes
+            seen[t - t % size] = x
+        for reads, closes in ((got["script"], kept), (got["judge"], seen)):
+            bigger(reads, moments, G.TF_MIN[tf] * MIN, size, closes)
     return got["script"], got["judge"], got["marks"]
+
+
+def bigger(reads, moments, step, size, closes):
+    """Beside each reading the candles of the next timeframe up that closed since the one before, with the levels first taken inside them:
+    [its open, name, past or back, what the small candle did, price]. What the first reading took is of before."""
+    open_ = {}
+    for k, (r, m) in enumerate(zip(reads, moments, strict=True)):
+        r["bigger"] = []
+        if k:
+            a = (m - step) // size * size
+            open_.setdefault(a, []).extend(
+                x for x in r["did"] if x[1] in ("swept", "past")
+            )
+        for a in sorted(a for a in open_ if a + size <= m):
+            for n, how, p in open_.pop(a):
+                s = 1 if side_of(n) == "over" else -1
+                r["bigger"].append(
+                    [a, n, "past" if (closes[a] - p) * s > 0 else "back", how, p]
+                )
+
+
+def hows(r):
+    """What a candle did to each level. Back after more than HOLD candles past is no sweep, and it has its own word: "late" was right after 2
+    candles and after 27 (the critic, 26 Dec 2026)."""
+    ago = iter(r.get("ago", []))
+    return [
+        (n, "back" if how == "late" and next(ago, 1) > HOLD else how, p)
+        for n, how, p in r["did"]
+    ]
 
 
 def word_of(v):
@@ -139,7 +194,7 @@ def want(reads, cs):
         "did": [
             [R.stamp(c[0]), n, how]
             for r, c in zip(reads[1:], cs, strict=True)
-            for n, how, _ in r["did"]
+            for n, how, _ in hows(r)
         ],  # fmt: skip
         "open": now["open"],
         "turns": [
@@ -162,6 +217,9 @@ def want(reads, cs):
             ]
             for v in wicks(reads)
         ],  # fmt: skip
+        "bigger": [
+            [R.stamp(x[0]), *x[1:3]] for r in reads[1:] for x in r.get("bigger", [])
+        ],
     }
 
 
@@ -175,6 +233,10 @@ def judge(truth, said, room):
             out.append(k)
     if sorted(low(x) for x in truth["did"]) != sorted(low(x) for x in said["did"]):
         out.append("did")
+    if sorted(low(x) for x in truth["bigger"]) != sorted(
+        low(x) for x in said["bigger"]
+    ):
+        out.append("bigger")
     a, b = (sorted(([*L.plain([n]), p] for n, p in x["open"])) for x in (truth, said))
     if [x[0] for x in a] != [x[0] for x in b] or any(off(x[1], y[1]) for x, y in zip(a, b, strict=True)):  # fmt: skip
         out.append("open")
@@ -187,6 +249,48 @@ def judge(truth, said, room):
     return out
 
 
+LONDON, EQUAL = "London's level taken", "equal highs or lows taken"
+
+
+def with_tf(held, tf):
+    """What was held, and each of it with its timeframe."""
+    return [*held, *(f"{k}, {tf}" for k in held)]
+
+
+def counted(got):
+    """How often each thing was held, on all timeframes and on each. A chart of before the words London and equal highs has them in its truth."""
+    out = {}
+    for x in got:
+        for s in x["stops"]:
+            held = list(s.get("happened") or [])
+            if LONDON not in held and EQUAL not in held:
+                for _, n, how in (s.get("truth") or {}).get("did", []):
+                    if how in ("swept", "past", "touched"):
+                        held += (
+                            [LONDON]
+                            if n.startswith("London")
+                            else [EQUAL]
+                            if n[:2] == "EQ"
+                            else []
+                        )
+            for k in with_tf(held, x["tf"]):
+                out[k] = out.get(k, 0) + 1
+        if x["tf"] in ("5m", "15m") and clock_week(x["moment"]):
+            out[CLOCK] = out.get(CLOCK, 0) + 1
+    return out
+
+
+def clock_week(t):
+    """Whether only one of New York and Berlin has its summer clock: the kill zones then stand an hour off for him."""
+    d = time.gmtime(t / 1000)
+    days = lambda m: range(1, calendar.monthrange(d.tm_year, m)[1] + 1)  # noqa: E731
+    sunday = lambda m, nth: [k for k in days(m) if calendar.weekday(d.tm_year, m, k) == 6][nth]  # noqa: E731  # fmt: skip
+    day = (d.tm_mon, d.tm_mday)
+    return ((3, sunday(3, 1)) <= day < (11, sunday(11, 0))) != (
+        (3, sunday(3, -1)) <= day < (10, sunday(10, -1))
+    )
+
+
 def kind(name):
     return KIND.get(name[:2], "a session's level")
 
@@ -196,14 +300,17 @@ def happened(reads, cs):
     out = []
     for before, r, c in zip(reads, reads[1:], cs, strict=False):
         prices = {}
-        for n, how, p in r["did"]:
+        for n, how, p in hows(r):
             side = side_of(n)
             out.append(f"{how} {side}")
-            if how != "late":
+            if how not in ("late", "back"):
                 out.append(f"{n if n[:2] == 'EQ' else kind(n)} taken")
+                out += [LONDON] if n.startswith("London") else []
+                out += [EQUAL] if n[:2] == "EQ" else []
                 prices.setdefault(side, set()).add(p)
         out += ["one candle at two prices of a side" for x in prices.values() if len(x) > 1]  # fmt: skip
         out += ["a used level met again, no news" for p, side in before.get("spent", []) if (c[1] <= p < c[2] if side == "over" else c[1] >= p > c[3])][:1]  # fmt: skip
+        out += ["the bigger candle " + ("closed past" if x[2] == "past" else "came back") for x in r.get("bigger", [])]  # fmt: skip
         if t := r["turn"]:
             out.append("a CHoCH with no level" if t["v"] == "no level" else "a CHoCH after a level swept")  # fmt: skip
     for v in wicks(reads):
@@ -233,6 +340,12 @@ def spend(reads, drawn=()):
 
 def can(what, tf):
     """Whether it can happen on this timeframe at all."""
+    if what == CLOCK:
+        return G.TF_MIN[tf] < 60
+    if (at := what.rpartition(", "))[2] in TFS:
+        return at[2] == tf
+    if what.startswith("the bigger candle"):
+        return tf in UP
     if what == "a session's level taken":
         return G.TF_MIN[tf] < 60
     if what == "a 4H level taken":
@@ -362,7 +475,13 @@ def pick(day, tf, first, seen):
     reads, turns = spend(ask(day, tf, ms)[1]), L.edges(tf, ms)
     ok = [i for i in range(len(ms) - AHEAD) if not turns[i]]
     lack = {k for k, n in NEED.items() if seen.get(k, 0) < n}
-    return D.pick([ms[i] for i in ok], [played(cs, reads, i, turns) for i in ok], lack)  # fmt: skip
+    held = [with_tf(played(cs, reads, i, turns), tf) for i in ok]
+    own = {
+        k for k in lack if k.endswith(f", {tf}")
+    }  # what this timeframe alone can give comes first
+    return D.pick(
+        [ms[i] for i in ok], held, own if any(own & set(h) for h in held) else lack
+    )
 
 
 def open_chart():
@@ -371,8 +490,10 @@ def open_chart():
     if r and not r.get("end"):
         print("The chart is still being played.")
     else:
-        lack = {k for k, n in NEED.items() if D.counted(got).get(k, 0) < n}
+        seen = counted(got)
+        lack = {k for k, n in NEED.items() if seen.get(k, 0) < n}
         cycle = D.thin(got, TFS) if len(got) > 10 else []
+        cycle = cycle or [x for x in CYCLE if any(k == CLOCK and can(k, x) or k.endswith(f", {x}") for k in lack)]  # fmt: skip
         cycle = cycle or [x for x in CYCLE if any(can(k, x) for k in lack)] or CYCLE
         tf, same = D.next_tf(got, cycle)
         midnight, had = lambda d: B.start(B.one(d)), {x["id"] for x in done()}  # noqa: E731
@@ -383,10 +504,17 @@ def open_chart():
             dealt[got["id"]] = bool(got.get("again"))
             return got["id"]
 
-        day = r["id"] if r and same else D.rare_day([midnight(d) for d in {x["id"] for x in got}], deal, midnight, spare=P.unopened(had))  # fmt: skip
+        spare = P.unopened(had)
+        if (
+            CLOCK in lack
+            and can(CLOCK, tf)
+            and (odd := [d for d in spare if clock_week(midnight(d))])
+        ):
+            spare = odd
+        day = r["id"] if r and same else D.rare_day([midnight(d) for d in {x["id"] for x in got}], deal, midnight, spare=spare)  # fmt: skip
         again = r.get("again", False) if r and same else dealt.get(day, False)
         first = r["moment"] if r and same else B.start(B.one(day)) + 60 * MIN
-        r = {"id": day, "tf": tf, "moment": pick(day, tf, first, D.counted(got)), "stops": [], "again": again}  # fmt: skip
+        r = {"id": day, "tf": tf, "moment": pick(day, tf, first, seen), "stops": [], "again": again}  # fmt: skip
     T.kept(CHART, r)
     w = {"id": r["id"], "moment": r["moment"], "start": B.start(B.one(r["id"]))}
     P.save_skill(r["id"], [])
@@ -484,7 +612,14 @@ def candle_lines(c, r, tf):
     """Every word one candle earns, the close last: a candle that swept one level and closed past the next did both (the critic, 26 Dec 2026)."""
     ago, out = iter(r.get("ago", [])), []
     did = [(x, next(ago, 1) if x[1] == "late" else 0) for x in r["did"]]
-    all_ = [*r["did"], *r.get("undone", [])]
+    # a level of the same name that still stands is another one too: "Back under PWH" while PWH stood untouched (the critic, 26 Dec 2026)
+    stands = [[n, "", x["p"]] for x in (r["over"], r["under"]) if x for n in x["names"]]
+    all_ = [
+        *r["did"],
+        *r.get("undone", []),
+        *stands,
+        *([n, "", p] for n, p in (*r["rest"], *r["open"])),
+    ]
     twice = {x[0] for x in all_ if len({y[2] for y in all_ if y[0] == x[0]}) > 1}
     for side in ("over", "under"):
         mine = [x for x in did if side_of(x[0][0]) == side]
@@ -610,9 +745,11 @@ def wick_words(v, lit=True):
     name = f"{'CHoCH' if v['kind'] == 'choch' else 'BOS'} {back}"
     if v["word"] == "V":
         shape = f"{'an upside down' if up else 'a'} V"
+        # "The sweep did not hold", then a good V with no word of it: the V came first (the critic, 26 Dec 2026)
+        first = ", before the level broke" if v.get("broke_later") else ""
         if v.get("lost"):
             return f"{head} {shape} that did not hold.\n{arms}, then past the {end} again."  # fmt: skip
-        return f"{head} {shape}.\n{arms}{f', with the {name}' if lit else ''}."
+        return f"{head} {shape}{first}.\n{arms}{f', with the {name}' if lit else ''}."
     why = {"U": f"price rested at the {end}", "slow back": "too slow", "slow in": "it went there slowly", "wide": "wide and flat"}[v["word"]]  # fmt: skip
     return f"{head} {f'a {name}' if lit else f'it turned {back}'}, but no V.\n{arms}: {why}."  # fmt: skip
 
@@ -669,12 +806,20 @@ def inside(w, v):
     """One wick, read on the lower timeframe the chart stands on."""
     step, small, bad = G.TF_MIN[v["low"]] * MIN, v["low"], []
     point = {"on": "candle", "t": v["at"], "part": part(v)}
+    # the level it took, which Nexus often does not draw down here (the critic, 26 Dec 2026: "Under PWL, on 1H: a V", and no PWL to see)
+    at = {}
+    for n, p in v.get("took", []):
+        at.setdefault(p, []).append(n)
+    end = max(v.get("done", v["at"]), v["at"] + 6 * step) - step
+    level = [{"on": "path", "tag": f"{named(who)} {p:.2f}", "points": [{"t": min(v.get("start", v["from"]), v["at"] - 6 * step), "p": p}, {"t": min(end, w["moment"] - step), "p": p}]} for p, who in at.items()]  # fmt: skip
     if "done" not in v:
-        T.seen(w, [point], wick_words(v))
+        T.seen(w, [point, *level], wick_words(v))
     else:
         end = v["broke"] - step
         on = {"on": "path", "tag": "", "points": [{"t": v["start"], "p": v["height"]}, {"t": v["at"], "p": v["point"]}, {"t": v["done"] - step, "p": v["height"]}]}  # fmt: skip
-        told = broken(w, end, [on], [on], wick_words(v), wick_words(v, False))
+        told = broken(
+            w, end, [on, *level], [on, *level], wick_words(v), wick_words(v, False)
+        )
         name, way = "CHoCH" if v["kind"] == "choch" else "BOS", "down" if v["side"] == "over" else "up"  # fmt: skip
         if told and (told.get("word") != name or told.get("dir") != way or abs(told.get("price", 1e9) - v["line"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')} on {small}, it was {name} {way} {v['line']}")  # fmt: skip
@@ -749,16 +894,95 @@ def tell(w, tf, reads, cs, off, before=()):
         told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t, True, now, gone), turn_words(t, False, now, gone))  # fmt: skip
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
-    bad += below(w, tf, [since_told(v, cs) for v in wicks(reads)[-3:]], turns)
+    for on, line in upstairs(tf, reads, cs):
+        T.seen(w, on, line)
+    vees = [since_told(v, cs) for v in wicks(reads)[-3:]]
+    bad += below(w, tf, [{**v, "broke_later": any(tuple(x) in gone for x in v.get("took", []))} for v in vees], turns)  # fmt: skip
     if off:
         G.tell(w, off)
     return bad
 
 
-MISS = dict(did="what a candle did to a level", open="a level price is still past", turns="the turn", vees="the V inside a wick")  # fmt: skip
+def upstairs(tf, reads, cs):
+    """The newest candle one timeframe up that says another word of a level than the small one did: swept here and closed past there, or past
+    here and only a wick there (the trader, 236: how the timeframes lean on each other)."""
+    rows = [
+        x
+        for r in reads[1:]
+        for x in r.get("bigger", [])
+        if (x[2] == "past") != (x[3] == "past")
+    ]
+    if not rows:
+        return []
+    size, name = G.TF_MIN[UP[tf]] * MIN, tf_name(UP[tf])
+    rows = [
+        x
+        for x in rows
+        if x[0] == rows[-1][0]
+        and x[2] == rows[-1][2]
+        and side_of(x[1]) == side_of(rows[-1][1])
+    ]
+    a, last = rows[0][0], [c for c in cs if c[0] < rows[0][0] + size][-1]
+    way = side_of(rows[0][1])
+    who = named(with_price([[x[1], "", x[4]] for x in rows], ()))
+    line = f"The {name} candle closed {way} {who}.\nPast it up there, not only a wick." if rows[0][2] == "past" else f"The {name} candle went {way} {who} and closed back.\nUp there it is only a wick."  # fmt: skip
+    at = {}
+    for x in rows:
+        at.setdefault(x[4], []).append(x[1])
+    on = [{"on": "path", "tag": f"{named(n)} {p:.2f}", "points": [{"t": min(a, last[0] - G.TF_MIN[tf] * MIN), "p": p}, {"t": last[0], "p": p}]} for p, n in list(at.items())[:3]]  # fmt: skip
+    return [([{"on": "candle", "t": last[0], "part": "close"}, *on], line)]
+
+
+MISS = dict(bigger="what the bigger candle said", did="what a candle did to a level", open="a level price is still past", turns="the turn", vees="the V inside a wick")  # fmt: skip
+
+
+def alone():
+    """One show at a time: a second answer given while the first one still played was dropped (the critic, 26 Dec 2026). The lock goes with the
+    process that holds it."""
+    global LOCK
+    LOCK = open(T.path("taken.lock"), "a+", encoding="utf-8")  # noqa: SIM115  held until the process ends
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            LOCK.seek(0)
+            msvcrt.locking(LOCK.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(LOCK, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        raise SystemExit("A show still runs. Answer when it has ended.") from None
+
+
+def moments_of(day, tf, r):
+    """The closes both readings are asked for: from the stop before on, and in front of it the small candles of the bigger one still open there."""
+    now, step = r["moment"], G.TF_MIN[tf] * MIN
+    begun = r.get("begun", now)
+    if not r["stops"]:
+        return [begun], 0
+    cs, front = R.rows(day, tf, begun, now), []
+    if tf in UP:
+        first, open_ = r["stops"][0]["moment"], begun - begun % (G.TF_MIN[UP[tf]] * MIN)
+        ms = [c[0] + step for c in R.rows(day, tf, open_ - 40 * step, begun)]
+        old = [m for m in ms if m <= max(first, open_)]
+        front = [
+            m for m in old[-1:] + [m for m in ms if m > max(first, open_)] if m < begun
+        ]
+    return [*front, begun, *(c[0] + step for c in cs)], len(front)
+
+
+def fault(n, words):
+    """A fault of a drawing the eye found, written beside its chart: the page itself measures the newest candle alone."""
+    all_ = done()
+    all_[n - 1]["fault"] = sorted({*(all_[n - 1].get("fault") or []), words})
+    with open(T.path(DONE) + ".new", "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(x) + "\n" for x in all_)
+    os.replace(T.path(DONE) + ".new", T.path(DONE))
 
 
 def say(file):
+    alone()
     r = T.kept(CHART)
     if not r or r.get("end"):
         raise SystemExit("No chart is open: open.")
@@ -771,7 +995,7 @@ def say(file):
             {"id": r["id"], "moment": r["moment"], "start": B.start(B.one(r["id"]))}, r
         )  # the show may have broken off on the lower timeframe
     day, tf, now, step = r["id"], r["tf"], r["moment"], G.TF_MIN[r["tf"]] * MIN
-    lack = [k for k in ("over", "under", "did", "open", "turns", "vees", "last") if k not in said]  # fmt: skip
+    lack = [k for k in ("over", "under", "did", "open", "turns", "vees", "bigger", "last") if k not in said]  # fmt: skip
     if lack:
         raise SystemExit(f"Say it whole first: {', '.join(lack)}.")
     newest = R.rows(day, tf, now - 1000 * step, now)[-1]
@@ -779,7 +1003,9 @@ def say(file):
         raise SystemExit(f"Read up to the newest candle first. The answer ends at {said['last']}.")  # fmt: skip
     begun = r.get("begun", now)
     cs = R.rows(day, tf, begun, now) if r["stops"] else []
-    script, truth, marks = ask(day, tf, [begun, *(c[0] + step for c in cs)])
+    asked, front = moments_of(day, tf, r)
+    script, truth, marks = ask(day, tf, asked)
+    script, truth = script[front:], truth[front:]
     for x in (*script, *truth):  # a wick of before the chart began was never asked
         x["vees"] = [
             v
@@ -855,7 +1081,7 @@ def exam():
 
 
 def score():
-    D.show(exam(), NEED, tfs=TFS)
+    D.show(exam(), NEED, tfs=TFS, seen=counted(exam()))
 
 
 if __name__ == "__main__":
@@ -865,6 +1091,8 @@ if __name__ == "__main__":
         open_chart()
     elif do == "say":
         say(sys.argv[2])
+    elif do == "fault":
+        fault(int(sys.argv[2]), " ".join(sys.argv[3:]))
     elif do == "in":
         within(sys.argv[2])
     elif do == "score":

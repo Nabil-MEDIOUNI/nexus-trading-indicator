@@ -468,12 +468,13 @@ test.describe("the replay played backward (the trader, 2026-12-14: \"same as mov
     for (let k = 0; k < 5; k++) await page.locator("#rpStep").click();
     await expect(page.locator("#rpRestart")).toBeEnabled();
     await page.evaluate(() => ChartView.chart.replay.play(30)); await page.waitForTimeout(300);
-    await page.locator('#cvTfs [data-tf="5m"]').click();
-    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m" && ChartView.chart.replay.on);
+    await page.locator('#cvTfs [data-tf="1h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h" && ChartView.chart.replay.on);
     await page.locator("#rpRestart").click();
     await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(m0);
     expect(await page.evaluate(() => { const s = ChartView.chart.replay.state(); return s.playing || s.backward; })).toBe(false);
     await expect(page.locator("#rpRestart")).toBeDisabled();
+    expect(await page.evaluate(() => ChartView.chart.bars.at(-1).time)).toBeLessThan(m0);
     // the chart as a replay started there draws it
     const back = await page.evaluate(() => JSON.stringify(ChartView.chart.layer.items));
     await page.evaluate((m) => ChartView.chart.replay.startAt(m), m0);
@@ -486,7 +487,19 @@ test.describe("the replay played backward (the trader, 2026-12-14: \"same as mov
     await expect(page.locator("#rpRestart")).toBeDisabled();
     for (let k = 0; k < 3; k++) await page.locator("#rpStep").click();
     await page.locator("#rpRestart").click();
-    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(t1 + 5 * 60000);
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(t1 + 60 * 60000);
+  });
+
+  // the critic, 26 Dec 2026: the clock said the start while the 5m candles began 22 hours after it
+  test("Start over to a moment before the candles the chart holds never shows candles of after it", async ({ page }) => {
+    const m0 = (await open(page, 300)) + M15;
+    for (let k = 0; k < 5; k++) await page.locator("#rpStep").click();
+    await page.evaluate(() => ChartView.chart.replay.play(30)); await page.waitForTimeout(300);
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m" && ChartView.chart.replay.on);
+    await page.locator("#rpRestart").click();
+    await page.waitForFunction((t) => { const c = ChartView.chart, m = c.replay.state().moment; return ChartView.settled && (!c.replay.on || m === t); }, m0);
+    expect(await page.evaluate(() => { const c = ChartView.chart; return c.replay.on && c.bars.at(-1).time >= c.replay.state().moment; })).toBe(false);
   });
 
   test("a timeframe switch keeps the backward play, and its moment", async ({ page }) => {

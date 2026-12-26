@@ -64,6 +64,10 @@ How far a script can be trusted and where he steps in: `references/automation.md
 
 **To train or test reading and drawing, concept by concept, read `references/backbone.md`. It comes before everything else (24 Dec 2026).**
 
+**A critic looks back at the work from time to time (the trader, 235).** `python .claude/hooks/critic.py status` before each chart: due after 12 charts, 6
+commits or 3 hours. Then start the agent `cockpit-critic` with the focus it prints, `done REPORT` when its report is there, and mend its points at once,
+each with a test that fails without it. No concept and no mix is called passed before it agrees.
+
 **To read a day with him, to draw, move or play on it, or to run the blind agent, read `references/reading-days.md` first.**
 It holds the commands, how a day goes, the zone checklist, the lessons so far and what "blind" covers. Never open the
 sealed record of the days or look a day up.

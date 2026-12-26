@@ -892,6 +892,8 @@
         if (rp.start != null && moment < rp.start) moment = rp.start; // never before the replay's first moment (setStart)
         if (rp.limit != null && moment > rp.limit) moment = rp.limit; // never past its edge (setLimit)
         const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf], seq = state.seq, tok = ++rp.tok;
+        // before the candles it holds there is nothing to show: it stood on its first ones, days after the moment (the critic, 26 Dec 2026)
+        if (all.length > 1 && closeOf(all[0].time) > moment) return false;
         // the candle forming at the moment: the one after the last closed one, or a later one when the market was quiet between
         // (22 Dec 2026, the black box: after a stretch with no trade the open candle was missing until it closed)
         let open = closeOf(all[Math.max(1, lastClosed(all, moment))].time);

@@ -67,7 +67,7 @@ def counted(got, key="happened"):
     return out
 
 
-def show(got, need, of=20, tfs=()):
+def show(got, need, of=20, tfs=(), seen=None):
     """The last charts, then what happened live. A stop where nothing happened stands apart: who only repeats the answer before is right there."""
     last = got[-of:]
     print(f"Charts: {len(got)} of {len({x['id'] for x in got})} days. The last {len(last)}: eye {sum(x['eye'] for x in last)}, script {sum(x['script'] for x in last)}, Nexus as said {sum(x['chart'] for x in last)}, drawing faults {sum(bool(x.get('fault')) for x in last)}.")  # fmt: skip
@@ -78,7 +78,7 @@ def show(got, need, of=20, tfs=()):
     stops = [s for x in got for s in x["stops"]]
     live = [s for s in stops if s.get("happened")]
     print(f"Stops: {len(stops)}. Something happened at {len(live)}, read right at {sum(not s['eye_wrong'] for s in live)}. Nothing at {len(stops) - len(live)}, read right at {sum(not s['eye_wrong'] for s in stops if not s.get('happened'))}.")  # fmt: skip
-    seen = counted(got)
+    seen = seen or counted(got)
     lack = [k for k, n in need.items() if seen.get(k, 0) < n]
     for x in tfs:
         n = sum(g["tf"] == x for g in last)

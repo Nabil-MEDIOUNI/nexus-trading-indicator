@@ -1311,7 +1311,7 @@ const ChartView = (function () {
       // the first moment far from the candles the replay holds (the day opened from an address days away): the chart is loaded
       // there again, as when the address opens it (2026-12-21: Start over showed 01:00 on the clock over another week's candles)
       const r = chartObj.replay.range();
-      if (cut != null && r && (origin.t < r.from || origin.t > r.to)) { pendingAt = origin.t; load(true); return; }
+      if (r && (origin.t < r.from || origin.t > r.to)) { pendingAt = origin.t; load(true); return; }
       chartObj.replay.startAt(origin.t);
     });
     // Reviews: the replay back to the trade's entry (the review, the position and the conversation stay)

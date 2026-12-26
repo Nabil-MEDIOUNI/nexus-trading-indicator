@@ -1,7 +1,9 @@
 """The played round of liquidity and the V (lab/taken.py): every part of an answer is judged, and what happened live is counted from the judge."""
 
+import calendar
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -590,6 +592,125 @@ class Numbers(unittest.TestCase):
             got = taken.in_numbers((1, 1, high, 100.0, 101.0), 0.5, was)
             self.assertEqual(got, f"{high:.6g}{mark} 100= 101 ~0.5")
         self.assertEqual(taken.in_numbers(was, 0.5, None), "103.898 100 101 ~0.5")
+
+
+class RoundSix(unittest.TestCase):
+    """The critic, 26 December 2026: a run was never asked apart from a sweep, nothing looked one timeframe up, and a situation was counted once for all."""
+
+    def test_the_level_a_v_took_is_in_the_light_on_the_lower_chart(self):
+        for word in ("V", "waiting"):
+            lit = []
+            with mock.patch.object(taken.T, "seen", lambda w, on, line, lit=lit: lit.extend(on) or [{"word": "CHoCH", "dir": "up", "price": 100.5}]):  # fmt: skip
+                taken.inside({"id": "x", "moment": T0 + 9 * STEP}, {**wick(0, word), "took": [["PDL", 99]]})  # fmt: skip
+            self.assertIn("PDL 99.00", [x.get("tag") for x in lit])
+            for x in lit:
+                for q in x.get("points", []):
+                    self.assertLess(q["t"], T0 + 9 * STEP)
+
+    def test_an_older_level_of_a_name_that_stands_again_is_told_with_its_price(self):
+        r = {
+            **read(did=[("PWH", "late", 169.77)]),
+            "ago": [9],
+            "rest": [["PWH", 198.7]],
+        }
+        self.assertIn("PWH (169.77)", taken.candle_lines(c(0, 183, 161, 168.9), r, "1d")[0][1])  # fmt: skip
+        self.assertNotIn("(", taken.candle_lines(c(0, 183, 161, 168.9), {**r, "rest": []}, "1d")[0][1])  # fmt: skip
+
+    def test_hours_past_a_level_and_a_sweep_are_two_answers(self):
+        r = [read()]
+        for n in (27, 5, 4, 1):
+            r.append({**read(did=[("P4HL", "swept", 97), ("PDL", "late", 99)]), "ago": [n]})  # fmt: skip
+        cs = [c(k, 1, 1, 1) for k in range(4)]
+        got = [x[2] for x in taken.want(r, cs)["did"] if x[1] == "PDL"]
+        self.assertEqual(got, ["back", "back", "late", "late"])
+        held = taken.happened(taken.spend(r), cs)
+        self.assertEqual((held.count("back under"), held.count("late under")), (2, 2))
+        self.assertEqual(held.count("a day's level taken"), 0)  # it was taken before
+
+    def test_the_bigger_candle_is_asked_at_its_close_for_every_level_first_taken_inside_it(
+        self,
+    ):
+        reads = [
+            read(did=[("PDL", "swept", 90)]),  # of before: never asked
+            read(did=[("PDH", "swept", 101), ("EQH", "touched", 102)]),
+            read(did=[("EQL", "past", 99), ("P4HL", "late", 98)]),
+            read(did=[("PDH", "swept", 103)]),
+        ]
+        q = 3 * STEP
+        a = T0 // q * q
+        moments = [a + STEP, a + 2 * STEP, a + 3 * STEP, a + 4 * STEP]
+        taken.bigger(reads, moments, STEP, q, {a: 100})
+        self.assertEqual([r["bigger"] for r in reads], [[], [], [[a, "PDH", "back", "swept", 101], [a, "EQL", "back", "past", 99]], []])  # fmt: skip
+        for close, words in ((101.5, ["past", "back"]), (98.9, ["back", "past"]), (101, ["back", "back"])):  # fmt: skip
+            taken.bigger(reads, moments, STEP, q, {a: close})
+            self.assertEqual([x[2] for x in reads[2]["bigger"]], words)
+        truth = taken.want(reads, [c(k, 1, 1, 1) for k in range(3)])
+        self.assertEqual(truth["bigger"], [[taken.R.stamp(a), "PDH", "back"], [taken.R.stamp(a), "EQL", "back"]])  # fmt: skip
+        self.assertEqual(taken.judge(truth, {**truth, "bigger": truth["bigger"][::-1]}, 0), [])  # fmt: skip
+        for wrong in ([], truth["bigger"][:1], [[*truth["bigger"][0][:2], "past"], truth["bigger"][1]]):  # fmt: skip
+            self.assertEqual(taken.judge(truth, {**truth, "bigger": wrong}, 0), ["bigger"])  # fmt: skip
+
+    def test_a_candle_missing_at_the_bigger_ones_close_hides_no_answer(self):
+        q, reads = 3 * STEP, [read(), read(did=[("PDH", "past", 101)]), read()]
+        a = T0 // q * q
+        taken.bigger(reads, [a, a + STEP, a + 5 * STEP], STEP, q, {a: 102})
+        self.assertEqual(reads[2]["bigger"], [[a, "PDH", "past", "past", 101]])
+
+    def test_the_bigger_candle_is_told_only_where_it_says_another_word(self):
+        q = 3 * STEP
+        a = T0 // q * q
+        cs = [[a + k * STEP, 1, 1, 1, 1] for k in range(3)]
+        said = lambda word, how: taken.upstairs("5m", [read(), read(), read(), {**read(), "bigger": [[a, "PDH", word, how, 101]]}], cs)  # noqa: E731  # fmt: skip
+        self.assertIn("The 15m candle closed over PDH.", said("past", "swept")[0][1])
+        self.assertIn("went over PDH and closed back", said("back", "past")[0][1])
+        self.assertEqual((said("back", "swept"), said("past", "past")), ([], []))
+
+    def test_a_v_of_a_level_that_broke_later_says_so(self):
+        self.assertIn("a V, before the level broke.", taken.wick_words({**wick(0), "broke_later": True}))  # fmt: skip
+        self.assertNotIn("broke", taken.wick_words(wick(0)))
+
+    def test_a_situation_is_counted_on_its_own_timeframe_too(self):
+        stop = {"happened": ["a day's level taken"], "truth": {"did": [["d", "London low", "swept"], ["d", "EQH", "late"]]}}  # fmt: skip
+        got = taken.counted([{"tf": "4h", "moment": 0, "stops": [stop, stop]}, {"tf": "5m", "moment": 0, "stops": [stop]}])  # fmt: skip
+        self.assertEqual((got["a day's level taken"], got["a day's level taken, 4h"], got["a day's level taken, 5m"]), (3, 2, 1))  # fmt: skip
+        self.assertEqual(got["London's level taken, 5m"], 1)
+        self.assertNotIn("equal highs or lows taken", got)  # it only came back
+        self.assertTrue(taken.can("a day's level taken, 5m", "5m"))
+        self.assertFalse(taken.can("a day's level taken, 5m", "15m"))
+        self.assertFalse(taken.can("the bigger candle came back", "1d"))
+        for k in taken.NEED:
+            self.assertTrue(any(taken.can(k, tf) for tf in taken.TFS), k)
+
+    def test_the_weeks_when_one_clock_has_changed(self):
+        at = lambda *d: calendar.timegm((*d, 12, 0, 0)) * 1000  # noqa: E731
+        for d, odd in (((2024, 3, 9), 0), ((2024, 3, 11), 1), ((2024, 3, 30), 1), ((2024, 4, 1), 0), ((2024, 10, 26), 0), ((2024, 10, 28), 1), ((2024, 11, 4), 0), ((2001, 3, 20), 1), ((2001, 7, 1), 0)):  # fmt: skip
+            self.assertEqual(taken.clock_week(at(*d)), bool(odd), d)
+
+    def test_the_small_candles_of_a_bigger_one_still_open_are_read_again(self):
+        q = 3 * STEP
+        a = T0 // q * q
+
+        def rows(day, tf, x, y):
+            return [[t, 1, 1, 1, 1] for t in range(-(-x // STEP) * STEP, y, STEP)]
+
+        with mock.patch.object(taken.R, "rows", rows):
+            r = {"moment": a + 8 * STEP, "begun": a + 5 * STEP, "stops": [{"moment": a}]}  # fmt: skip
+            got, front = taken.moments_of("x", "5m", r)
+            self.assertEqual([(m - a) // STEP for m in got], [3, 4, 5, 6, 7, 8])
+            self.assertEqual(front, 2)
+            r["stops"][0]["moment"] = a + 4 * STEP  # the chart began inside it: what was before is never asked  # fmt: skip
+            self.assertEqual([(m - a) // STEP for m in taken.moments_of("x", "5m", r)[0]], [4, 5, 6, 7, 8])  # fmt: skip
+
+    def test_two_shows_never_run_at_once(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(taken.T, "path", lambda n: os.path.join(d, n)):  # fmt: skip
+            taken.alone()
+            first = taken.LOCK
+            with self.assertRaises(SystemExit):
+                taken.alone()
+            taken.LOCK.close()
+            first.close()
+            taken.alone()
+            taken.LOCK.close()
 
 
 if __name__ == "__main__":

@@ -477,6 +477,41 @@ test("two pages on one day: each keeps the other's drawing", async ({ page, app,
   await expect.poll(() => page.evaluate(() => NexusPlay.mine.map((d) => d.id).sort()), { timeout: 8000 }).toEqual(["horzray-one", "horzray-two"]);
 });
 
+// a made up market with candles in any window
+const anyWindow = (page) => {
+  const MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000, "1w": 604800000, "1M": 2592000000 };
+  return page.route(/\/api\/playground\/candles\?/, (route) => {
+    const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), ms = MS[tf] || 300000;
+    const from = Number(u.searchParams.get("from")), to = Math.min(Number(u.searchParams.get("to")), Date.parse("2024-04-01T00:00Z")), candles = [];
+    for (let t = Math.ceil(from / ms) * ms; t + ms <= to && candles.length < 5000; t += ms) { const p = 100 + 5 * Math.sin(t / 3.6e6); candles.push([t, p, p + 0.5, p - 0.5, p + 0.1, 1]); }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
+  });
+};
+
+// the critic, 26 Dec 2026: a move back past the loaded candles showed the first ones there were, days after the moment
+test("a move of Claude's far back shows no candle after the moment, and all the history before it", async ({ page, app }) => {
+  await anyWindow(page);
+  const go = (moment, tf) => fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, href: DAY, fit: 60 * 300000, tf, moment }));
+  await page.goto(app.url + DAY);
+  await page.waitForFunction(() => NexusPlay.loaded && ChartView.settled);
+  for (const [moment, tf] of [[NINE + 15 * 864e5, "1d"], [NINE, "5m"], [NINE - 3 * 864e5, "5m"]]) {
+    go(moment, tf);
+    await page.waitForFunction(([t, f]) => { const c = typeof ChartView !== "undefined" && ChartView.chart; return c && c.replay.on && ChartView.view.tf === f && c.moment() === t && ChartView.settled && c.state.ready === `BLIND|${f}`; }, [moment, tf], { timeout: 20000 });
+    const got = await page.evaluate(() => ({ last: ChartView.chart.bars.at(-1).time, n: ChartView.chart.bars.length }));
+    expect(got.last).toBeLessThan(moment);
+    expect(moment - got.last).toBeLessThanOrEqual(864e5);
+    if (tf === "5m") expect(got.n).toBeGreaterThan(1500);
+  }
+});
+
+test("a replay asked before its first candle does not move: no chart shows the future", async ({ page, app }) => {
+  await anyWindow(page);
+  await page.goto(app.url + DAY);
+  await page.waitForFunction(() => NexusPlay.loaded && ChartView.settled);
+  const got = await page.evaluate(async () => { const c = ChartView.chart, was = c.moment(), ok = await c.replay.startAt(c.bars[0].time - 40 * 864e5); return { ok, same: c.moment() === was }; });
+  expect(got).toEqual({ ok: false, same: true });
+});
+
 test("Start over from ten days away loads the day again, its own candles", async ({ page, app }) => {
   // candles for any window (a made up market): the day and ten days later are both there, far apart
   const MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000, "1w": 604800000, "1M": 2592000000 };
