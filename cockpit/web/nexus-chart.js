@@ -205,7 +205,7 @@
             const named = (a, t) => placed.some((o) => a < o.x2 && a + w > o.x1 && t < o.y2 && t + h > o.y1);
             const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 && q.x < left + w + 17).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
             const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
-            const free = (a, t) => !crossed(a, t) && !on(a, t) && !named(a, t) && !run(a, t), beyond = (a, t, up) => levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1));
+            const free = (a, t) => !crossed(a, t) && !on(a, t) && !named(a, t) && !run(a, t), beyond = (a, t, up, own = 1) => levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - own && l.y >= t + h - 1 : l.y > y + own && l.y <= t + 1));
             // the word of a break stands beside its own line: over it, under it, or level with it before its start, whatever is nearest and free.
             // Never on a candle or a name. Dearer: an EMA under it, another level or a candle between the two, and last a swing line through it
             // (26 Dec 2026: a CHoCH of 97.16 stood under P4HL 96.41, one of 97.55 62 px down, one of 100.75 57 px left behind the rise)
@@ -241,7 +241,7 @@
                 if (best && dx + dy >= best.d) break;
                 for (const other of [false, true]) {
                   const a = left - dx, up = !!it.above !== other, t = other ? (up ? y - 3 - h - dy : y + 3 + dy) : up ? top - dy : top + dy;
-                  const d = dx + dy + (beyond(a, t, up) ? 30 : 0) + (other ? 6 : 0);
+                  const d = dx + dy + (beyond(a, t, up, 4) ? 30 : 0) + (other ? 26 : 0);
                   if (best && d >= best.d) continue;
                   if (free(a, t)) best = { d, a, t };
                 }

@@ -141,6 +141,26 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual([0, 0]);
   });
 
+  test("equal lows keep their name under them and equal highs over them, beside a level and a break's word", async ({ page }) => {
+    // 26 Dec 2026: a CHoCH stood where the name of two equal lows goes and the last 4H low lay two pixels under them. The name went over the
+    // candles, where it read as a high
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), last = b.slice(-120), out = [];
+      const price = (y) => c.series.coordinateToPrice(y), line = (y, more) => ({ type: "line", t1: b[n - 30].time, t2: b[n - 10].time, p1: price(y), p2: price(y), color: "#000", width: 1, ...more });
+      for (const high of [true, false]) for (const level of [true, false]) {
+        const way = high ? -1 : 1, y = high ? Math.min(...last.map((q) => c.yOfPrice(q.high))) - 24 : Math.max(...last.map((q) => c.yOfPrice(q.low))) + 24;
+        const eq = { type: "label", t: b[n - 20].time, p: price(y), text: high ? "EQH" : "EQL", color: "#000", above: high, size: 9, swing: true, offLines: true };
+        const taken = { type: "label", t: b[n - 20].time, p: price(y - way * 1), text: "Low", color: "#000", above: high, size: 9 };
+        c.layer.set([line(y, { dash: "dotted" }), ...(level ? [line(y + way * 2, { level: true })] : []), taken, eq]); await two();
+        const l = c.layer.labelLayout.find((q) => q.text === eq.text), o = c.layer.labelLayout.find((q) => q.text === "Low");
+        out.push([high ? l.bottom <= y : l.top >= y, l.right <= o.left || l.left >= o.right || l.bottom <= o.top || l.top >= o.bottom]);
+      }
+      return out;
+    });
+    expect(r).toEqual([[true, true], [true, true], [true, true], [true, true]]);
+  });
+
   test("BOS and CHoCH stand clear of every candle, the one that broke too", async ({ page }) => {
     // 24 Dec 2026: on a short break the word lay on the body of the candle that closed past the line, and could not be read
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
