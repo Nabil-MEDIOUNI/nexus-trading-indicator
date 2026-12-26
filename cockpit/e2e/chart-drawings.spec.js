@@ -57,6 +57,23 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual(Array(6).fill({ through: false, near: true }));
   });
 
+  test("a break's word keeps two pixels off a level's line", async ({ page }) => {
+    // 26 Dec 2026: a BOS stood right under yesterday's high, its white edge rubbed on the line
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const sky = Math.min(...b.slice(-120).map((q) => c.yOfPrice(q.high))) - 60, price = (y) => c.series.coordinateToPrice(y), out = [];
+      const word = { type: "label", t: b[n - 8].time, p: price(sky), color: "#000", size: 9, above: true, text: "BOS", from: b[n - 12].time, until: b[n - 5].time, offLines: true };
+      c.layer.set([word]); await two(); const top = c.layer.labelLayout[0].top;
+      for (const off of [1, 0, -1]) {
+        const y = top + off; c.layer.set([{ type: "line", t1: b[n - 60].time, t2: b[n - 1].time, p1: price(y), p2: price(y), color: "#000", width: 1, level: true }, { ...word, p: price(sky) + off * 1e-9 }]); await two();
+        const l = c.layer.labelLayout.find((q) => q.text === "BOS"); out.push(l.top - y >= 1.9 || y - l.bottom >= 1.9);
+      }
+      return out;
+    });
+    expect(r).toEqual([true, true, true]);
+  });
+
   test("a swing's name clears the wicks beside it, and a level at the pane's foot shows no half name", async ({ page }) => {
     // 24 Dec 2026: the next candle's wick ran through the word High, and PDL stood cut in half at the foot
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");

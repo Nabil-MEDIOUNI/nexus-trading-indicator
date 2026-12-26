@@ -211,11 +211,12 @@
             if (it.until != null) {
               const end = this.x(it.until) ?? left + w, start = Math.min(it.from != null ? this.x(it.from) ?? left : left, end); let best = null;
               if (!emas) emas = this.items.filter((l) => l.type === "band").flatMap((l) => l.points.map((q) => ({ x: this.x(q.t), a: this.y(q.a), b: this.y(q.b) }))).filter((q) => q.x != null && q.a != null && q.b != null);
+              const tight = (a, t) => levels.some((l) => Math.abs(l.y - y) > 1 && l.y > t - 2 && l.y < t + h + 2 && l.x1 < a + w && l.x2 > a); // a word right under a level's line rubs on it (26 Dec 2026: a BOS under yesterday's high)
               const ema = emas.filter((q) => q.x > left - 62 && q.x < left + w + 4), over = (a, t) => ema.some((q) => q.x > a && q.x < a + w && ((q.a > t && q.a < t + h) || (q.b > t && q.b < t + h)));
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 6 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0);
+                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let dx = 0; dx <= 60; dx += 3) {
@@ -229,7 +230,7 @@
               if (best && was) {
                 const now = best, a = end + was.dx, t = y + was.dy, up = t + h <= y ? true : t >= y ? false : null; best = null;
                 take(a, t, up, (up == null ? 6 : Math.max(0, t - y - 3, y - 3 - t - h)) + Math.max(0, start - a - w) + (up != null && up !== !!it.above ? 4 : 0));
-                if (!best || best.d > now.d + 20 || crossed(a, t) || through(a, t, w, h) || (up != null && beyond(a, t, up))) best = now;
+                if (!best || best.d > now.d + 20 || tight(a, t) || crossed(a, t) || through(a, t, w, h) || (up != null && beyond(a, t, up))) best = now;
               }
               if (best) { left = best.a; top = best.t; this.keep.set(key, { dx: left - end, dy: top - y }); }
             } else if (crossed(left, top) || named(left, top)) {
