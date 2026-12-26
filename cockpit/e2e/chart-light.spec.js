@@ -135,6 +135,17 @@ test("a low far to the left stands clear of the words too, once the price scale 
   expect(under.length).toBeGreaterThan(2); for (const room of under) expect(room, JSON.stringify(under)).toBeGreaterThanOrEqual(0);
 });
 
+test("a light that follows at once waits for the scale the last one gives back, so its low is never under the words", async ({ page }) => {
+  // 26 Dec 2026: on a busy computer the next low was looked at while the scale was still on its way back, and lay 28 px under the words then
+  const r = await page.evaluate(async () => {
+    const c = ChartView.chart, o = document.getElementById("cvChart").getBoundingClientRect(), top = c.mainPaneHeight() - 90, clear = { left: o.left, right: o.right, top: o.top + top }, v = c.chart.timeScale().getVisibleLogicalRange();
+    const b = c.bars.slice(-Math.floor(v.to - v.from) + 30).reduce((m, k) => (k.low < m.low ? k : m)), rest = (ms) => new Promise((ok) => setTimeout(ok, ms)), out = [];
+    for (const gap of [0, 40, 150, 300]) { await c.light.show({ on: [{ on: "candle", t: b.time }], clear }); c.light.off(); await rest(gap); await c.light.show({ on: [{ on: "candle", t: b.time }], clear }); await rest(700); out.push(top - c.yOfPrice(b.low) >= 0); c.light.off(); await rest(700); }
+    return { out, back: c.priceAuto() };
+  });
+  expect(r).toEqual({ out: [true, true, true, true], back: true });
+});
+
 test("the light is in no picture he copies", async ({ page }) => {
   await page.waitForTimeout(300); const pic = () => page.evaluate(() => ChartView.chart.shot().toDataURL()), before = await pic(); await show(page, [{ on: "candle", back: 3 }]); expect(await pic()).toBe(before);
 });

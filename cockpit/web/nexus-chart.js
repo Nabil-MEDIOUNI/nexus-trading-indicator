@@ -147,6 +147,8 @@
         let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
         const taken = this.owner.taken ? this.owner.taken() : []; // what the positions and the selected candles cover (draw-tools.js)
         const levels = this.levelLines = this.items.filter((l) => l.level).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
+        // the dotted high and low of a session are levels too: a word keeps off them where it can (26 Dec 2026: a ChoCH lay across the PM high)
+        const dotted = this.items.filter((l) => l.session).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null), through = (a, t, w, h) => dotted.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
         this.kept = this.keep || new Map(); this.keep = new Map(); // where each break's word stood beside its line, one drawing ago
         let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
         let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
@@ -188,7 +190,9 @@
           // a name at its candle that a level's line would run through stands just past that line, away from the candles (24 Dec 2026: the
           // line of PDL ran through the word BOS, then an LH and an HL lay on their candles). Past one or two lines, else on its other side
           const cut = (t) => levels.find((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
-          if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other; }
+          if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other;
+            // off a session's dotted line the same way, as long as no level's line and no candle comes in for it
+            if (through(left, top, w, h)) { const d = dotted.find((o) => o.y > top + 1 && o.y < top + h - 1 && o.x1 < left + w && o.x2 > left), t = it.above ? d.y - 2 - h : d.y + 2; if (!cut(t) && !through(left, t, w, h)) top = t; } }
           // the word of a break or of equal highs steps off a swing line that runs through it: the nearest free place, never later than
           // its candle and never on a candle. None within reach: it stays (24 Dec 2026: the word CHoCH lay on the line down to a Low).
           // It steps off another name the same way, and past a level only when no other place is free, its line's other side included
@@ -211,7 +215,7 @@
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 6 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) ? 34 : 0);
+                d += (over(a, t) ? 6 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let dx = 0; dx <= 60; dx += 3) {
@@ -225,7 +229,7 @@
               if (best && was) {
                 const now = best, a = end + was.dx, t = y + was.dy, up = t + h <= y ? true : t >= y ? false : null; best = null;
                 take(a, t, up, (up == null ? 6 : Math.max(0, t - y - 3, y - 3 - t - h)) + Math.max(0, start - a - w) + (up != null && up !== !!it.above ? 4 : 0));
-                if (!best || best.d > now.d + 20 || crossed(a, t) || (up != null && beyond(a, t, up))) best = now;
+                if (!best || best.d > now.d + 20 || crossed(a, t) || through(a, t, w, h) || (up != null && beyond(a, t, up))) best = now;
               }
               if (best) { left = best.a; top = best.t; this.keep.set(key, { dx: left - end, dy: top - y }); }
             } else if (crossed(left, top) || named(left, top)) {
@@ -1184,7 +1188,7 @@
         // sessions (charts up to 30 minutes): the boxes, then the session high and low lines until price trades through them
         if (on.sessions) {
           for (const x of ov.sessions.boxes) items.push({ type: "box", t1: x.t1, t2: x.t2, top: x.top, bottom: x.bottom, fill: hexA(x.color, 0.05), border: x.color, dash: "dotted" });
-          for (const x of ov.sessions.lines) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: "dotted" });
+          for (const x of ov.sessions.lines) items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: x.color, width: 1, dash: "dotted", session: true });
         }
         // swing structure: solid black with HH / HL / LH / LL labels (below 1H the 1H structure on the candle that made each
         // extreme), the live leg, and below 1H the chart's own structure dashed without labels

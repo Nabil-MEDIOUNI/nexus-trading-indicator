@@ -380,12 +380,14 @@
     // clear: where the words of this step stand. What is lit never lies under them (24 Dec 2026: they covered the very low they spoke of)
     // the scale fitted itself until a far level needed room: once the light is out the candles get their height back, unless he moved the scale
     // himself since (26 Dec 2026: in a long show the lowest candles slid under the words, for the scale stayed set)
-    let tall = null;
+    let tall = null, giving = null; // giving: the way back of the scale, still under way
     async function reach(list, clear, live, twice) {
       // a view asked and not painted yet (a screen that rests): the old one says nothing of where things stand. The view asked stays, and the
       // way to what is lit waits for the first painted frame (26 Dec 2026: the wide view gave way to the close one of before)
       if (waits()) await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 400); });
       if (waits()) { requestAnimationFrame(() => requestAnimationFrame(() => { if (live() && !waits()) reach(list, clear, live, twice); })); return; }
+      // the last light's scale is still on its way back: where things stand is known once it is there (26 Dec 2026: a low lay under the words then)
+      if (giving) { await giving; await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 300); }); if (!live()) return; }
       const P = pane(), W = P.x2, H = P.y2, q = list.filter((x) => !["dom", "price", "volume"].includes(x.f.kind)).map((x) => shape(x.f)).filter(Boolean).map(wrap); if (!q.length || !c.camera) return;
       const v = c.chart.timeScale().getVisibleLogicalRange(), r = c.chart.priceScale("right").getVisibleRange(); if (!v || !r) return;
       const span = v.to - v.from; if (!left || Math.abs(span - left) > 1.5) home = span; // he, or the replay, changed the view: it counts from there
@@ -444,7 +446,7 @@
       },
       off() {
         const was = tall, now = was && c.chart.priceScale("right").getVisibleRange(); tall = null;
-        if (was && now && !c.priceAuto() && Math.abs(now.to - now.from - was.set) < was.set * 0.02) c.camera.to(was.back, calm() ? 0 : 450).then((ok) => { if (ok && !tall) c.camera.to({ auto: true }, 0); });
+        if (was && now && !c.priceAuto() && Math.abs(now.to - now.from - was.set) < was.set * 0.02) { const way = (giving = c.camera.to(was.back, calm() ? 0 : 450).then((ok) => { if (ok && !tall) c.camera.to({ auto: true }, 0); if (giving === way) giving = null; })); }
         going++; lit = []; stood = null; want = 0; if (done) { const d = done; done = null; d(); } if (cv) wake();
       },
       find: (g) => find(c, g, view()),

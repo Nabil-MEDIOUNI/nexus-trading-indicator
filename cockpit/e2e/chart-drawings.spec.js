@@ -40,6 +40,23 @@ test.describe("drawings sit on their candles", () => {
     });
     expect(r).toEqual([{ through: false, above: true, far: true }, { through: false, above: false, far: true }, { through: false, above: true, far: true }]);
   });
+  test("a session's dotted line never runs through the word of a break or a swing's name", async ({ page }) => {
+    // 26 Dec 2026: a red ChoCH lay across the New York PM high, and the light on that high struck it through
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const own = c.layer.items.find((l) => l.session); if (!own) return "Nexus draws no session here";
+      const sky = Math.min(...b.slice(-120).map((q) => c.yOfPrice(q.high))) - 40, price = (y) => c.series.coordinateToPrice(y), out = [];
+      for (const word of [{ text: "ChoCH", from: b[n - 12].time, until: b[n - 5].time, offLines: true }, { text: "HH", swing: true }]) for (const off of [-6, -9, -12]) {
+        const line = { ...own, t1: b[n - 60].time, t2: b[n - 1].time, p1: price(sky + off), p2: price(sky + off) };
+        c.layer.set([line, { type: "label", t: b[n - 8].time, p: price(sky), color: "#000", size: 9, above: true, ...word }]); await two();
+        const l = c.layer.labelLayout[0], y = c.yOfPrice(line.p1); out.push({ through: y > l.top + 1 && y < l.bottom - 1, near: Math.min(Math.abs(l.bottom - sky), Math.abs(l.top - sky)) < 26 });
+      }
+      return out;
+    });
+    expect(r).toEqual(Array(6).fill({ through: false, near: true }));
+  });
+
   test("a swing's name clears the wicks beside it, and a level at the pane's foot shows no half name", async ({ page }) => {
     // 24 Dec 2026: the next candle's wick ran through the word High, and PDL stood cut in half at the foot
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
