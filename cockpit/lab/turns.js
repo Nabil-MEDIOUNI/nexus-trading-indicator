@@ -7,7 +7,6 @@
 //     shape   lab/v-shape.js. v: "yes" a clean V with a level swept, "no" a level swept and another shape, "no level" nothing swept
 // Told at the CHoCH's close from closed candles alone. A later candle never changes it: failed() says when price went past the point.
 "use strict";
-const HOLD = 4; // teachers say one to four candles, the exact number is ours (plans/liquidity.md)
 const { TF } = require("./levels.js"), S = require("./sweeps.js"), V = require("./v-shape.js"), C = require("./card.js"), M = require("../engine/map-events.js");
 
 function read({ tf, moment, bars, marks }) {
@@ -19,7 +18,7 @@ function read({ tf, moment, bars, marks }) {
   const got = S.read({ tf, moment, bars, marks, since: c[first].time }), side = e.dir === 1 ? "low" : "high";
   // held: the last time price closed past it, it was back within HOLD candles, and it is back now. A week's high swept, then left 45 points behind,
   // brought no turn (26 Dec 2026, chart 24), and hours of closes past a level are no sweep either
-  const held = (l) => { let run = 0, last = 0; for (let k = l.i; k <= shut; k++) if (s(c[k].close) < s(l.p)) run++; else if (run) { last = run; run = 0; } return !run && last <= HOLD; };
+  const held = (l) => { let run = 0, last = 0; for (let k = l.i; k <= shut; k++) if (s(c[k].close) < s(l.p)) run++; else if (run) { last = run; run = 0; } return !run && last <= S.HOLD; };
   const swept = got.all.filter((l) => l.side === side && l.i >= first && l.i <= shut && (l.state === "swept" || l.state === "late") && held(l)).map((l) => ({ name: l.name, side, p: l.p, how: l.state, candles: l.state === "late" ? l.k - l.i : 0 })).sort((a, b) => (a.p - b.p) * e.dir || (a.name < b.name ? -1 : 1));
   const shape = V.shape(c, at, shut, e.level, e.dir, C.atrs(c)[at], TF[tf]);
   return { dir: e.dir, level: e.level, point: { p: s(worst(c[at])), t: c[at].time }, shape, swept, v: !swept.length ? "no level" : shape.word === "V" ? "yes" : "no" };
@@ -27,4 +26,4 @@ function read({ tf, moment, bars, marks }) {
 
 // the first closed candle after the CHoCH that went past the point: the turn has failed. Told apart, never written back into it
 const failed = (turn, candles, moment) => candles.find((x) => x.time >= moment && (turn.dir === 1 ? x.low < turn.point.p : x.high > turn.point.p)) || null;
-module.exports = { read, failed, HOLD };
+module.exports = { read, failed };

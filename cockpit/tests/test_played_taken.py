@@ -245,6 +245,11 @@ class Telling(unittest.TestCase):
         gone = {**read(), "undone": [["London low", "swept", 100], ["PDH", "touched", 103]]}  # fmt: skip
         self.assertEqual(self.told([read(), gone], [c(0, 104, 98, 99)]), ["Closed over PDH after all. It was only touched before.", "Closed under London low after all. The sweep did not hold."])  # fmt: skip
 
+    def test_a_level_price_had_stood_past_for_hours_was_no_sweep(self):
+        """Chart 28: "Price had stood over them for 9 hours.", then "after all. The sweep did not hold."."""
+        gone = {**read(), "undone": [["PDH", "stood", 103]]}
+        self.assertEqual(self.told([read(), gone], [c(0, 104, 98, 103.5)]), ["Closed over PDH again."])  # fmt: skip
+
     def test_the_story_goes_by_the_clock(self):
         """Chart 16: the page told of 20:00, then jumped back to the turn of 18:15."""
         turn = {**TURN, "first": None}
@@ -263,7 +268,7 @@ class Telling(unittest.TestCase):
 
     def test_the_words_and_the_turn_know_one_limit_of_a_sweep(self):
         here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(here, "..", "lab", "turns.js"), encoding="utf-8") as f:
+        with open(os.path.join(here, "..", "lab", "sweeps.js"), encoding="utf-8") as f:
             self.assertIn(f"const HOLD = {taken.HOLD};", f.read())
 
     def test_a_sweep_that_did_not_hold_is_not_called_swept_at_the_turn(self):

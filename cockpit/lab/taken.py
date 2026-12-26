@@ -468,6 +468,8 @@ def with_price(l, twice):  # noqa: E741
 def lost_words(c, gone, tf, twice=()):
     """A level taken before that this candle closed past: [name, was, p] of one side and one word."""
     way = "over" if side_of(gone[0][0]) == "over" else "under"
+    if gone[0][1] == "stood":  # hours past it before: that was no sweep (chart 28)
+        return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, gone)], f"Closed {way} {named(with_price(gone, twice))} again."  # fmt: skip
     after = "The sweep did not hold." if gone[0][1] == "swept" else "It was only touched before."  # fmt: skip
     return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, gone)], f"Closed {way} {named(with_price(gone, twice))} after all. {after}"  # fmt: skip
 
@@ -486,7 +488,7 @@ def candle_lines(c, r, tf):
                 out.append(one_candle(c, pick(how), [], tf=tf, twice=twice))
         for n in sorted({k for x, k in mine if x[1] == "late"}):
             out.append(one_candle(c, [], pick("late", n), [n], tf, twice))
-        for was in ("touched", "swept"):
+        for was in ("touched", "swept", "stood"):
             gone = [x for x in r.get("undone", []) if x[1] == was and side_of(x[0]) == side]  # fmt: skip
             if gone:
                 out.append(lost_words(c, gone, tf, twice))

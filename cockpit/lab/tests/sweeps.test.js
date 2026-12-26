@@ -114,4 +114,6 @@ test("a level taken and closed past later the same day is told once: the sweep d
   const undone = (m) => both(m).undone.map((x) => `${x.name} ${x.was}`).filter((x) => x.startsWith("PD")); // the older pairs of these flat days are met too
   assert.deepEqual([undone(swept), undone(calm), undone(gone), undone(on)], [[], [], ["PDH swept"], []]);
   assert.deepEqual(undone([...DAYS, ...five(at(5), 110, 99.5, 100), ...five(at(5, 5), 112, 99.5, 111)]), ["PDH touched"]);
+  const stood = (n) => undone([...DAYS, ...Array.from({ length: n }, (_, i) => five(at(5, 5 * i), 112, 99.5, 111)).flat(), ...five(at(5, 5 * n), 111, 99.5, 100), ...five(at(5, 5 * n + 5), 112, 99.5, 111)]);
+  assert.deepEqual([stood(4), stood(5)], [["PDH swept"], ["PDH stood"]], "five candles past it were no sweep, so nothing failed to hold (chart 28)");
 });

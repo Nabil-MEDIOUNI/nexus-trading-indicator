@@ -17,6 +17,7 @@ const RULE = {
   ahead: true, // what the next candle meets is known at this close
   aged: true, // a session's level ends with its day
   undo: true, // a level taken and closed past later is told once more, until the next of its kind is there
+  hold: 4, // more candles than this past a level and the way back was no sweep
   known: 3, // a turn is known once this many candles lie on its other side
 };
 
@@ -48,8 +49,8 @@ function walk(minutes, tf, clock = K.byDate, rule = RULE) {
     const met = [], back = [], undone = [], row = (name, l) => ({ name, side: l.s === 1 ? "high" : "low", p: l.p });
     for (const [name, l] of [...before, ...live]) {
       const far = l.s === 1 ? b.h : b.l;
-      if (l.state === "past" && b.c * l.s <= l.p * l.s) { l.state = "late"; back.push({ ...row(name, l), candles: n - l.n }); continue; }
-      if (rule.undo && live.get(name) === l && !l.undone && l.state !== "stands" && l.state !== "past" && b.c * l.s > l.p * l.s) { l.undone = true; undone.push({ ...row(name, l), was: l.state === "touched" ? "touched" : "swept" }); }
+      if (l.state === "past" && b.c * l.s <= l.p * l.s) { l.state = "late"; l.long = n - l.n; back.push({ ...row(name, l), candles: n - l.n }); continue; }
+      if (rule.undo && live.get(name) === l && !l.undone && l.state !== "stands" && l.state !== "past" && b.c * l.s > l.p * l.s) { l.undone = true; undone.push({ ...row(name, l), was: l.state === "touched" ? "touched" : l.long > rule.hold ? "stood" : "swept" }); }
       if (l.state !== "stands" && (rule.once || l.state === "past")) continue;
       if (far * l.s < l.p * l.s) continue;
       l.state = rule.how(far, b.c, l.p, l.s); l.n = n; met.push({ ...row(name, l), how: l.state });

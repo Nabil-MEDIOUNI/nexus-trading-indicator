@@ -8,7 +8,7 @@
 //                  how: "touched" to the tick, "swept" past it and closed back, "past" closed past it and not back yet
 //     back         levels closed past before that this candle closed back over: { name, side, p, candles }, swept late
 //     undone       levels swept or touched before that this candle was the first to close past, while no newer one of the kind is there:
-//                  { name, side, p, was }. Told, never a level again (26 December 2026: three of four sweeps of yesterday's level on 15m end so)
+//                  { name, side, p, was }, was: "touched", "swept" or "stood" (past it for more than HOLD candles: no sweep). Told, never a level again (26 December 2026: three of four sweeps of yesterday's level on 15m end so)
 //     open         the levels price has closed past and not come back over, still watched for the next candle
 //     rest, all    every level that stands, and every one still told of: { name, side, p, state } stands, touched, swept, past, late
 // The words are those of its timeframe: one 15m candle can sweep what three 5m candles closed past. Equal highs lean on the average of 200
@@ -16,6 +16,7 @@
 "use strict";
 const { TF, NAMES, nextDay } = require("./levels.js"), O = require("../engine/nexus-overlay.js"), M = require("../engine/map-events.js");
 const PERIOD = [["P4H", "4h", TF["1h"]], ["PD", "1d", TF["4h"]], ["PW", "1w", TF["1d"]]], WARM = 2000, KEPT = 3;
+const HOLD = 4; // candles past a level that are still a sweep. Teachers say one to four, the exact number is ours (plans/liquidity.md)
 const startOf = (t, span) => { const off = span === TF["1w"] ? 4 * TF["1d"] : 0; return Math.floor((t - off) / span) * span + off; };
 
 // every level of the last KEPT renewals of each kind: born from the candle that can first meet it, gone when the next of its kind is there, lost
@@ -82,7 +83,7 @@ function read({ tf, moment, bars, marks, since }) {
     over: near(1), under: near(-1), rest: rest.map(row), all, open: all.filter((l) => l.state === "past" && l.lost > moment).map(row),
     met: all.filter((l) => l.i === last).sort(far).map((l) => ({ ...row(l), how: l.k === undefined && l.state !== "stands" ? l.state : "past" })),
     back: all.filter((l) => l.k === last).sort(far).map((l) => ({ ...row(l), candles: l.k - l.i })),
-    undone: all.filter((l) => l.u === last).sort(far).map((l) => ({ ...row(l), was: l.state === "touched" ? "touched" : "swept" })),
+    undone: all.filter((l) => l.u === last).sort(far).map((l) => ({ ...row(l), was: l.state === "touched" ? "touched" : l.state === "late" && l.k - l.i > HOLD ? "stood" : "swept" })),
   };
 }
-module.exports = { read, story, levels, WARM };
+module.exports = { read, story, levels, WARM, HOLD };

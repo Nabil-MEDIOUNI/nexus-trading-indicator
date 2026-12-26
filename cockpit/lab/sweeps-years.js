@@ -18,6 +18,7 @@ const WRONG = {
   "a pair passed before it was known still holds": { dead: false },
   "a story ends when its level is replaced": { watch: false },
   "a sweep that did not hold is not told": { undo: false },
+  "hours past a level are told as a sweep that did not hold": { hold: Infinity },
   "a session of yesterday still counts": { aged: false },
   "the day of the exchange in place of his": { day: (t) => Math.floor(t / 86400000) },
   "the next period and session known one candle late": { ahead: false },
