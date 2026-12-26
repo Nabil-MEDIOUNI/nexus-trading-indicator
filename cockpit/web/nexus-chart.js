@@ -151,6 +151,8 @@
         const dotted = this.items.flatMap((l) => (l.session ? [[l, l.p1]] : l.type === "box" && l.dash === "dotted" ? [[l, l.top], [l, l.bottom]] : [])).map(([l, p]) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(p) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null),
           sides = this.items.filter((l) => l.type === "box" && l.dash === "dotted").flatMap((l) => [l.t1, l.t2].map((q) => ({ x: this.xFor(l, q), y1: this.y(l.top), y2: this.y(l.bottom) }))).filter((l) => l.x != null && l.y1 != null && l.y2 != null), split = (a, t, w, h, air = 2) => sides.some((l) => l.x > a - air && l.x < a + w + air && l.y1 < t + h && l.y2 > t), through = (a, t, w, h, air = 1) => dotted.some((l) => l.y > t - air && l.y < t + h + air && l.x1 < a + w && l.x2 > a);
         this.kept = this.keep || new Map(); this.keep = new Map(); // where each break's word stood beside its line, one drawing ago
+        const half = (this.owner.chart ? this.owner.chart.timeScale().options().barSpacing : 6) * 0.4; // half a candle's body: wide on the daily (26 Dec 2026: the S of a BOS lay on one)
+        let rails; // the lines of the breaks, read once a drawing
         let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
         let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
@@ -178,12 +180,14 @@
           const above = it.above; let top = pinned ? y - h - 1 : right ? y - h / 2 : above ? y - 3 - h : y + 3;
           // a swing's name clears the wicks beside its candle too, so does EQH or EQL: the next candle's ran through the word High (24 Dec 2026)
           const clear = (start, above) => {
-            const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1; let top = start;
+            const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1; let top = start, all = start; // past the wicks, past the bodies beside it too
             for (const way of [-1, 1]) for (let k = own + (way > 0 ? 1 : 0); own >= 0 && k >= 0 && k < bars.length; k += way) {
-              const bx = this.x(bars[k].time); if (bx == null || (way < 0 ? bx < left - 1 : bx > left + w + 1)) break; if (bx < left - 1 || bx > left + w + 1) continue; // the word may stand beside its own candle
-              const edge = this.y(above ? bars[k].high : bars[k].low); if (edge != null) top = above ? Math.min(top, edge - 3 - h) : Math.max(top, edge + 3);
+              const bx = this.x(bars[k].time); if (bx == null || (way < 0 ? bx < left - half - 1 : bx > left + w + half + 1)) break; if (bx < left - half - 1 || bx > left + w + half + 1) continue; // the word may stand beside its own candle
+              const wick = bx >= left - 1 && bx <= left + w + 1; // else only its body reaches in
+              const edge = this.y(wick ? (above ? bars[k].high : bars[k].low) : above ? Math.max(bars[k].open, bars[k].close) : Math.min(bars[k].open, bars[k].close)); if (edge == null) continue;
+              all = above ? Math.min(all, edge - 3 - h) : Math.max(all, edge + 3); if (wick) top = above ? Math.min(top, edge - 3 - h) : Math.max(top, edge + 3);
             }
-            return Math.abs(top - start) > 40 ? start : top; // a far longer wick: the name stays with its own point
+            return Math.abs(all - start) <= 40 ? all : Math.abs(top - start) > 40 ? start : top; // a far longer wick: the name stays with its own point
           };
           if (it.swing) top = clear(top, above);
           // half a name is none: a level at the very edge of the pane shows its name once there is room for it (24 Dec 2026)
@@ -202,9 +206,9 @@
             if (!slants) slants = this.items.filter((l) => l.type === "line" && l.p1 !== l.p2).map((l) => ({ x1: this.xFor(l, l.t1), y1: this.y(l.p1), x2: this.xFor(l, l.t2), y2: this.y(l.p2) })).filter((l) => l.x1 != null && l.x2 != null && l.y1 != null && l.y2 != null && l.x2 > l.x1);
             const near = slants.filter((l) => l.x2 > left - 62 && l.x1 < left + w + 15), at = (l, x) => l.y1 + (l.y2 - l.y1) * (x - l.x1) / (l.x2 - l.x1);
             const crossed = (a, t) => near.some((l) => { const from = Math.max(l.x1, a - 1), to = Math.min(l.x2, a + w + 1); if (from >= to) return false; const y1 = at(l, from), y2 = at(l, to); return Math.max(y1, y2) > t - 1 && Math.min(y1, y2) < t + h + 1; });
-            const named = (a, t) => placed.some((o) => a < o.x2 && a + w > o.x1 && t < o.y2 && t + h > o.y1);
-            const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 && q.x < left + w + 17).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
-            const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
+            const named = (a, t, air = 0) => placed.some((o) => a < o.x2 + air && a + w > o.x1 - air && t < o.y2 && t + h > o.y1);
+            const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 - half && q.x < left + w + 17 + half).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low), b1: this.y(Math.max(q.b.open, q.b.close)), b2: this.y(Math.min(q.b.open, q.b.close)) }));
+            const on = (a, t) => beside.some((q) => (q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t) || (q.x > a - half - 1 && q.x < a + w + half + 1 && q.b1 < t + h && q.b2 > t)), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
             const free = (a, t) => !crossed(a, t) && !on(a, t) && !named(a, t) && !run(a, t), beyond = (a, t, up, own = 1) => levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - own && l.y >= t + h - 1 : l.y > y + own && l.y <= t + 1));
             // the word of a break stands beside its own line: over it, under it, or level with it before its start, whatever is nearest and free.
             // Never on a candle or a name. Dearer: an EMA under it, another level or a candle between the two, and last a swing line through it
@@ -212,12 +216,14 @@
             if (it.until != null) {
               const end = this.x(it.until) ?? left + w, start = Math.min(it.from != null ? this.x(it.from) ?? left : left, end); let best = null;
               if (!emas) emas = this.items.filter((l) => l.type === "band").flatMap((l) => l.points.map((q) => ({ x: this.x(q.t), a: this.y(q.a), b: this.y(q.b) }))).filter((q) => q.x != null && q.a != null && q.b != null);
+              if (!rails) rails = this.items.filter((l) => l.type === "line" && l.p1 === l.p2 && !l.level && !l.session && !l.dash).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
+              const railed = (a, t) => rails.some((l) => l.y > t && l.y < t + h && l.x1 < a + w && l.x2 > a); // another break's line
               const tight = (a, t) => levels.some((l) => Math.abs(l.y - y) > 1 && l.y > t - 2 && l.y < t + h + 2 && l.x1 < a + w && l.x2 > a); // a word right under a level's line rubs on it (26 Dec 2026: a BOS under yesterday's high)
               const ema = emas.filter((q) => q.x > left - 62 && q.x < left + w + 17), over = (a, t) => ema.some((q) => q.x > a && q.x < a + w && ((q.a > t && q.a < t + h) || (q.b > t && q.b < t + h)));
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 24 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0);
+                d += (over(a, t) ? 24 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (named(a, t, 3) ? 12 : 0) + (railed(a, t) ? 24 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let k = 0; k <= 32; k++) { // to its left in threes, then a few single pixels to its right, never past its line's end
