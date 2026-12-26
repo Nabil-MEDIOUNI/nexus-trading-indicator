@@ -6,7 +6,7 @@ Read this first, then `reading-days.md`. Change it in the same turn whenever som
 
 **His 243 (26 December, 13:55): candles breathe sideways, never crushed.** Done for every chart Claude shows: at least 7 pixels a candle, newest at about 70 percent, long level names clear of the table. The words were counted at the new width: 0 of 100 charts with a fault at 1280, 2 of 100 at 1536 (a name of equal highs in a crowded place at the left). Before today's mends 55 of 100.
 
-**The twenty now begins at chart 101** (26 December, 14:14). On chart 100 (5m) a ChoCH stood on the dotted line of two equal lows, mended for every chart. Chart 100 is finished as practice: all six stops right for both. Next: open chart 101.
+**The twenty now begins at chart 101** (26 December, 14:14). On chart 100 (5m) a ChoCH stood on the dotted line of two equal lows, mended for every chart. Chart 100 is finished as practice: all six stops right for both. **Chart 101 (15m, 14:22 to 14:29): right for both, no drawing fault, 1 of 20.** Next: open chart 102. An old equal pair whose printed "first reached" lies before its "known at" never was a level.
 
 ## The training (his words 190, all of it holds)
 
