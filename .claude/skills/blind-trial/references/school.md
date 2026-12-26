@@ -149,4 +149,4 @@ What others say, none of it a proof: LuxAlgo and other teachers measure the push
 border. A tool vendor's test on EURUSD found that price touched gaps (82 percent) no more than ordinary levels (86 percent), so "price came back
 to the gap" alone says little (forextester.com/blog/fair-value-gap-backtest).
 
-**The view:** every timeframe opens wide, about 190 candles, the newest at about 70 percent of the width. On the same timeframe his zoom stays.
+**The view:** every timeframe opens wide, the newest candle at about 70 percent of the width, and each candle has at least 7 pixels sideways (his 243: "candles breath more sideways"). So a view holds about 107 candles on a small laptop window, up to 190 on a big screen. On the same timeframe his zoom stays.

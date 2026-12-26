@@ -456,7 +456,8 @@ def points_of(d, w):
 
 
 # how much of the chart he wants to see, on every timeframe: two days of 15m, a month of 4H, the newest candle at about 70
-# percent of the width (the trader, 23 Dec 2026: "i like seeing things the bigger picture, i like to know what's on the left")
+# percent of the width (the trader, 23 Dec 2026: "i like seeing things the bigger picture, i like to know what's on the left").
+# The page shows fewer when they would stand closer than 7 px (nexus-chart.js lastView, the trader, 26 Dec 2026: "breath more sideways")
 WIDE = 190
 
 

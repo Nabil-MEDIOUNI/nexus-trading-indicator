@@ -651,3 +651,18 @@ test("a line of words stands clear under the lowest candle and its name", async 
   await expect.poll(gap).toBeGreaterThanOrEqual(36); // two lines too, with room for a name (26 Dec 2026)
   await page.setViewportSize({ width: 1280, height: 575 }); await page.waitForTimeout(500); expect(await gap(), "in a low window").toBeGreaterThanOrEqual(36);
 });
+
+// the trader, 26 Dec 2026: "i would prefer candles breath more sideways, they feel crushed a little when u zoom out like that"
+test("a wide view never crushes its candles, on any screen, and its names stand free of the table", async ({ page, app }) => {
+  for (const [w, h, least, from] of [[1280, 575, 6.9, 0.64], [1920, 950, 6.9, 0.64], [1024, 700, 6.9, 0.57], [390, 800, 3, 0.64]]) { // on a tablet the names and the table take more of the width
+    await page.setViewportSize({ width: w, height: h }); await page.goto(app.url + DAY);
+    await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && NexusPlay.still);
+    fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, href: DAY, moment: NINE, tf: "15m", fit: 190 * 900000 }));
+    const seen = () => page.evaluate((at) => { const c = ChartView.chart; if (c.tf !== "15m" || c.moment() !== at || c.state.full !== "BLIND|15m") return null; const t = c.chart.timeScale(), x = t.logicalToCoordinate(c.bars.length - 1), table = document.getElementById("cvTable").getBoundingClientRect(), box = document.getElementById("cvChart").getBoundingClientRect();
+      return { px: t.options().barSpacing, last: x / t.width(), under: c.layer.labelLayout.filter((l) => l.right > table.left - box.left && l.left < table.right - box.left && l.bottom > table.top - box.top && l.top < table.bottom - box.top && table.width).length }; }, NINE);
+    await expect.poll(async () => { const s = await seen(); return s && s.last > from && s.last < 0.76 && s.px >= least; }, { timeout: 15000 }).toBe(true);
+    await page.waitForTimeout(600); const s = await seen(); expect(s.px).toBeGreaterThanOrEqual(least); expect(s.under).toBe(0);
+    // two level names joined at the end of their line of 20 candles still end before the table
+    if (w > 640) expect(await page.evaluate(() => { const c = ChartView.chart, t = c.chart.timeScale(), table = document.getElementById("cvTable").getBoundingClientRect(), box = document.getElementById("cvChart").getBoundingClientRect(); return table.left - box.left - (t.logicalToCoordinate(c.bars.length - 1) + 20 * t.options().barSpacing + 66); })).toBeGreaterThanOrEqual(0);
+  }
+});

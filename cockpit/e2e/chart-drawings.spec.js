@@ -222,7 +222,7 @@ test.describe("drawings sit on their candles", () => {
     // 26 Dec 2026, the critic: "LH \u00b7 ChoCH" in grey, an "h" of High at the left edge, a pointer through the next word
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
     const r = await page.evaluate(async () => {
-      const c = ChartView.chart, b = c.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), out = { cut: 0, rail: 0 };
+      const c = ChartView.chart, b = c.bars, n = b.length, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), out = { cut: 0, rail: 0, even: 0 };
       const show = async (from, to) => { await c.camera.to({ from, to }, 0); await two(); }, set = async (l) => { c.layer.set(l); await two(); return c.layer.labelLayout; }, t = (k) => b.at(k).time;
       const hi = Math.max(...b.slice(-120).map((q) => q.high)), sky = hi + (hi - Math.min(...b.slice(-120).map((q) => q.low))) * 0.02;
       const name = (k, p, text, above) => ({ type: "label", t: t(k), p, text, color: "#000", above, size: 10, swing: true }), brk = (i, j, p, text, above) => ({ ...name(i, p, text, above), offLines: true, from: t(i), until: t(j) });
@@ -237,9 +237,11 @@ test.describe("drawings sit on their candles", () => {
       // another break's line where the word wants to stand: the word steps off it
       const at = c.series.coordinateToPrice(c.yOfPrice(sky) - 9), line = { type: "line", t1: t(-66), t2: t(-50), p1: at, p2: at, color: "#000", width: 1 };
       const w = (await set([line, brk(-62, -54, sky, "BOS", true)])).find((q) => q.text === "BOS"), y = c.yOfPrice(at); if (y > w.top && y < w.bottom) out.rail++;
+      // the dotted line of two exactly equal highs there: the word steps off it too
+      await set([]); const v = (await set([{ ...line, dash: "dotted" }, brk(-62, -54, sky, "BOS", true)])).find((q) => q.text === "BOS"); if (y > v.top && y < v.bottom) out.even++;
       return out;
     });
-    expect(r).toEqual({ joined: "ChoCH,LH", half: 0, cut: 0, rail: 0 });
+    expect(r).toEqual({ joined: "ChoCH,LH", half: 0, cut: 0, rail: 0, even: 0 });
   });
 
   test("equal highs whose name stands away point at their own dotted line", async ({ page }) => {

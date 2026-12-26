@@ -130,7 +130,7 @@
   // click on the price scale fits the candles again
   function viewOf(c, go, list) {
     const v = c.lastView(go.fit, 0.4), end = c.bars.at(-1); if (!v || !go.zones) return { ...v, auto: true };
-    let lo = Infinity, hi = -Infinity; for (const b of c.bars) if (b.time >= end.time - go.fit) { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); }
+    const first = Math.max(end.time - go.fit, c.bars[Math.max(0, Math.ceil(v.from))].time); let lo = Infinity, hi = -Infinity; for (const b of c.bars) if (b.time >= first) { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); }
     const most = (hi - lo) * 1.7, tf = go.tf, held = (d) => (d.vis || {})[tf] !== false && ((d.zone || d.way) && !(d.at > go.moment) || (["long", "short"].includes(d.tool) && d.at <= go.moment && d.at > go.moment - go.fit));
     const grown = (d) => { const p = d.points.slice(0, 3).map((q) => q.p); return [Math.min(lo, ...p), Math.max(hi, ...p)]; };
     let left = list.filter(held);

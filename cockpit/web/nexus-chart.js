@@ -154,7 +154,7 @@
         const half = (this.owner.chart ? this.owner.chart.timeScale().options().barSpacing : 6) * 0.4; // half a candle's body: wide on the daily (26 Dec 2026: the S of a BOS lay on one)
         let rails; // the lines of the breaks, read once a drawing
         let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
-        let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
+        let slants; // the swing lines and the lines of equal highs and lows, the exactly level ones too (26 Dec 2026: a ChoCH lay across two equal lows), read once a drawing and only when a break's or an equal high's word is placed
         const hairs = []; // the pointers drawn so far
         const cuts = (q, a, t, w, h) => { let lo = 0, hi = 1; for (const [p, d, f, e] of [[q.x1, q.x2 - q.x1, a - 1, a + w + 1], [q.y1, q.y2 - q.y1, t, t + h]]) { if (!d) { if (p <= f || p >= e) return false; continue; } const m = (f - p) / d, n = (e - p) / d; lo = Math.max(lo, Math.min(m, n)); hi = Math.min(hi, Math.max(m, n)); } return lo < hi; };
         // from a word to its own line. null: it stands beside it
@@ -207,7 +207,7 @@
           // It steps off another name the same way, and past a level only when no other place is free, its line's other side included
           // (26 Dec 2026: a CHoCH of 86.77 stood over yesterday's high, a BOS right of the newest candle)
           if (it.offLines) {
-            if (!slants) slants = this.items.filter((l) => l.type === "line" && l.p1 !== l.p2).map((l) => ({ x1: this.xFor(l, l.t1), y1: this.y(l.p1), x2: this.xFor(l, l.t2), y2: this.y(l.p2) })).filter((l) => l.x1 != null && l.x2 != null && l.y1 != null && l.y2 != null && l.x2 > l.x1);
+            if (!slants) slants = this.items.filter((l) => l.type === "line" && (l.p1 !== l.p2 || (l.dash === "dotted" && !l.session))).map((l) => ({ x1: this.xFor(l, l.t1), y1: this.y(l.p1), x2: this.xFor(l, l.t2), y2: this.y(l.p2) })).filter((l) => l.x1 != null && l.x2 != null && l.y1 != null && l.y2 != null && l.x2 > l.x1);
             const near = slants.filter((l) => l.x2 > left - 62 && l.x1 < left + w + 15), at = (l, x) => l.y1 + (l.y2 - l.y1) * (x - l.x1) / (l.x2 - l.x1);
             const crossed = (a, t) => near.some((l) => { const from = Math.max(l.x1, a - 1), to = Math.min(l.x2, a + w + 1); if (from >= to) return false; const y1 = at(l, from), y2 = at(l, to); return Math.max(y1, y2) > t - 1 && Math.min(y1, y2) < t + h + 1; });
             const named = (a, t, air = 0) => placed.some((o) => a < o.x2 + air && a + w > o.x1 - air && t < o.y2 && t + h > o.y1);
@@ -228,7 +228,7 @@
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 24 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (named(a, t, 3) ? 60 : 0) + (railed(a, t) ? 24 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 40 : split(a, t, w, h) ? 14 : 0) + (hairs.some((q) => cuts(q, a, t, w, h)) ? 60 : 0);
+                d += (over(a, t) ? 24 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (named(a, t, 3) ? 90 : 0) + (railed(a, t) ? 24 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h, -1) ? 34 : through(a, t, w, h) ? 14 : 0) + (split(a, t, w, h, 0) ? 70 : split(a, t, w, h) ? 14 : 0) + (hairs.some((q) => cuts(q, a, t, w, h)) ? 60 : 0);
                 if (best && d >= best.d) return; const q = hair(a, t, w, h, start, end, y); if (q && placed.some((o) => cuts(q, o.x1, o.y1, o.x2 - o.x1, o.y2 - o.y1))) d += 60;
                 if (!best || d < best.d) best = { a, t, d };
               };
@@ -1505,7 +1505,11 @@
       },
     };
     // the view that shows the last `ms` of the candles, the newest at the place its room leaves (showLast's own)
-    self.lastView = (ms, room = 0) => { const b = state.bars; if (!b.length) return null; const t0 = b[b.length - 1].time - ms; let i = 0; while (i < b.length - 1 && b[i].time < t0) i++; return { from: i - 0.5, to: b.length + 3 + room * (b.length - i) }; };
+    // how many candles a wide view may hold: each has 7 px sideways, so a body is a body and a wick stands free, on any screen. A phone keeps 48
+    // (the trader, 26 Dec 2026: "candles breath more sideways ... they feel crushed a little when u zoom out like that")
+    // Right of the newest: a level's line of 20 candles, its name (two joined are 62 px) and the Nexus table, so no name goes under the table
+    const AIR = 7, breathes = (room) => { const w = chart.timeScale().width(), all = w / AIR - 3.5, free = w > 640 ? 16 + 228 / AIR : 0, n = Math.max(48, Math.floor(Math.min(all / (1 + room), all - free))); return { n, free: Math.max(room * n, Math.min(free, all - n)) }; };
+    self.lastView = (ms, room = 0) => { const b = state.bars; if (!b.length) return null; const t0 = b[b.length - 1].time - ms; let i = 0; while (i < b.length - 1 && b[i].time < t0) i++; const most = room ? breathes(room) : null, tight = most && b.length - i >= most.n; if (tight) i = b.length - most.n; return { from: i - 0.5, to: b.length + 3 + (tight ? most.free : room * (b.length - i)) }; };
     // a picture of the chart laid over it while something loads under it. lift(): it fades, and what is under it stands there
     self.curtain = () => {
       const pic = self.shot(); if (!pic) return () => {};

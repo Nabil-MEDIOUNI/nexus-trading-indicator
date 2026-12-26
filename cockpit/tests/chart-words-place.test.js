@@ -6,7 +6,7 @@ const { test } = require("node:test"), assert = require("node:assert"), fs = req
 const KNOWN = {
   "box dotted": "a session: its edges are `dotted`, its sides are `sides`",
   "line dotted session": "a session's high or low: `dotted`",
-  "line dotted": "equal highs or lows: short, from turn to turn, their own name in the middle",
+  "line dotted": "equal highs or lows, tilted or exactly level: `slants`",
   "line": "a swing's leg (`slants`) or a break's own line, which its word stands beside",
   "line dashed": "a swing's leg of the chart's own timeframe: `slants`",
   "line level": "a level: `levels`",
