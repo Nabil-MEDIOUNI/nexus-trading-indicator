@@ -315,6 +315,17 @@ class Telling(unittest.TestCase):
         self.assertIn("Price came back", " ".join(self.told([read(), gone(97.0), read(turn=t)], cs)))  # fmt: skip
         self.assertIn("Price came back", " ".join(self.told([read(), read(turn=t)], cs[1:], [["PDL", 97.0]])))  # fmt: skip
 
+    def test_two_of_one_height_are_marked_in_the_list(self):
+        """Overlooked on four charts: two equal lows are one small turn, the second of them."""
+        cs = [c(0, 102, 99, 101), c(1, 102, 98, 100), c(2, 103, 98, 100)]
+        with (
+            mock.patch.object(taken.R, "rows", lambda *a: cs),
+            mock.patch.object(taken.G, "averages", lambda x: [1.0] * len(x)),
+        ):
+            said = taken.table("x", "5m", cs[1][0], cs[2][0] + STEP)
+        self.assertIn("102= 98 100 ~1 | ", said)
+        self.assertTrue(said.endswith("103 98= 100 ~1"), said)
+
     def test_a_day_of_the_month_before_is_never_read(self):
         """Chart 33: "02 00:00" was asked before the replay reached it, and the second of the month before came."""
         day = 1440 * 60000

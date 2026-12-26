@@ -269,14 +269,21 @@ def done():
         return []
 
 
+def in_numbers(c, x, before):
+    """High, low, close and the average candle. A high or low of the same price as the candle before has "=" behind it: on the chart two of one
+    height are seen at a glance, in a list they were overlooked four times (26 Dec 2026, charts 19, 26, 31 and 34)."""
+    same = lambda k: "=" if before and before[k] == c[k] else ""  # noqa: E731
+    return f"{c[2]:.6g}{same(2)} {c[3]:.6g}{same(3)} {c[4]:.6g} ~{x:.2g}"
+
+
 def table(day, tf, a, b):
     """Closed candles in numbers, each with the average candle at its close (a V is measured in it)."""
     every = R.rows(day, tf, 0, b)
-    cs = [(c, x) for c, x in zip(every, G.averages(every), strict=True) if c[0] >= a]
+    cs = [(c, x, b4) for c, x, b4 in zip(every, G.averages(every), [None, *every], strict=False) if c[0] >= a]  # fmt: skip
     out, d = [], None
-    for c, x in cs:
+    for c, x, b4 in cs:
         now, t = R.stamp(c[0]).split()
-        out.append(f"{now + ' ' if now != d else ''}{t} " + " ".join(f"{v:.6g}" for v in c[2:5]) + f" ~{x:.2g}")  # fmt: skip
+        out.append(f"{now + ' ' if now != d else ''}{t} {in_numbers(c, x, b4)}")
         d = now
     return "\n".join(" | ".join(out[k : k + 8]) for k in range(0, len(out), 8))
 
@@ -332,20 +339,11 @@ def within(at):
             f"No {r['tf']} candle opened at {at} in the last {back}: the replay stands at {R.stamp(now)}."
         )
     every = R.rows(r["id"], low, a - 600 * step, now)
-    rows = [
-        (c, x)
-        for c, x in zip(every, G.averages(every), strict=True)
-        if c[0] >= a - 30 * step
-    ]
+    rows = [(c, x, b4) for c, x, b4 in zip(every, G.averages(every), [None, *every], strict=False) if c[0] >= a - 30 * step]  # fmt: skip
     print(
         f"{low}, from 30 candles before {at}. Candle, high, low, close, ~the average candle:"
     )
-    out = [
-        f"{R.stamp(c[0]).split()[1]} "
-        + " ".join(f"{v:.6g}" for v in c[2:5])
-        + f" ~{x:.2g}"
-        for c, x in rows
-    ]
+    out = [f"{R.stamp(c[0]).split()[1]} {in_numbers(c, x, b4)}" for c, x, b4 in rows]
     print("\n".join(" | ".join(out[k : k + 8]) for k in range(0, len(out), 8)))
 
 
