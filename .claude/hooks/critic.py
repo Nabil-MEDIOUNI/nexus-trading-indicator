@@ -36,11 +36,20 @@ FOCUS = [
 
 
 def load():
-    try:
-        with open(STATE, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
+    """What was kept. Only a file that is not there is an empty memory: one another hook is just writing is read again, and one that stays unreadable
+    stops this call. On 26 December 2026 such a moment was taken for an empty memory and saved: the desk, the reports and the turn were gone, and
+    the played charts were counted as 0 from then on."""
+    for n in range(20):
+        try:
+            with open(STATE, encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            if not os.path.isdir(HOME) or n > 2:
+                return {}
+        except (OSError, ValueError):
+            if n == 19:
+                raise
+        time.sleep(0.02)
 
 
 def save(s):
@@ -137,6 +146,8 @@ def main(a):
         raise SystemExit(__doc__)
     n = piled(s)
     save(s)
+    if not s.get("desk"):
+        print("NO DESK IS NAMED: the played charts are not counted. Name it with `critic.py desk FOLDER`.")  # fmt: skip
     print(f"Since the last report: {n[0]} of {CHARTS} charts, {n[1]} of {COMMITS} commits, {n[2]:.1f} of {HOURS} hours. {'Due.' if due(s, now) else 'Not due.'}")  # fmt: skip
 
 

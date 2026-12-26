@@ -46,6 +46,20 @@ class Trigger(unittest.TestCase):
         self.state(told=time.time() - 601)
         self.assertIn("CRITIC", tool())
 
+    def test_a_memory_that_cannot_be_read_is_never_saved_over(self):
+        # 26 December 2026: read in the moment another hook wrote it, it was taken for empty, and the desk and the reports were gone
+        p = os.path.join(self.home.name, "state.json")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write('{"desk": "half wri')
+        self.assertEqual(self.run_(hook_event_name="PostToolUse"), "")
+        with open(p, encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"desk": "half wri')
+
+    def test_a_desk_that_is_not_named_is_said_aloud(self):
+        self.assertNotIn("NO DESK", self.run_("status"))
+        self.state(desk=None)
+        self.assertIn("NO DESK IS NAMED", self.run_("status"))
+
     def test_a_turn_does_not_end_while_it_is_due_but_is_held_once_only(self):
         self.charts(12)
         self.assertEqual(json.loads(self.run_(hook_event_name="Stop"))["decision"], "block")  # fmt: skip

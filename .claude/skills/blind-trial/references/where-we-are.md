@@ -189,3 +189,6 @@ sentence.
 
 **Charts 76 to 78 (26 Dec, 08:57 to 09:21):** 1H, 1D, 15m. 76 and 78 right for both. **Chart 77 missed by Claude at its first stop (the script right):** the printed line of an old pair of equal highs said how far price went after, not that a newer pair had replaced it before price reached it. The list now says "replaced untouched by the next pair", with a test. No drawing fault since chart 74: 5 of the new 20, 1 miss of the 1 allowed.
 **The status (237):** always in view under the prompt, from `.claude/hooks/status.js` (`now "WORDS"`, `chart N`, `set KEY JSON`), charts and pace read from the desk's record. At a passed concept: `set concepts` and `set exam`.
+
+**Chart 79 (15m), missed by Claude (the script right):** the low of New York PM was its first candle's, 106.41, and Claude read 106.449. Second miss, so the clean 20 begins at chart 78 and ends at chart 97 at the earliest. The checklist now asks for the first, last, highest and lowest candle of every period that ends.
+**The critic's trigger had lost its memory (26 Dec, found on his question 240):** read in the moment another hook wrote it, the file was taken for empty and saved over: no desk, no count of charts, the turn back at the first focus. Mended with a test that fails without it, the counts put back (4 of 12 charts, turn 8 of its list: the concepts already passed).

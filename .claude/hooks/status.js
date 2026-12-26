@@ -5,7 +5,7 @@
 //   node .claude/hooks/status.js                     the lines
 //   node .claude/hooks/status.js now "WORDS"         what is being done now
 //   node .claude/hooks/status.js chart N             chart N was opened now: the pace is measured from it
-//   node .claude/hooks/status.js set KEY JSON        a part of the file (concepts, exam, critic, each, after, desk)
+//   node .claude/hooks/status.js set KEY JSON        a part of the file (concepts, exam, desk)
 const fs = require("fs"), path = require("path");
 const DIR = process.env.NEXUS_STATUS || path.join(process.env.LOCALAPPDATA || require("os").tmpdir(), "nexus-trading-indicator", "training");
 const FILE = path.join(DIR, "status.json"), BAR = 20, MISSES = 1, OLD = 45 * 60000, LONG = 40 * 60000;
@@ -36,34 +36,53 @@ function pace(opened) {
   return gaps.length > 2 ? gaps[gaps.length >> 1] / 60000 : null;
 }
 
-const ROW = (head, words) => `${head.padEnd(9)}${words}`;
+const WIDE = 78, HEAD = 9;
+// One row, broken between words when the window is narrower: nothing is ever cut off
+function row(head, words, wide = WIDE) {
+  const out = [""];
+  for (const w of words.split(" ")) { const at = out.length - 1; if (out[at] && (out[at] + " " + w).length > Math.max(20, wide - HEAD)) out.push(w); else out[at] += (out[at] ? " " : "") + w; }
+  return out.map((l, i) => (i ? "" : head).padEnd(HEAD) + l).join("\n");
+}
 
-// Plain sentences and no signs (the trader, 26 December 2026: "less ai slop and emoji, I need human ready content")
-function lines(s, rows, now) {
-  const out = [], all = s.concepts || [], of = (state) => all.map((c, i) => (c.state === state ? `${i + 1} ${c.name}` : "")).filter(Boolean).join(", ");
-  if (all.length) out.push(ROW("Passed", `${of("passed") || "none yet"}. That is ${all.filter((c) => c.state === "passed").length} of ${all.length} concepts.`));
-  const e = s.exam;
-  if (e && rows) {
-    const r = run(rows, e.from), left = Math.max(0, BAR - r.done), each = pace(s.opened);
-    const time = !left ? "All 20 are done, the critic looks next." : each ? `About ${span(left * each)} left if nothing goes wrong, so around ${clock(now + left * each * 60000)}.` : "Time left not measured yet.";
-    out.push(ROW("Exam", `${of("now") || e.name}: ${Math.min(BAR, r.done)} of ${BAR} charts in a row. Read right by Claude ${r.eye}, by the scripts ${r.script}. ${time}`));
+// Five short rows in plain sentences, no signs (the trader, 26 December 2026: "less ai slop and emoji, I need human ready content", then
+// "clean and easy to read and not too long and don't let it truncate and true and effective")
+function lines(s, rows, now, critic, wide) {
+  const out = [], all = s.concepts || [], at = all.findIndex((c) => c.state === "now"), left = all.filter((c) => c.state === "left").map((c) => c.name), put = (h, w) => out.push(row(h, w, wide));
+  if (at >= 0) put("Concept", `${at + 1} of ${all.length}: ${all[at].name}. ${all.filter((c) => c.state === "passed").length} passed.`);
+  if (s.exam && rows) {
+    const r = run(rows, s.exam.from), open = rows.at(-1)?.open ? 1 : 0, done = Math.min(BAR, r.done - (r.done ? open : 0)), more = BAR - done, each = pace(s.opened);
+    put("Exam", !more ? "All 20 charts are done, now the critic checks them." : `${done} of ${BAR} charts. ${each ? `About ${span(more * each)} left, around ${clock(now + more * each * 60000)}.` : "Time left not measured yet."}`);
   }
-  if (s.now) out.push(ROW(now - s.now.at > OLD ? "Paused" : "Now", `${s.now.words}, since ${clock(s.now.at)}.`));
-  if (s.critic) out.push(ROW("Critic", s.critic));
-  if (of("left")) out.push(ROW("Next", `${of("left")}. ${s.each || ""}`.trim()));
-  if (s.after) out.push(ROW("Later", s.after));
+  if (s.now) put(now - s.now.at > OLD ? "Paused" : "Now", `${s.now.words}, since ${clock(s.now.at)}.`);
+  if (critic) put("Critic", critic.since ? `At work since ${clock(critic.since)}.` : critic.left > 0 ? `Next check in ${critic.left} charts or sooner.` : "Due now.");
+  if (left.length) put("Next", `${left.join(", ")}, then the mixes.`);
   return out;
 }
 
+const json = (p) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; } };
+
+// Every finished chart, and the one being read with the misses it already has
 function read(s) {
-  try { return fs.readFileSync(path.join(s.desk, s.exam.file), "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)); } catch { return null; }
+  try {
+    const rows = fs.readFileSync(path.join(s.desk, s.exam.file), "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)), c = json(path.join(s.desk, s.exam.file.replace("-played.jsonl", "-chart.json")));
+    const miss = (k) => !c.stops.some((x) => (x[k] || []).length);
+    return c && c.stops && !c.end ? [...rows, { open: true, eye: miss("eye_wrong"), script: miss("script_wrong"), chart: miss("chart_wrong") }] : rows;
+  } catch { return null; }
 }
 
-module.exports = { run, pace, lines, span };
+// What the critic's own trigger keeps (critic.py): how many charts until it is due, or since when it works
+function critic(s, now) {
+  const c = json(path.join(DIR, "..", "critic", "state.json"));
+  if (!c || !c.desk) return null;
+  const played = fs.readdirSync(s.desk).filter((f) => f.endsWith("played.jsonl")).reduce((n, f) => n + fs.readFileSync(path.join(s.desk, f), "utf8").split("\n").filter((l) => l.trim()).length, 0);
+  return { left: 12 - (played - (c.charts ?? played)), since: c.started && now / 1000 - c.started < 7200 ? c.started * 1000 : null };
+}
+
+module.exports = { run, pace, lines, span, row };
 if (require.main === module) {
   const [what, a, b] = process.argv.slice(2), s = load();
   if (what === "now") save({ ...s, now: { words: a, at: Date.now() } });
   else if (what === "chart") { if (!(s.opened || {})[a]) save({ ...s, opened: Object.fromEntries(Object.entries({ ...s.opened, [a]: Date.now() }).slice(-15)) }); }
   else if (what === "set") save({ ...s, [a]: JSON.parse(b) });
-  else process.stdout.write(lines(s, read(s), Date.now()).join("\n"));
+  else { let c = null; try { c = critic(s, Date.now()); } catch { /* said by its own trigger */ } process.stdout.write(lines(s, read(s), Date.now(), c, Math.min(WIDE, (Number(process.env.COLUMNS) || WIDE + 4) - 4)).join("\n")); };
 }
