@@ -324,10 +324,12 @@ def within(at):
     r = T.kept(CHART)
     low, now = LOW[r["tf"]], r["moment"]
     step = G.TF_MIN[low] * MIN
-    a = next((c[0] for c in reversed(R.rows(r["id"], r["tf"], now - 60 * G.TF_MIN[r["tf"]] * MIN, now)) if R.stamp(c[0]) == at), None)  # fmt: skip
+    # on the daily a day of the month comes twice in 60 candles: the older one is never meant (26 Dec 2026, chart 33)
+    back = 27 if r["tf"] == "1d" else 60
+    a = next((c[0] for c in reversed(R.rows(r["id"], r["tf"], now - back * G.TF_MIN[r["tf"]] * MIN, now)) if R.stamp(c[0]) == at), None)  # fmt: skip
     if a is None:  # never the same day of the month before (25 Dec 2026)
         raise SystemExit(
-            f"No {r['tf']} candle opened at {at} in the last 60: the replay stands at {R.stamp(now)}."
+            f"No {r['tf']} candle opened at {at} in the last {back}: the replay stands at {R.stamp(now)}."
         )
     every = R.rows(r["id"], low, a - 600 * step, now)
     rows = [

@@ -315,6 +315,24 @@ class Telling(unittest.TestCase):
         self.assertIn("Price came back", " ".join(self.told([read(), gone(97.0), read(turn=t)], cs)))  # fmt: skip
         self.assertIn("Price came back", " ".join(self.told([read(), read(turn=t)], cs[1:], [["PDL", 97.0]])))  # fmt: skip
 
+    def test_a_day_of_the_month_before_is_never_read(self):
+        """Chart 33: "02 00:00" was asked before the replay reached it, and the second of the month before came."""
+        day = 1440 * 60000
+        asked = []
+        rows = lambda i, tf, a, b: asked.append((b - a) // day) or []  # noqa: E731
+        for tf in ("1d", "4h"):
+            with (
+                mock.patch.object(
+                    taken.T,
+                    "kept",
+                    lambda *a, tf=tf: {"id": "x", "tf": tf, "moment": T0},
+                ),
+                mock.patch.object(taken.R, "rows", rows),
+                self.assertRaises(SystemExit),
+            ):
+                taken.within("02 00:00")
+        self.assertEqual(asked, [27, 10])
+
     def test_a_turn_without_a_sweep_names_its_own_side(self):
         """Chart 23: "Swept: this candle went under P4HL", then a CHoCH down with "No level was swept on the way"."""
         t = {**TURN, "v": "no level", "swept": []}
