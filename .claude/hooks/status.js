@@ -5,7 +5,7 @@
 //   node .claude/hooks/status.js                     the lines
 //   node .claude/hooks/status.js now "WORDS"         what is being done now
 //   node .claude/hooks/status.js chart N             chart N was opened now: the pace is measured from it
-//   node .claude/hooks/status.js set KEY JSON        a part of the file (concepts, exam, after, desk)
+//   node .claude/hooks/status.js set KEY JSON        a part of the file (concepts, exam, critic, each, after, desk)
 const fs = require("fs"), path = require("path");
 const DIR = process.env.NEXUS_STATUS || path.join(process.env.LOCALAPPDATA || require("os").tmpdir(), "nexus-trading-indicator", "training");
 const FILE = path.join(DIR, "status.json"), BAR = 20, MISSES = 1, OLD = 45 * 60000, LONG = 40 * 60000;
@@ -36,17 +36,22 @@ function pace(opened) {
   return gaps.length > 2 ? gaps[gaps.length >> 1] / 60000 : null;
 }
 
+const ROW = (head, words) => `${head.padEnd(9)}${words}`;
+
+// Plain sentences and no signs (the trader, 26 December 2026: "less ai slop and emoji, I need human ready content")
 function lines(s, rows, now) {
-  const out = [], all = s.concepts || [];
-  if (all.length) out.push(`🎓 ${all.map((c) => `${{ passed: "✅", now: "▶️", left: "⬜" }[c.state]} ${c.name}`).join("  ")}`);
+  const out = [], all = s.concepts || [], of = (state) => all.map((c, i) => (c.state === state ? `${i + 1} ${c.name}` : "")).filter(Boolean).join(", ");
+  if (all.length) out.push(ROW("Passed", `${of("passed") || "none yet"}. That is ${all.filter((c) => c.state === "passed").length} of ${all.length} concepts.`));
   const e = s.exam;
   if (e && rows) {
-    const r = run(rows, e.from), left = Math.max(0, BAR - r.done), each = pace(s.opened), full = Math.min(10, Math.round((r.done / BAR) * 10));
-    const time = each && left ? `about ${span(left * each)} if no new fault, until ${clock(now + left * each * 60000)}` : left ? "time not measured yet" : "bar reached, the critic looks next";
-    out.push(`📊 ${e.name} exam ${"█".repeat(full)}${"░".repeat(10 - full)} ${Math.min(BAR, r.done)} of ${BAR} charts   👁️ ${r.eye} right   🤖 ${r.script} right   ⏱️ ${time}`);
+    const r = run(rows, e.from), left = Math.max(0, BAR - r.done), each = pace(s.opened);
+    const time = !left ? "All 20 are done, the critic looks next." : each ? `About ${span(left * each)} left if nothing goes wrong, so around ${clock(now + left * each * 60000)}.` : "Time left not measured yet.";
+    out.push(ROW("Exam", `${of("now") || e.name}: ${Math.min(BAR, r.done)} of ${BAR} charts in a row. Read right by Claude ${r.eye}, by the scripts ${r.script}. ${time}`));
   }
-  if (s.now) out.push(`${now - s.now.at > OLD ? "⏸️ Quiet since" : "🔨 Now, since"} ${clock(s.now.at)}: ${s.now.words}`);
-  if (s.after) out.push(`⏳ Left after it: ${s.after}`);
+  if (s.now) out.push(ROW(now - s.now.at > OLD ? "Paused" : "Now", `${s.now.words}, since ${clock(s.now.at)}.`));
+  if (s.critic) out.push(ROW("Critic", s.critic));
+  if (of("left")) out.push(ROW("Next", `${of("left")}. ${s.each || ""}`.trim()));
+  if (s.after) out.push(ROW("Later", s.after));
   return out;
 }
 
