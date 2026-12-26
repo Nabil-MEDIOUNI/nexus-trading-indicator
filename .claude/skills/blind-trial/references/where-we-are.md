@@ -1,6 +1,6 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 26 December 2026, 00:30.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 26 December 2026, 01:33.
 
 **He said "continue" (231, 25 December, 22:09).** The training goes on without a question.
 
@@ -36,6 +36,11 @@ lines first. His 236: every concept from high to low, the count and sources in [
 ([the look](plans/critic/2026-12-26-look.md)) said NOT PASSED for the look. Mended the same night: no silence, the level lit, one trip down the timeframes, the true first
 turn, an older level with its price, and a light that answers on a resting screen. Open from it: the phone's view (candles one pixel wide), a sweep that is "past, then
 back" one step down asked in the round, the three titles of a video, the high candle beside the low ones.
+**The exam at chart 23 (26 December, 01:33): 11 charts, Claude 9 right (missed 19 and 23), the script 11, no drawing fault.** The last 20 can hold one miss, so chart 39 is
+the first that can end it. The critic's third report (`plans/critic/2026-12-26-passed.md`): concepts 1 to 3 hold, liquidity not yet. Its five points are mended with tests: a
+candle told with all it did, five candles or more past a level no sweep, a sweep undone is told, one word for a V on its limit, the story by the clock. A replay now holds 2,000
+candles before its moment, as the script. Still open: the live chart starts its average 1,000 candles back (2 of 41 pairs on 1H differ), the 4H swing against a turn is never
+said, charts with yesterday's level to the tick, a gap over midnight and a clock week, the years scripts draw from both halves of the Study weeks.
 
 - Every answer goes candle by candle from the numbers, the swing too. No change in `cockpit/web` while a play runs: the page loads anew.
 - The training desks: 1192 (he watches it) and 1193 (spare), data in `C:/Users/nabil/.claude/jobs/cfa99a0e/desk`. `desks.py` in that job's `tmp` starts both

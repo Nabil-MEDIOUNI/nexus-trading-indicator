@@ -260,6 +260,12 @@ class Telling(unittest.TestCase):
         t = {**t, "swept": ["Asia low"], "took": [["Asia low", 99, 38]]}
         self.assertEqual(taken.turn_words(t), "Price came back over Asia low, then the CHoCH.")  # fmt: skip
 
+    def test_a_turn_without_a_sweep_names_its_own_side(self):
+        """Chart 23: "Swept: this candle went under P4HL", then a CHoCH down with "No level was swept on the way"."""
+        t = {**TURN, "v": "no level", "swept": []}
+        self.assertEqual(taken.turn_words({**t, "dir": -1}), "No high was swept before this CHoCH down.")  # fmt: skip
+        self.assertEqual(taken.turn_words(t, False), "No low was swept before this turn up.")  # fmt: skip
+
     def test_the_script_starts_as_far_back_as_the_page(self):
         """Chart 20: a pair of equal highs was one for the script and none for the page: their averages began at other candles."""
         here = os.path.dirname(os.path.abspath(__file__))

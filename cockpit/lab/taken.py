@@ -538,7 +538,8 @@ def turn_words(t, lit=True, now=None):
     """now: spoken(). A level of a name that has another price there too is told with its price, or two PWL seem one (the critic, 26 Dec 2026)."""
     way = "up" if t["dir"] == 1 else "down"
     if t["v"] == "no level":
-        return f"No level was swept on the way to {'this CHoCH' if lit else f'this turn {way}'}."  # fmt: skip
+        # its own side, or it contradicts the line before: a low just swept, then a CHoCH down (26 Dec 2026, chart 23)
+        return f"No {'low' if t['dir'] == 1 else 'high'} was swept before {'this CHoCH' if lit else 'this turn'} {way}."  # fmt: skip
     # of two levels of one name the last one before the turn: the furthest (26 Dec 2026, chart 20: 107.22 was told of three down to 104.61)
     now, price = (
         now or {},
