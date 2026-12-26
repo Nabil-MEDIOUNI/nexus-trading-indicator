@@ -21,7 +21,7 @@ number that proves it, measure it, and stop when it falls short. `python cockpit
 | 10 | Every Cockpit tool is used right | A list of the 21 drawing tools and each indicator: drawn by command, read back, seen in Chrome | No such list yet. The training uses the levels, the light and the words | No |
 | 11 | It can be told as a tutorial | A stranger follows it with the sound off, judged by fixed questions | The story reads well, no titles, no pauses (round 4) | No |
 
-A concept is called passed when 1, 3, 4, 5 and 6 hold for it, 2 reaches its bar, and the critic agrees. 7 to 11 belong to the platform: before the first mix.
+A concept is called passed when 1, 3, 4, 5 and 6 hold for it, 2 reaches its bar, and the critic agrees. 7, 9, 10 and 11 belong to the platform: before the first mix. 8 waits until the mixes have passed (242).
 
 ## What the 10 missed charts have in common
 
@@ -51,7 +51,7 @@ None of these is about charts. That they fit is our judgement.
 
 ## Next, in this order
 
-1. Claim 7 at the critic's next round: five faults hidden in a copy of the scripts, never in the running ones. It is told that there may be some, not how many. Found under 4 of 5: its brief is mended.
+1. Claim 7 at the critic's next round: faults hidden in a copy of the scripts, never in the running ones. It is told that there may be some, not how many. Found under 4 in 5: its brief is mended.
 2. Claim 4: the situations never met on a timeframe become made up charts, and `pick` deals the thin ones first.
 3. Claim 10: the list of tools, each drawn, read back and seen.
-4. Claims 8, 9 and 11 before the first mix.
+4. Claims 9 and 11 before the first mix. Claim 8 only when setups begin (242, [method-of-training.md](method-of-training.md)).
