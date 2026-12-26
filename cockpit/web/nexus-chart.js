@@ -163,11 +163,12 @@
           if (it.until != null) { const e = this.x(it.until), n = this.x(it.t); if (e != null && n != null) left = Math.min(left, e - (this.owner.chart ? this.owner.chart.timeScale().options().barSpacing : 6) * 0.45 - 2 - w); }
           // a level's name whose place is past the right edge stands at the edge, on its line, so a level is never a line without a
           // name (22 Dec 2026: on the live chart the names of the previous 4H and daily levels were cut off)
-          const edge = W / hr - w - 4, x1 = it.pinFrom != null ? this.x(it.pinFrom) : null, pinned = right && x1 != null && x1 < edge && left > edge;
-          if (pinned) { // left of the Nexus table when the level runs behind it
-            left = edge;
+          const edge = W / hr - w - 4, x1 = it.pinFrom != null ? this.x(it.pinFrom) : null; let pinned = right && x1 != null && x1 < edge && left > edge;
+          // left of the Nexus table when the level runs behind it, or its name would stand under it (26 Dec 2026: only the P of P4HH was seen)
+          if (pinned) left = edge;
+          if (right) {
             if (table === undefined) { const e = this.owner.chart ? document.getElementById("cvTable") : null, a = e && e.offsetWidth ? e.getBoundingClientRect() : null, o = a && this.owner.chart.chartElement().getBoundingClientRect(); table = a ? { left: a.left - o.left, right: a.right - o.left, top: a.top - o.top, bottom: a.bottom - o.top } : null; }
-            if (table && y - h - 1 < table.bottom && y > table.top && left + w > table.left && left < table.right) left = table.left - w - 6;
+            if (table && y - h - 1 < table.bottom && (pinned ? y : y + h / 2) > table.top && left + w > table.left && left < table.right && table.left - w - 6 > (x1 == null ? 0 : x1)) { left = table.left - w - 6; pinned = true; }
           }
           let top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
           // a swing's name clears the wicks beside its candle too, so does EQH or EQL: the next candle's ran through the word High (24 Dec 2026)
@@ -186,19 +187,26 @@
           const cut = (t) => levels.find((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
           if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other; }
           // the word of a break or of equal highs steps off a swing line that runs through it: the nearest free place, never later than
-          // its candle and never on a candle. None within reach: it stays (24 Dec 2026: the word CHoCH lay on the line down to a Low)
+          // its candle and never on a candle. None within reach: it stays (24 Dec 2026: the word CHoCH lay on the line down to a Low).
+          // It steps off another name the same way, and past a level only when no other place is free, its line's other side included
+          // (26 Dec 2026: a CHoCH of 86.77 stood over yesterday's high, a BOS right of the newest candle)
           if (it.offLines) {
             if (!slants) slants = this.items.filter((l) => l.type === "line" && l.p1 !== l.p2).map((l) => ({ x1: this.xFor(l, l.t1), y1: this.y(l.p1), x2: this.xFor(l, l.t2), y2: this.y(l.p2) })).filter((l) => l.x1 != null && l.x2 != null && l.y1 != null && l.y2 != null && l.x2 > l.x1);
             const near = slants.filter((l) => l.x2 > left - 26 && l.x1 < left + w + 2), at = (l, x) => l.y1 + (l.y2 - l.y1) * (x - l.x1) / (l.x2 - l.x1);
             const crossed = (a, t) => near.some((l) => { const from = Math.max(l.x1, a - 1), to = Math.min(l.x2, a + w + 1); if (from >= to) return false; const y1 = at(l, from), y2 = at(l, to); return Math.max(y1, y2) > t - 1 && Math.min(y1, y2) < t + h + 1; });
-            if (crossed(left, top)) {
+            const named = (a, t) => placed.some((o) => a < o.x2 && a + w > o.x1 && t < o.y2 && t + h > o.y1);
+            if (crossed(left, top) || named(left, top)) {
               const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 26 && q.x < left + w + 1).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
               const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t);
               let best = null;
               for (let dx = 0; dx <= 24; dx += 2) for (let dy = 0; dy <= 24; dy += 2) {
                 if (best && dx + dy >= best.d) break;
-                const a = left - dx, t = it.above ? top - dy : top + dy;
-                if (!crossed(a, t) && !on(a, t) && !levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a)) best = { d: dx + dy, a, t };
+                for (const other of [false, true]) {
+                  const a = left - dx, up = !!it.above !== other, t = other ? (up ? y - 3 - h - dy : y + 3 + dy) : up ? top - dy : top + dy;
+                  const past = levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1)), d = dx + dy + (past ? 30 : 0) + (other ? 6 : 0);
+                  if (best && d >= best.d) continue;
+                  if (!crossed(a, t) && !on(a, t) && !named(a, t) && !levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a)) best = { d, a, t };
+                }
               }
               if (best) { left = best.a; top = best.t; }
             }
@@ -216,7 +224,7 @@
           for (let k = 0; k < 8; k++) {
             const hitBox = placed.find((r) => left < r.x2 && left + w > r.x1 && top < r.y2 && top + h > r.y1);
             if (!hitBox) break;
-            left = pinned ? hitBox.x1 - w - 3 : hitBox.x2 + 3;
+            left = pinned || it.until != null ? hitBox.x1 - w - 3 : hitBox.x2 + 3; // a break's word never later than its candle
           }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
           this.labelLayout.push({ text: it.text, left, right: left + w, top, bottom: top + h });

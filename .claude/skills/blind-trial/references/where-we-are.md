@@ -176,3 +176,5 @@ sentence.
    own drawings. School chart 6 (`35316ee05a`, Wed 19:00) holds the order drawn his way: 98.78, stop 97.65, target 100.98. That was the
    way there. He is not asked (24 December): what only he knows stays open.
 11. **Now (24 December): the backbone passed, whole days run.** The one resume point is "Where it stands" in `training.md`. Start there.
+
+**Charts 58 to 61 (26 Dec, 06:17):** 15m, 5m (a week with one clock changed), 4H, 1H, right for both. Mended after chart 61 for every chart, with two tests: the word of a break takes a free place on its own side of a level (chart 60: a CHoCH of 86.77 stood over PDH) and never comes after its candle, and a level's name never stands under the Nexus table.

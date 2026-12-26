@@ -119,6 +119,37 @@ test.describe("drawings sit on their candles", () => {
     expect(r.enough).toBe(true); expect(r.on).toBeLessThanOrEqual(2); // no free place beside a crowd of candles: it stays with its line
   });
 
+  test("the word of a break stays on its own side of a level, and never comes after its candle", async ({ page }) => {
+    // 26 Dec 2026: on the 4H a CHoCH of 86.77 stood over yesterday's high and read as a break of it, on the 1H a BOS stood right of the newest candle
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), n = b.length, seen = b.slice(-120);
+      const top = Math.min(...seen.map((q) => c.yOfPrice(q.high))) - 30, price = (y) => c.series.coordinateToPrice(y), word = { type: "label", t: b[n - 8].time, until: b[n - 5].time, p: price(top), text: "BOS", color: "#000", size: 9, above: true, swing: true, offLines: true };
+      const slant = { type: "line", t1: b[n - 60].time, p1: price(top - 11), t2: b[n - 2].time, p2: price(top - 8), color: "#000", width: 1 }, level = { type: "line", level: true, t1: b[n - 80].time, p1: price(top - 18), t2: b[n - 1].time, p2: price(top - 18), color: "#000", width: 1 };
+      c.layer.set([level, slant, word]); await two(); const own = c.layer.labelLayout[0], line = c.yOfPrice(level.p1);
+      const name = { type: "label", t: b[n - 6].time, p: price(top - 1), text: "HH", color: "#000", size: 9, above: true };
+      c.layer.set([name, word]); await two(); const [hh, w] = c.layer.labelLayout;
+      return { past: own.bottom <= line + 1, over: w.left < hh.right && w.right > hh.left && w.top < hh.bottom && w.bottom > hh.top, late: w.right > c.xOf(word.until) };
+    });
+    expect(r).toEqual({ past: false, over: false, late: false });
+  });
+
+  test("a level's name never stands under the Nexus table", async ({ page }) => {
+    // 26 Dec 2026: on a window of 1280 only the P of P4HH was seen, the table lay over the rest
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), o = c.chart.chartElement().getBoundingClientRect(), t = document.getElementById("cvTable").getBoundingClientRect();
+      const y = t.top - o.top + 40, p = c.series.coordinateToPrice(y), out = [];
+      for (const dx of [-20, 30]) {
+        const x = t.left - o.left + dx, at = c.chart.timeScale().coordinateToLogical(x), last = b.at(-1).time, step = 15 * 60000, end = last + Math.round(at - (b.length - 1)) * step;
+        c.layer.set([{ type: "label", t: end, p, text: "P4HH", color: "#000", side: "right", size: 10, pinFrom: b.at(-60).time }]); await two();
+        const l = c.layer.labelLayout[0]; out.push(!!l && !(l.left < t.right - o.left && l.right > t.left - o.left && l.top < t.bottom - o.top && l.bottom > t.top - o.top));
+      }
+      return out;
+    });
+    expect(r).toEqual([true, true]);
+  });
+
   test("the volume lies behind the candles and Nexus's names", async ({ page }) => {
     // 24 Dec 2026: painted over them it paled the name of a low that stood on a tall bar
     await openChart(page); expect(await page.evaluate(() => ChartView.chart.chart.panes()[0].getSeries()[0].seriesType())).toBe("Histogram");
