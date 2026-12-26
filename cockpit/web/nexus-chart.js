@@ -147,6 +147,7 @@
         let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
         const taken = this.owner.taken ? this.owner.taken() : []; // what the positions and the selected candles cover (draw-tools.js)
         const levels = this.levelLines = this.items.filter((l) => l.level).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
+        let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
         let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
@@ -199,15 +200,23 @@
             const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 && q.x < left + w + 4).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
             const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
             const free = (a, t) => !crossed(a, t) && !on(a, t) && !named(a, t) && !run(a, t), beyond = (a, t, up) => levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1));
-            // the word of a break takes the free place nearest to its own line: over it, under it, further left, or level with it before its start
-            // (26 Dec 2026: the candles pushed the CHoCH of 97.16 under P4HL 96.41, and one of 97.55 62 px down, under the name of a low)
+            // the word of a break stands beside its own line: over it, under it, or level with it before its start, whatever is nearest and free.
+            // Never on a candle or a name. Dearer: an EMA under it, another level or a candle between the two, and last a swing line through it
+            // (26 Dec 2026: a CHoCH of 97.16 stood under P4HL 96.41, one of 97.55 62 px down, one of 100.75 57 px left behind the rise)
             if (it.until != null) {
-              const start = it.from != null ? this.x(it.from) : null; let best = null;
-              const take = (a, t, d) => { if (a > 0 && t > 0 && (!best || d < best.d) && free(a, t)) best = { a, t, d }; };
+              const end = this.x(it.until) ?? left + w, start = Math.min(it.from != null ? this.x(it.from) ?? left : left, end); let best = null;
+              if (!emas) emas = this.items.filter((l) => l.type === "band").flatMap((l) => l.points.map((q) => ({ x: this.x(q.t), a: this.y(q.a), b: this.y(q.b) }))).filter((q) => q.x != null && q.a != null && q.b != null);
+              const ema = emas.filter((q) => q.x > left - 62 && q.x < left + w + 4), over = (a, t) => ema.some((q) => q.x > a && q.x < a + w && ((q.a > t && q.a < t + h) || (q.b > t && q.b < t + h)));
+              const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
+              const take = (a, t, up, d) => {
+                if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
+                d += (over(a, t) ? 6 : 0) + (up != null && beyond(a, t, up) ? 30 : 0) + (a + w < start - 6 && behind(a) ? 18 : 0) + (crossed(a, t) ? 34 : 0);
+                if (!best || d < best.d) best = { a, t, d };
+              };
               for (let dx = 0; dx <= 60; dx += 3) {
-                if (best && dx * 0.6 >= best.d) break;
-                for (let dy = 0; dy <= 60; dy += 3) for (const other of [false, true]) { const up = !!it.above !== other, a = left - dx, t = up ? y - 3 - h - dy : y + 3 + dy, d = dy + dx * 0.6 + (other ? 6 : 0); if (!best || d < best.d) take(a, t, d + (beyond(a, t, up) ? 60 : 0)); }
-                if (start != null && start - w - 4 - dx <= left) take(start - w - 4 - dx, y - h / 2, 8 + (left - (start - w - 4 - dx)) * 0.6);
+                const a = left - dx, off = Math.max(0, start - a - w);
+                for (let dy = 0; dy <= 60 && !(best && dy + off + dx * 0.15 >= best.d); dy += 3) for (const other of [false, true]) { const up = !!it.above !== other; take(a, up ? y - 3 - h - dy : y + 3 + dy, up, dy + off + dx * 0.15 + (other ? 4 : 0)); }
+                if (start - w - 4 - dx <= left) take(start - w - 4 - dx, y - h / 2, null, 6 + dx);
               }
               if (best) { left = best.a; top = best.t; }
             } else if (crossed(left, top) || named(left, top)) {
@@ -240,7 +249,17 @@
             left = pinned || it.until != null ? hitBox.x1 - w - 3 : hitBox.x2 + 3; // a break's word never later than its candle
           }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
-          this.labelLayout.push({ text: it.text, left, right: left + w, top, bottom: top + h });
+          // a break's word that had to move away points at its own line with a hair line, so it is never read as another level's (26 Dec 2026)
+          let points = null;
+          if (it.until != null) {
+            const b = this.x(it.until) ?? left + w, a = Math.min(it.from != null ? this.x(it.from) ?? b : b, b), from = Math.max(a, left), to = Math.min(b, left + w);
+            const x2 = from <= to ? (from + to) / 2 : a > left + w ? a : b, x1 = Math.max(left - 1, Math.min(left + w + 1, x2)), y1 = Math.max(top, Math.min(top + h, y));
+            if (Math.hypot(x2 - x1, y - y1) > 8) {
+              points = { x1, y1, x2, y2: y };
+              ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = it.color; ctx.lineWidth = lwOf(1); ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y)); ctx.stroke(); ctx.restore();
+            }
+          }
+          this.labelLayout.push({ text: it.text, left, right: left + w, top, bottom: top + h, points });
           if (it.bg) { ctx.fillStyle = it.bg; ctx.fillRect(Math.round(X(left - 3)), Math.round(Y(top - 1)), Math.round((w + 6) * hr), Math.round((h + 2) * vr)); ctx.fillStyle = it.color; }
           ctx.textAlign = "left"; ctx.textBaseline = "top";
           if (!it.bg) { ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 3 * hr; ctx.lineJoin = "round"; ctx.strokeText(it.text, Math.round(X(left)), Math.round(Y(top + 1))); } // read over a candle or an EMA

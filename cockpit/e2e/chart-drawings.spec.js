@@ -166,6 +166,23 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual([{ off: true, clear: true }, { off: true, clear: true }]);
   });
 
+  test("the word of a break never goes behind the candles before it, and points at its line when it had to move", async ({ page }) => {
+    // 26 Dec 2026: on the 5m the CHoCH of 100.75 stood 57 px left of its line, on the other side of the rise, for the last 4H's high lay just under it
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, was = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), n = was.length, y = c.mainPaneHeight() / 2, price = (v) => c.series.coordinateToPrice(v), out = [];
+      // the rise stands at the line's left, the level just under the line runs through all of it
+      c.state.bars = was.map((b, i) => (i > n - 13 && i < n - 7 ? { ...b, high: price(y - 60), low: price(y + 6) } : i <= n - 13 ? { ...b, high: price(y + 150), low: price(y + 160) } : { ...b, high: price(y - 60), low: price(y - 2) }));
+      const label = { type: "label", t: was[n - 6].time, until: was[n - 5].time, from: was[n - 7].time, p: price(y), text: "CHoCH", color: "#000", size: 9, above: false, swing: true, offLines: true };
+      for (const level of [true, false]) {
+        c.layer.set([...(level ? [{ type: "line", level: true, t1: was[n - 40].time, t2: was[n - 1].time, p1: price(y + 10), p2: price(y + 10), color: "#000", width: 1 }] : []), label]); await two();
+        const w = c.layer.labelLayout[0], p = w.points; out.push({ behind: w.right < c.xOf(was[n - 12].time), points: p ? Math.abs(p.y2 - y) < 1 && p.x2 >= c.xOf(was[n - 7].time) - 1 && p.x2 <= c.xOf(was[n - 5].time) + 1 : null });
+      }
+      c.state.bars = was; return out;
+    });
+    expect(r).toEqual([{ behind: false, points: true }, { behind: false, points: null }]);
+  });
+
   test("a level's name never stands under the Nexus table", async ({ page }) => {
     // 26 Dec 2026: on a window of 1280 only the P of P4HH was seen, the table lay over the rest
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
