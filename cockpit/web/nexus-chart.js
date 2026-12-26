@@ -672,6 +672,8 @@
     };
     self.viewNow = () => viewNow();
     self.priceAuto = () => chart.priceScale("right").options().autoScale;
+    // the view asked and not painted yet, null once the chart stands on it: where a thing stands on the screen is not known before
+    self.viewWaits = () => { const v = viewAsked(), r = axis.getVisibleLogicalRange(); return v && r && Math.abs(v.from - r.from) + Math.abs(v.to - r.to) > 0.5 ? v : null; };
     self.replayView = () => { const lr = viewAsked(); return rp.on && lr ? { width: lr.to - lr.from, gap: lr.to - (base() + rp.i) } : null; };
     function freeze() {
       const old = el.querySelector(".cv-freeze"); if (old) old.remove();

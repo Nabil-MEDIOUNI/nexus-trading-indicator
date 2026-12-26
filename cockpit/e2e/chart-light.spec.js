@@ -49,6 +49,18 @@ test("on a screen that paints nothing the light still answers, out of view too",
   expect(got.told).toMatchObject([{ on: "candle" }]); expect(got.told[0].missing).toBeUndefined(); expect(got.slid).toBe(true); expect(got.ms).toBeLessThan(12000);
 });
 
+test("a wide view asked while the screen rests is there when it wakes, the light under way or not", async ({ page }) => { // 26 Dec 2026: the light went on from the close view before
+  const got = await page.evaluate(async () => {
+    const c = ChartView.chart, n = c.bars.length, ts = c.chart.timeScale(), real = window.requestAnimationFrame, two = () => new Promise((ok) => real(() => real(ok))); let held = [];
+    await c.camera.to({ from: n - 40, to: n + 2 }, 0); await two(); await two(); const first = ts.getVisibleLogicalRange(), o = first.from - (n - 40);
+    window.requestAnimationFrame = (f) => { held.push(f); return 0; }; c.camera.to({ from: n - 120, to: n + 40 }, 0);
+    const [told] = await c.light.show({ on: [{ on: "candle", t: c.bars[n - 60].time }] });
+    window.requestAnimationFrame = real; for (const f of held) real(f); for (let i = 0; i < 90; i++) await two();
+    const r = ts.getVisibleLogicalRange(); return { from: Math.round(r.from - o - n), to: Math.round(r.to - o - n), newest: told.newest, waits: c.viewWaits(), on: c.light.on };
+  });
+  expect(got).toMatchObject({ from: -120, to: 40, waits: null, on: true, newest: { at: 74, rests: true } });
+});
+
 test("a thing that is not on the chart: no light, no words, and the desk hears why", async ({ page, app }) => {
   await page.evaluate(() => { window.__said = 0; new MutationObserver(() => { if (document.querySelector(".play-say.on")) __said++; }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] }); });
   write(app, "light", { on: [{ on: "candle", back: 2 }, { on: "level", name: "XYZ" }], say: "The level XYZ." });

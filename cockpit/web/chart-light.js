@@ -379,6 +379,10 @@
     // that began 48 days before pulled the whole chart back to its start)
     // clear: where the words of this step stand. What is lit never lies under them (24 Dec 2026: they covered the very low they spoke of)
     async function reach(list, clear, live, twice) {
+      // a view asked and not painted yet (a screen that rests): the old one says nothing of where things stand. The view asked stays, and the
+      // way to what is lit waits for the first painted frame (26 Dec 2026: the wide view gave way to the close one of before)
+      if (waits()) await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 400); });
+      if (waits()) { requestAnimationFrame(() => requestAnimationFrame(() => { if (live() && !waits()) reach(list, clear, live, twice); })); return; }
       const P = pane(), W = P.x2, H = P.y2, q = list.filter((x) => !["dom", "price", "volume"].includes(x.f.kind)).map((x) => shape(x.f)).filter(Boolean).map(wrap); if (!q.length || !c.camera) return;
       const v = c.chart.timeScale().getVisibleLogicalRange(), r = c.chart.priceScale("right").getVisibleRange(); if (!v || !r) return;
       const span = v.to - v.from; if (!left || Math.abs(span - left) > 1.5) home = span; // he, or the replay, changed the view: it counts from there
@@ -404,9 +408,11 @@
       while (!own() && live() && performance.now() < end) await new Promise((ok) => setTimeout(ok, 40));
       return own();
     }
+    const waits = () => (c.viewWaits ? c.viewWaits() : null);
     // where the newest candle stands: how far right in the pane, and what lies over it. Measured, not looked at (25 Dec 2026: it crept under the
     // table over a few stretches and two charts were counted as clean)
     function newestAt(words) {
+      const v = waits(); if (v) return { at: Math.round((100 * ((c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0) + c.bars.length - 1 - v.from)) / (v.to - v.from)), under: [], rests: true }; // nothing was painted: the place is the one asked
       const f = find(c, { on: "candle" }, view()), s = f.missing ? null : shape(f), b = s && wrap(s), P = pane(), e = el.getBoundingClientRect(), t = view().table; if (!b) return null;
       const rect = (r) => ({ x1: r.left - e.left, x2: r.right - e.left, y1: r.top - e.top, y2: r.bottom - e.top }), under = [];
       if (t && t.offsetParent && over(rect(t.getBoundingClientRect()), b) > 0) under.push("the Nexus table");
