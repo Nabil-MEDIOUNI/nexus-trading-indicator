@@ -18,7 +18,7 @@ const KNOWN = {
 const source = fs.readFileSync(path.join(__dirname, "../web/nexus-chart.js"), "utf8");
 function kinds(text) {
   const a = text.indexOf("ov.sessions.boxes"), b = text.indexOf("});", text.indexOf('type: "band"', a)); assert.ok(a > 0 && b > a, "the overlay's drawing was not found");
-  return text.slice(a, b + 3).split("items.push(").slice(1).map((x) => {
+  return text.slice(a, b + 3).split(/items\.(?:push|unshift)\(/).slice(1).map((x) => {
     const end = x.indexOf("});"), one = end < 0 ? x : x.slice(0, end + 1), type = /type: "(\w+)"/.exec(one);
     return [type ? type[1] : "?", (/dash: "(\w+)"/.exec(one) || [])[1], (/side: "(\w+)"/.exec(one) || [])[1], ...["session", "level", "swing", "offLines"].filter((k) => one.includes(`${k}: true`))].filter(Boolean).join(" ");
   });

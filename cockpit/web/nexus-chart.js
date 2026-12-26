@@ -200,10 +200,10 @@
           // (26 Dec 2026: a CHoCH of 86.77 stood over yesterday's high, a BOS right of the newest candle)
           if (it.offLines) {
             if (!slants) slants = this.items.filter((l) => l.type === "line" && l.p1 !== l.p2).map((l) => ({ x1: this.xFor(l, l.t1), y1: this.y(l.p1), x2: this.xFor(l, l.t2), y2: this.y(l.p2) })).filter((l) => l.x1 != null && l.x2 != null && l.y1 != null && l.y2 != null && l.x2 > l.x1);
-            const near = slants.filter((l) => l.x2 > left - 26 && l.x1 < left + w + 2), at = (l, x) => l.y1 + (l.y2 - l.y1) * (x - l.x1) / (l.x2 - l.x1);
+            const near = slants.filter((l) => l.x2 > left - 62 && l.x1 < left + w + 15), at = (l, x) => l.y1 + (l.y2 - l.y1) * (x - l.x1) / (l.x2 - l.x1);
             const crossed = (a, t) => near.some((l) => { const from = Math.max(l.x1, a - 1), to = Math.min(l.x2, a + w + 1); if (from >= to) return false; const y1 = at(l, from), y2 = at(l, to); return Math.max(y1, y2) > t - 1 && Math.min(y1, y2) < t + h + 1; });
             const named = (a, t) => placed.some((o) => a < o.x2 && a + w > o.x1 && t < o.y2 && t + h > o.y1);
-            const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 && q.x < left + w + 4).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
+            const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 && q.x < left + w + 17).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
             const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
             const free = (a, t) => !crossed(a, t) && !on(a, t) && !named(a, t) && !run(a, t), beyond = (a, t, up) => levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1));
             // the word of a break stands beside its own line: over it, under it, or level with it before its start, whatever is nearest and free.
@@ -213,17 +213,18 @@
               const end = this.x(it.until) ?? left + w, start = Math.min(it.from != null ? this.x(it.from) ?? left : left, end); let best = null;
               if (!emas) emas = this.items.filter((l) => l.type === "band").flatMap((l) => l.points.map((q) => ({ x: this.x(q.t), a: this.y(q.a), b: this.y(q.b) }))).filter((q) => q.x != null && q.a != null && q.b != null);
               const tight = (a, t) => levels.some((l) => Math.abs(l.y - y) > 1 && l.y > t - 2 && l.y < t + h + 2 && l.x1 < a + w && l.x2 > a); // a word right under a level's line rubs on it (26 Dec 2026: a BOS under yesterday's high)
-              const ema = emas.filter((q) => q.x > left - 62 && q.x < left + w + 4), over = (a, t) => ema.some((q) => q.x > a && q.x < a + w && ((q.a > t && q.a < t + h) || (q.b > t && q.b < t + h)));
+              const ema = emas.filter((q) => q.x > left - 62 && q.x < left + w + 17), over = (a, t) => ema.some((q) => q.x > a && q.x < a + w && ((q.a > t && q.a < t + h) || (q.b > t && q.b < t + h)));
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0) + (split(a, t, w, h) ? 24 : 0);
+                d += (over(a, t) ? 6 : 0) + (tight(a, t) ? 12 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) || through(a, t, w, h) ? 34 : 0) + (split(a, t, w, h) ? 40 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
-              for (let dx = 0; dx <= 60; dx += 3) {
-                const a = left - dx, off = Math.max(0, start - a - w);
-                for (let dy = 0; dy <= 60 && !(best && dy + off + dx * 0.15 >= best.d); dy += 3) for (const other of [false, true]) { const up = !!it.above !== other; take(a, up ? y - 3 - h - dy : y + 3 + dy, up, dy + off + dx * 0.15 + (other ? 4 : 0)); }
-                if (start - w - 4 - dx <= left) take(start - w - 4 - dx, y - h / 2, null, 6 + dx);
+              for (let k = 0; k <= 32; k++) { // to its left in threes, then a few single pixels to its right, never past its line's end
+                const dx = k <= 20 ? k * 3 : 20 - k; if (dx < 0 && left - dx + w > end + 2) break;
+                const a = left - dx, off = Math.max(0, start - a - w), side = Math.abs(dx) * 0.15;
+                for (let dy = 0; dy <= 60 && !(best && dy + off + side >= best.d); dy += 3) for (const other of [false, true]) { const up = !!it.above !== other; take(a, up ? y - 3 - h - dy : y + 3 + dy, up, dy + off + side + (other ? 4 : 0)); }
+                if (dx >= 0 && start - w - 4 - dx <= left) take(start - w - 4 - dx, y - h / 2, null, 6 + dx);
               }
               // calm in a play: the word stays where it stood beside its line while that place is free and hardly dearer than the best one
               // (26 Dec 2026: a CHoCH went over its line, 93 px away, and back within three candles)
