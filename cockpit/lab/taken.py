@@ -534,8 +534,9 @@ def spoken(reads):
     return out
 
 
-def turn_words(t, lit=True, now=None):
-    """now: spoken(). A level of a name that has another price there too is told with its price, or two PWL seem one (the critic, 26 Dec 2026)."""
+def turn_words(t, lit=True, now=None, gone=()):
+    """now: spoken(). A level of a name that has another price there too is told with its price, or two PWL seem one (the critic, 26 Dec 2026).
+    gone: names just told as a sweep that did not hold. "Swept" would contradict it, so the way back is told (chart 25)."""
     way = "up" if t["dir"] == 1 else "down"
     if t["v"] == "no level":
         # its own side, or it contradicts the line before: a low just swept, then a CHoCH down (26 Dec 2026, chart 23)
@@ -553,6 +554,8 @@ def turn_words(t, lit=True, now=None):
         return n in price and now.get(n, set()) - {price[n]} and n[:2] in ("P4", "PD", "PW", "EQ")  # fmt: skip
 
     who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])  # fmt: skip
+    if set(t["swept"]) & set(gone):
+        return f"Price came back {'over' if t['dir'] == 1 else 'under'} {who}, then {'the CHoCH' if lit else f'it turned {way}'}."  # fmt: skip
     return f"{who[0].upper()}{who[1:]} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
 
@@ -703,19 +706,20 @@ def tell(w, tf, reads, cs, off):
     late = [c[0] for r, c in pairs if r.get("undone") and c[0] >= first][-2:]
     shown = {c[0] for c, _ in news[-3:]} | set(late)
     turns, now = told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]), spoken(reads)  # fmt: skip
-    turned = {c[0]: t for c, t in turns}
+    turned, gone = {c[0]: t for c, t in turns}, set()
     for (
         r,
         c,
     ) in pairs:  # by the clock: on one candle the level before the turn (the critic, 26 Dec 2026)
         if c[0] in shown:
+            gone |= {x[0] for x in r.get("undone", [])}
             for on, line in candle_lines(c, r, tf):
                 T.seen(w, on, line)
         if c[0] not in turned:
             continue
         t = turned[c[0]]
         way = "up" if t["dir"] == 1 else "down"
-        told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t, True, now), turn_words(t, False, now))  # fmt: skip
+        told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t, True, now, gone), turn_words(t, False, now, gone))  # fmt: skip
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
     bad += below(w, tf, wicks(reads)[-3:], turns)

@@ -259,6 +259,17 @@ class Telling(unittest.TestCase):
         with open(os.path.join(here, "..", "lab", "turns.js"), encoding="utf-8") as f:
             self.assertIn(f"const HOLD = {taken.HOLD};", f.read())
 
+    def test_a_sweep_that_did_not_hold_is_not_called_swept_at_the_turn(self):
+        """Chart 25: "The sweep did not hold.", and then "New York AM low swept, then the CHoCH"."""
+        t = {**TURN, "v": "V", "swept": ["PDL"], "took": [["PDL", 100]]}
+        self.assertEqual(taken.turn_words(t, True, {}, {"PDL"}), "Price came back over PDL, then the CHoCH.")  # fmt: skip
+        both = {
+            **t,
+            "swept": ["PDL", "P4HL"],
+        }  # one of two is enough: it is true of both
+        self.assertEqual(taken.turn_words(both, True, {}, {"PDL"}), "Price came back over PDL and P4HL, then the CHoCH.")  # fmt: skip
+        self.assertEqual(taken.turn_words(t, True, {}, {"PDH"}), "PDL swept, then the CHoCH.")  # fmt: skip
+
     def test_a_turn_without_a_sweep_names_its_own_side(self):
         """Chart 23: "Swept: this candle went under P4HL", then a CHoCH down with "No level was swept on the way"."""
         t = {**TURN, "v": "no level", "swept": []}
