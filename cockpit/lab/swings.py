@@ -181,6 +181,8 @@ def differs(told, name, price, forming):
 
 def tell(w, tf, turns, was, now, hour, off):
     """The points that came to stand, then the running point and the table's swing, each read back from the chart."""
+    # wide again first: a hand may have moved the chart since the last step (26 Dec 2026)
+    T.move(w, {**w, "tf": tf})
     bad, kind = [], "inner" if G.TF_MIN[tf] < 60 else "swing"
     P.save_skill(w["id"], [])
     for x in turns:

@@ -259,6 +259,8 @@ def news(tf, changed):
 
 def tell(w, tf, reads, cs, off, since):
     """The stretch just played: the candle that met a level, then what stands now."""
+    # wide again first: a hand may have moved the chart since the last step (26 Dec 2026)
+    T.move(w, {**w, "tf": tf})
     bad = []
     now, (_, at) = reads[-1], met(reads, cs)
     for c, side, x, how in at[

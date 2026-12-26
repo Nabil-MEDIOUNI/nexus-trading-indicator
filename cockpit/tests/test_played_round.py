@@ -71,7 +71,7 @@ class Played(unittest.TestCase):
         did = [[w, 100.0, played.stamp(c[0])] for w, c in zip(["CHoCH down", "BOS down", "CHoCH up"], cs, strict=True)]  # fmt: skip
         seen, sent = [], []
         light = lambda w, spots, line: seen.append(w["moment"]) or [{"word": "x"}]  # noqa: E731
-        with mock.patch.multiple(played.P, save_skill=mock.DEFAULT, send_to=lambda i, t, tf: sent.append(t)), mock.patch.object(played.T, "seen", light), mock.patch.object(played.G, "shown"):  # fmt: skip
+        with mock.patch.multiple(played.P, save_skill=mock.DEFAULT, send_to=lambda i, t, tf: sent.append(t)), mock.patch.object(played.T, "seen", light), mock.patch.object(played.G, "shown"), mock.patch.object(played.T, "move"):  # fmt: skip
             played.tell({"id": "x", "moment": 3 * hour}, {"tf": "1h"}, {}, {}, cs, did, "")  # fmt: skip
         self.assertEqual(seen, [hour, 3 * hour, 3 * hour])
         self.assertEqual(sent, [hour, 3 * hour])

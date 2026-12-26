@@ -722,6 +722,8 @@ def came_first(w, tf, c, t):
 def tell(w, tf, reads, cs, off, before=()):
     """The stretch just played, the newest things: candles that took a level, then the turn. before: (name, price) of what the stops before
     told as undone."""
+    # wide again first: a hand may have moved the chart since the last step (26 Dec 2026)
+    T.move(w, {**w, "tf": tf})
     bad = []
     pairs = list(zip(reads[1:], cs, strict=True))
     news = [(c, r) for r, c in pairs if r["did"]]

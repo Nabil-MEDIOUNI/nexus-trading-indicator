@@ -8,6 +8,9 @@ from unittest import mock
 import test_server  # noqa: F401  its paths, never the trader's data
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lab"))  # fmt: skip
+import levels  # noqa: E402
+import played  # noqa: E402
+import swings  # noqa: E402
 import taken  # noqa: E402
 
 T0, STEP = 1786860000000, 300000
@@ -211,7 +214,7 @@ class Telling(unittest.TestCase):
     def test_how_late_comes_from_the_reader_for_its_own_side(self):
         said = []
         r = {**read(did=[("PDL", "late", 99), ("PDH", "late", 101), ("EQH", "late", 101)]), "ago": [1, 4, 4]}  # fmt: skip
-        with mock.patch.object(taken.T, "seen", lambda w, on, line: said.append(line) or [{}]):  # fmt: skip
+        with mock.patch.object(taken.T, "move", lambda *a: None), mock.patch.object(taken.T, "seen", lambda w, on, line: said.append(line) or [{}]):  # fmt: skip
             taken.tell({}, "5m", [read(), r], [c(0, 102, 98, 100)], "")
         self.assertEqual(said, ["Swept late: price is back under PDH and EQH, 4 candles later.", "Swept: price is back over PDL, one candle later."])  # fmt: skip
 
@@ -439,6 +442,34 @@ class Telling(unittest.TestCase):
         for way, last in ((1, "104.61"), (-1, "107.22")):
             t = {**TURN, "dir": way, "swept": ["P4HL"] * 3, "took": [["P4HL", 104.611], ["P4HL", 105.92], ["P4HL", 107.225]]}  # fmt: skip
             self.assertIn(last, taken.turn_words(t, True, {"P4HL": {105.09}}))
+
+
+class Wide(unittest.TestCase):
+    """26 Dec 2026, liquidity chart 53: a hand had moved the chart between two steps, and the newest candle stood at 97 percent for a whole show."""
+
+    def test_every_round_begins_its_show_with_the_wide_view(self):
+        class Moved(Exception):
+            pass
+
+        def move(w, to, many=None):
+            self.assertEqual((to["id"], to["moment"], to["tf"], many), ("x", T0, "5m", None))  # fmt: skip
+            raise Moved
+
+        w, no = {"id": "x", "moment": T0, "start": T0}, mock.Mock(side_effect=AssertionError("the show began before the view was wide"))  # fmt: skip
+        begin = {
+            "taken": lambda: taken.tell(
+                w, "5m", [read(), read()], [c(0, 1, 1, 1)], "x"
+            ),
+            "levels": lambda: levels.tell(w, "5m", [read()], [], "x", T0),
+            "swings": lambda: swings.tell(
+                w, "5m", [], None, {"swing": "up"}, None, "x"
+            ),
+            "played": lambda: played.tell(w, {"tf": "5m"}, {}, {}, [], [], "x"),
+        }
+        with mock.patch.object(taken.T, "move", move), mock.patch.object(taken.T, "seen", no), mock.patch.object(taken.G, "tell", no), mock.patch.object(taken.G, "light", no), mock.patch.object(taken.P, "send_to", no), mock.patch.object(taken.P, "save_skill", no):  # fmt: skip
+            for name, one in begin.items():
+                with self.subTest(name), self.assertRaises(Moved):
+                    one()
 
 
 class Lighting(unittest.TestCase):

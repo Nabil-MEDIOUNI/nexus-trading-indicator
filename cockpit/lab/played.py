@@ -223,6 +223,8 @@ def faded(did):
 
 def tell(w, r, before, code, cs, did, off):
     """The stretch just played, in the light: each wick that broke nothing, each break Nexus drew, then where the levels stand now."""
+    # wide again first: a hand may have moved the chart since the last step (26 Dec 2026)
+    T.move(w, {**w, "tf": r["tf"]})
     bad = []
     names, old = {b[2]: b for b in did}, faded(did)
     if did:  # the close-up of a break needs the room: the lines step away and come back (24 Dec 2026: it lay on a word)
