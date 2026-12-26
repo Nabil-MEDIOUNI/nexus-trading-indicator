@@ -233,6 +233,13 @@ class Telling(unittest.TestCase):
         self.assertIn("back over London low, one candle later", two[1])
         self.assertIn("stood under it for 2 hours and 15 minutes", two[2])
 
+    def test_two_levels_of_one_name_on_one_candle_are_told_by_price(self):
+        """Chart 27: "Swept P4HH", then "back under P4HH, 4 candles later", the same words for 108.79 and 108.24."""
+        r = {**read(did=[("P4HH", "swept", 108.794), ("P4HH", "late", 108.244)]), "ago": [4]}  # fmt: skip
+        one, two = self.told([read(), r], [c(0, 108.825, 108.057, 108.057)])
+        self.assertIn("went over P4HH (108.79) and closed back", one)
+        self.assertIn("back under P4HH (108.24)", two)
+
     def test_a_sweep_that_did_not_hold_is_told(self):
         """Three of four sweeps of yesterday's level on 15m were closed past the same day, and nothing said so."""
         gone = {**read(), "undone": [["London low", "swept", 100], ["PDH", "touched", 103]]}  # fmt: skip

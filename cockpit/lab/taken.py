@@ -460,31 +460,38 @@ def back_words(ago):
     )
 
 
-def lost_words(c, gone, tf):
+def with_price(l, twice):  # noqa: E741
+    """The names of [name, how, p]. A name one candle did two things at has its price beside it, or two P4HH seem one (chart 27)."""
+    return [f"{x[0]} ({x[2]:.2f})" if x[0] in twice else x[0] for x in l]
+
+
+def lost_words(c, gone, tf, twice=()):
     """A level taken before that this candle closed past: [name, was, p] of one side and one word."""
     way = "over" if side_of(gone[0][0]) == "over" else "under"
     after = "The sweep did not hold." if gone[0][1] == "swept" else "It was only touched before."  # fmt: skip
-    return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, gone)], f"Closed {way} {named(x[0] for x in gone)} after all. {after}"  # fmt: skip
+    return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, gone)], f"Closed {way} {named(with_price(gone, twice))} after all. {after}"  # fmt: skip
 
 
 def candle_lines(c, r, tf):
     """Every word one candle earns, the close last: a candle that swept one level and closed past the next did both (the critic, 26 Dec 2026)."""
     ago, out = iter(r.get("ago", [])), []
     did = [(x, next(ago, 1) if x[1] == "late" else 0) for x in r["did"]]
+    all_ = [*r["did"], *r.get("undone", [])]
+    twice = {x[0] for x in all_ if len({y[2] for y in all_ if y[0] == x[0]}) > 1}
     for side in ("over", "under"):
         mine = [x for x in did if side_of(x[0][0]) == side]
         pick = lambda how, n=0, m=mine: [x for x, k in m if x[1] == how and k == n]  # noqa: E731
         for how in ("touched", "swept"):
             if pick(how):
-                out.append(one_candle(c, pick(how), [], tf=tf))
+                out.append(one_candle(c, pick(how), [], tf=tf, twice=twice))
         for n in sorted({k for x, k in mine if x[1] == "late"}):
-            out.append(one_candle(c, [], pick("late", n), [n], tf))
+            out.append(one_candle(c, [], pick("late", n), [n], tf, twice))
         for was in ("touched", "swept"):
             gone = [x for x in r.get("undone", []) if x[1] == was and side_of(x[0]) == side]  # fmt: skip
             if gone:
-                out.append(lost_words(c, gone, tf))
+                out.append(lost_words(c, gone, tf, twice))
         if pick("past"):
-            out.append(one_candle(c, pick("past"), [], tf=tf))
+            out.append(one_candle(c, pick("past"), [], tf=tf, twice=twice))
     return out
 
 
@@ -498,10 +505,10 @@ def earlier(news):
     return "Earlier on the way: " + ", ".join(f"{named(got[h])} {w}" for h, w in word.items() if h in got) + "."  # fmt: skip
 
 
-def one_candle(c, met, late, ago=(), tf="5m"):
+def one_candle(c, met, late, ago=(), tf="5m", twice=()):
     """What one candle did, in one short line, and what is lit: the candle and the levels. met: [name, how, p] of one side, the furthest first."""
     s = 1 if side_of((met or late)[0][0]) == "over" else -1
-    names = lambda l: named(x[0] for x in l)  # noqa: E731, E741
+    names = lambda l: named(with_price(l, twice))  # noqa: E731, E741
     if not met:
         way, back = ("over", "under") if s == 1 else ("under", "over")
         if (
