@@ -118,3 +118,9 @@ test("one line of a session: from the candle that made it to where it ends, and 
   assert.deepEqual(got.pts, [{ t: t(1), p: 103 }, { t: t(3), p: 103 }]); assert.equal(got.name, "London high 103.00"); assert.equal(got.facts.end, t(3));
   assert.ok(find(c, { on: "session", name: "London", side: "low" }).missing);
 });
+
+test("a pointer keeps off a name of Nexus, sooner on candles than through it", () => {
+  const pane = { x1: 0, y1: 0, x2: 800, y2: 400 }, box = (x1, x2, y1, y2) => ({ x1, x2, y1, y2 }), at = box(390, 410, 190, 210), hits = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+  const word = box(385, 415, 160, 172), busy = [box(0, 338, 0, 400), box(462, 800, 0, 400), box(338, 462, 212, 400)], t = place(at, 120, 26, pane, [at], busy, [word]);
+  assert.ok(!hits(t, word) && !(t.y2 <= word.y1 && t.x1 < 400 && t.x2 > 400), JSON.stringify(t));
+});

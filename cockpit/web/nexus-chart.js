@@ -875,10 +875,12 @@
       // "the table hides the position"); else 20 candles of room on the right, like TradingView's replay
       // a chart placed while its box has no width yet (a trade opened before its panel is laid out) got a view of 0 candles
       // and stayed empty until Reset chart: never fewer than 20 candles, and healView() places it again once the box has a size
-      const width = Math.max(20, left ? left.width : fresh && px > 0 ? px / THEME.barSpacing : lr ? lr.to - lr.from : 120), gap = left ? left.gap : rp.centre ? width / 2 : 20;
+      const width = Math.max(20, left ? left.width : fresh && px > 0 ? px / THEME.barSpacing : lr ? lr.to - lr.from : 120), gap = left ? left.gap : rp.share && state.coin === "BLIND" ? width * rp.share : rp.centre ? width / 2 : 20;
       rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = partial || null; rp.moment = moment; rp.tok++; feed.setChart(rp.live && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m");
       replayShow(true);
       if (rp.frame) { frameView(); return; } // a replay held to one span (setFrame, the lab's bridge: the example's day)
+      // a blind day opens in the wide view its lessons have, seven pixels a candle, the newest near 70 percent (the critic, 26 Dec 2026)
+      const open = opts.blind && state.coin === "BLIND" && !left && (fresh === true || !rp.share) && px > 0 ? self.lastView(190 * TF_MS[state.tf], 0.4) : null; if (open) { rp.share = (open.to - rp.i) / (open.to - open.from); /* a later start keeps the newest there */ chart.timeScale().setVisibleLogicalRange({ from: base() + open.from, to: base() + open.to }); return; }
       chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + gap, to: base() + rp.i + gap });
     }
     // a replay takes the candles on the chart. On a live chart scrolled back, the higher timeframes hold today's last ones only: the

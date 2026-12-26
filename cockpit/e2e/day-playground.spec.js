@@ -653,6 +653,16 @@ test("a line of words stands clear under the lowest candle and its name", async 
 });
 
 // the trader, 26 Dec 2026: "i would prefer candles breath more sideways, they feel crushed a little when u zoom out like that"
+test("a day opened by its address stands as wide as every view of Claude's", async ({ page, app }) => {
+  // the critic, 26 Dec 2026: on all of 50 charts it opened at 6 pixels a candle, and only a move of Claude's brought the 7 of the wide view
+  await page.setViewportSize({ width: 1280, height: 575 });
+  for (const tf of ["15m", "1h"]) {
+    await page.goto(app.url + blindUrl(600, tf)); await page.waitForFunction((tf) => NexusPlay.loaded && ChartView.chart.state.full === `BLIND|${tf}` && NexusPlay.still, tf); await page.waitForTimeout(500);
+    const s = await page.evaluate(() => { const c = ChartView.chart, t = c.chart.timeScale(); return { px: t.options().barSpacing, last: t.logicalToCoordinate(c.bars.length - 1) / t.width() }; });
+    expect(s.px, tf).toBeGreaterThan(6.8); expect(s.last, tf).toBeGreaterThan(0.6); expect(s.last, tf).toBeLessThan(0.76);
+  }
+});
+
 test("a wide view never crushes its candles, on any screen, and its names stand free of the table", async ({ page, app }) => {
   for (const [w, h, least, from] of [[1280, 575, 6.9, 0.64], [1920, 950, 6.9, 0.64], [1024, 700, 6.9, 0.57], [390, 800, 3, 0.64]]) { // on a tablet the names and the table take more of the width
     await page.setViewportSize({ width: w, height: h }); await page.goto(app.url + DAY);

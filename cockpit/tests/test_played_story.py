@@ -12,7 +12,7 @@ class Story(unittest.TestCase):
     def test_a_short_name_is_said_whole_once(self):
         known = set()
         self.assertEqual(story.in_full("PDH swept. PDL not.", known), "Yesterday's high (PDH) swept. Yesterday's low (PDL) not.")  # fmt: skip
-        self.assertEqual(story.in_full("PDH and the older P4HH (102.56) swept", known), "PDH and the older P4HH (102.56) swept")  # fmt: skip
+        self.assertEqual(story.in_full("PDH and P4HH (102.56) swept", known), "PDH and P4HH (102.56) swept")  # fmt: skip
         self.assertIn("under the last 4H low (P4HL) and", story.in_full("went under P4HL and closed back", known))  # fmt: skip
 
     def test_the_opening_asks_and_says_nothing_of_the_answer(self):

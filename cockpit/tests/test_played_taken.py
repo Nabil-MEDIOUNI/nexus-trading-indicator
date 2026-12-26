@@ -434,8 +434,8 @@ class Telling(unittest.TestCase):
         # chart 12: the stretch itself had just swept another one of that name
         self.assertEqual(taken.spoken([read(), read(did=[("PWL", "swept", 96.2)])]), {"PWL": {96.2}})  # fmt: skip
         both = {"PWL": {96.2, 97.39}}
-        self.assertIn("The older PWL (97.39) swept", taken.turn_words(t, True, both))
-        self.assertEqual(taken.turn_words(t, True, now), "The older PWL (97.39) swept, then the CHoCH.")  # fmt: skip
+        self.assertIn("PWL (97.39) swept", taken.turn_words(t, True, both))
+        self.assertEqual(taken.turn_words(t, True, now), "PWL (97.39) swept, then the CHoCH.")  # fmt: skip
         for same in ({}, {"PWL": {97.39}}):
             self.assertEqual(taken.turn_words(t, True, same), "PWL swept, then the CHoCH.")  # fmt: skip
 

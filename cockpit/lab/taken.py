@@ -721,10 +721,11 @@ def turn_words(t, lit=True, now=None, gone=()):
         },  # fmt: skip
     )
 
+    # its price alone: "the older" was said of the newest one too (the critic, 26 Dec 2026)
     def old(n):  # the days' and weeks' names come again, a session's is today's alone
         return n in price and now.get(n, set()) - {price[n]} and n[:2] in ("P4", "PD", "PW", "EQ")  # fmt: skip
 
-    who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])  # fmt: skip
+    who = named(f"{n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])  # fmt: skip
     if any(n in t["swept"] and price.get(n, p) == p for n, p in gone):
         return f"Price came back {'over' if t['dir'] == 1 else 'under'} {who}, then {'the CHoCH' if lit else f'it turned {way}'}."  # fmt: skip
     return f"{who[0].upper()}{who[1:]} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip

@@ -39,7 +39,7 @@
     // nor does its pointer run through a name, another lit thing or a tag (24 Dec 2026: one ran through PDH). A level's line it may cross
     const words = names.filter((n) => n.y2 - n.y1 > 4), lines = names.filter((n) => n.y2 - n.y1 <= 4); // over a level's line only before a pointer across the chart
     const own = (to, n) => over(to, n, 1) > 0 && n.x1 + n.x2 > 2 * to.x1 && n.x1 + n.x2 < 2 * to.x2; // the frame reaches a little over the candle beside it: that one is not its own
-    const crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? (h < 100 ? never.filter((n) => n.cost != null && runs(l, n)).length * 900 : 0) /* through another tag's words: never (26 Dec 2026: two levels closed over at once) */ + Math.min(450, never.filter((n) => !own(to, n) && runs(l, n)).length * 300 + words.filter((n) => over(to, n) < 0.5 * over(n, n) && runs(l, n)).length * 300) + Math.min(h > 100 ? 400 : 240, candles.reduce((s, n) => s + (!own(to, n) && runs(l, n) ? (h > 100 ? 110 : 40) + (n.x2 - n.x1 > SMALL ? 4 : 2) * (n.x2 - n.x1) : 0), 0)) /* a wide candle weighs more: on a daily one ran through its body */ : 0; };
+    const crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? (h < 100 ? never.filter((n) => n.cost != null && runs(l, n)).length * 900 : 0) /* through another tag's words: never (26 Dec 2026: two levels closed over at once) */ + Math.min(450, never.filter((n) => !own(to, n) && runs(l, n)).length * 300) /* a name of Nexus weighs more than any candle (the critic, 26 Dec 2026) */ + words.filter((n) => over(to, n) < 0.5 * over(n, n) && runs(l, n)).length * 900 + Math.min(h > 100 ? 400 : 240, candles.reduce((s, n) => s + (!own(to, n) && runs(l, n) ? (h > 100 ? 110 : 40) + (n.x2 - n.x1 > SMALL ? 4 : 2) * (n.x2 - n.x1) : 0), 0)) /* a wide candle weighs more: on a daily one ran through its body */ : 0; };
     let best = null;
     for (const d of [12, 20, 28, 38, 48, 62, 76, 94, 112, 136, 160, 190, 220, 260, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
@@ -53,7 +53,7 @@
       for (const [i, [x0, y0]] of spots.entries()) {
         const x = i < 2 ? clamp(x0, pane.x1 + 4, pane.x2 - w - 4) : x0, b = { x1: x, x2: x + w, y1: y0, y2: y0 + h };
         if (b.x1 < pane.x1 + 4 || b.x2 > pane.x2 - 4 || b.y1 < pane.y1 + 4 || b.y2 > pane.y2 - 4 || never.some((n) => over(b, n, 6) > 0)) continue;
-        const cost = (i === 12 + edges.length ? 0 : d + i * 0.5) + Math.min(400, candles.reduce((s, c) => { const o = over(b, c, 2); return s + (o > 0 ? 10 + o * 0.4 : 0); }, 0)) + words.filter((n) => over(b, n, 2) > 0).length * 500 + (lines.some((n) => over(b, n, 2) > 0) ? (h > 100 ? 20 : 100) : 0) /* a big box may lie on an empty stretch of a level's line sooner than send its pointer through candles */ + leads.filter((l) => runs(l, b)).length * 300 /* nor on the pointer of an earlier tag (24 Dec 2026) */ + crossed(b);
+        const cost = (i === 12 + edges.length ? 0 : d + i * 0.5) + Math.min(400, candles.reduce((s, c) => { const o = over(b, c, 2); return s + (o > 0 ? 10 + o * 0.4 : 0); }, 0)) + words.filter((n) => over(b, n, 2) > 0).length * 1200 + (lines.some((n) => over(b, n, 2) > 0) ? (h > 100 ? 20 : 100) : 0) /* a big box may lie on an empty stretch of a level's line sooner than send its pointer through candles */ + leads.filter((l) => runs(l, b)).length * 300 /* nor on the pointer of an earlier tag (24 Dec 2026) */ + crossed(b);
         if (!best || cost < best.cost) best = { ...b, cost };
       }
     }

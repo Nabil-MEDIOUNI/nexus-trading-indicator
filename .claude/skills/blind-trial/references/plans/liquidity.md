@@ -59,8 +59,8 @@
   swept on the way to its point, and V, no V or no level.
 - **Which sweep belongs to a turn (26 December 2026, 01:45, a truer rule).** Before: every level taken between the start of the leg and its point
   that stood as swept. On chart 24 the page said "the older PWH (94.73) swept, then the CHoCH", while price had gone on from 94 to 140. Now: every
-  level taken from the start of the leg to the close of the CHoCH, when the last time price closed past it, it was back within four candles, and it is
-  back still. So a level swept after the point, a day before the turn, is named, and one price ran through is not. Teachers say one to four candles
+  level taken from the start of the leg to the close of the CHoCH, when every time price closed past it, it was back within four candles, and it is
+  back still (until 26 December, 15:30, only the last time was asked: the candle had said "no sweep" of 111 of 7,494 levels a turn then called swept). So a level swept after the point, a day before the turn, is named, and one price ran through is not. Teachers say one to four candles
   (Brain Titans, https://www.youtube.com/watch?v=J4xhPFGUs6Y 8:14, and three written guides in `critic/2026-12-26-passed.md`), the four is ours.
   On learn weeks one in four of the 15m turns that had "a level swept" lost it. The exam began again at chart 25.
 - **What is given and what is asked.** Given: the candles, the average candle, the marks EQH and EQL as Nexus drew them with both prices (Nexus is the

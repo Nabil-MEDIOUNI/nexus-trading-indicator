@@ -28,7 +28,7 @@ FULL = {
 
 
 def in_full(line, known):
-    """A short name is said whole the first time. known: the names said so far. "the older P4HH" keeps its short name: it was said before."""
+    """A short name is said whole the first time, but one told with its price. known: the names said so far."""
 
     def one(m):
         name = m.group(0)
@@ -38,7 +38,7 @@ def in_full(line, known):
         whole = FULL[name]
         return whole[0].upper() + whole[1:] if m.start() == 0 or line[m.start() - 2 : m.start()] == ". " else whole  # fmt: skip
 
-    return re.sub(r"(?<!older )\b(?:" + "|".join(FULL) + r")\b", one, line)
+    return re.sub(r"\b(?:" + "|".join(FULL) + r")\b(?! \(\d)", one, line)
 
 
 def opening(read):

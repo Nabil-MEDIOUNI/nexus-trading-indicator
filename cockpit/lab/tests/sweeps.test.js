@@ -117,3 +117,15 @@ test("a level taken and closed past later the same day is told once: the sweep d
   const stood = (n) => undone([...DAYS, ...Array.from({ length: n }, (_, i) => five(at(5, 5 * i), 112, 99.5, 111)).flat(), ...five(at(5, 5 * n), 111, 99.5, 100), ...five(at(5, 5 * n + 5), 112, 99.5, 111)]);
   assert.deepEqual([stood(4), stood(5)], [["PDH swept"], ["PDH stood"]], "five candles past it were no sweep, so nothing failed to hold (chart 28)");
 });
+
+test("a level price once stood past is no sweep at the turn either, whatever its last stretch says (the critic, 26 December 2026)", () => {
+  const named = (n) => leg([...down, [97], [96.5], [97.5], ...Array(n).fill([88, 86]), [91], [89.5], [89.6], [92]]).mine.swept.some((x) => x.name === "PDL");
+  assert.deepEqual([named(4), named(5)], [true, false]);
+});
+test("the limits of a V stand as numbers, not only as agreement of script and judge (the critic, 26 December 2026)", () => {
+  const V = require("../v-shape.js"), word = (closes, at, atr) => { const c = closes.map((p, i) => ({ time: i * MIN, open: p, high: p, low: p, close: p })); return V.shape(c, at, c.length - 1, 100, 1, atr, MIN).word; };
+  assert.deepEqual([word([100, 98, 96, 97.2, 97.9, 98.6, 99.3, 100], 2, 1), word([100, 98, 96, 97.2, 97.7, 98.2, 98.7, 99.3, 100], 2, 1)], ["V", "slow back"]);
+  assert.deepEqual([word([100, 98, 96.9, 96, 96.9, 96.9, 96.9, 98, 100], 3, 1), word([100, 98, 96.9, 96, 96.9, 96.9, 98, 100], 3, 1)], ["U", "V"]);
+  const two = leg([...down, [97], [96.5], [97.5], [94], [91], [92, 88], [92, 88], [94], [96], [98]]); assert.equal(two.mine.point.t, two.moment - 4 * 5 * MIN, "of two equal lows the last");
+  const own = leg([...down, [97], [96.5], [97.5], [94], [92], [98, 88]]).mine; assert.ok(own.swept.some((x) => x.name === "PDL"), "taken by the very candle of the CHoCH");
+});
