@@ -157,8 +157,11 @@
         let slants; // the swing lines and the lines of equal highs and lows, the exactly level ones too (26 Dec 2026: a ChoCH lay across two equal lows), read once a drawing and only when a break's or an equal high's word is placed
         const hairs = []; // the pointers drawn so far
         const cuts = (q, a, t, w, h) => { let lo = 0, hi = 1; for (const [p, d, f, e] of [[q.x1, q.x2 - q.x1, a - 1, a + w + 1], [q.y1, q.y2 - q.y1, t, t + h]]) { if (!d) { if (p <= f || p >= e) return false; continue; } const m = (f - p) / d, n = (e - p) / d; lo = Math.max(lo, Math.min(m, n)); hi = Math.min(hi, Math.max(m, n)); } return lo < hi; };
+        // another level or session line nearer to the word than its own price is: the word reads as that line's (26 Dec 2026: an HL stood 2 px under
+        // yesterday's low, 13 px from its own candle)
+        const strange = (a, t, w, h, y) => { const own = Math.max(t - y, y - t - h, 0); return [...levels, ...dotted].some((l) => Math.abs(l.y - y) > 1.5 && l.x1 < a + w - 2 && l.x2 > a + 2 && Math.max(t - l.y, l.y - t - h, 0) < own - 1); };
         // from a word to its own line. null: it stands beside it
-        const hair = (a, t, w, h, x1, x2, y) => { const f = Math.max(x1, a), e = Math.min(x2, a + w), to = f <= e ? (f + e) / 2 : x1 > a + w ? x1 : x2, from = Math.max(a - 1, Math.min(a + w + 1, to)), v = Math.max(t, Math.min(t + h, y)); return Math.hypot(to - from, y - v) > 8 ? { x1: from, y1: v, x2: to, y2: y } : null; };
+        const hair = (a, t, w, h, x1, x2, y, near = 8) => { const f = Math.max(x1, a), e = Math.min(x2, a + w), to = f <= e ? (f + e) / 2 : x1 > a + w ? x1 : x2, from = Math.max(a - 1, Math.min(a + w + 1, to)), v = Math.max(t, Math.min(t + h, y)); return Math.hypot(to - from, y - v) > near ? { x1: from, y1: v, x2: to, y2: y } : null; };
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of merged) {
@@ -278,11 +281,12 @@
           }
           if (it.swing && (left < 0 || left + w > W / hr || top < 0 || top + h > bitmapSize.height / vr)) { ctx.restore(); continue; }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
-          // a break's word that had to move away points at its own line with a hair line, so it is never read as another level's (26 Dec 2026)
+          // a break's word that had to move away points at its own line with a hair line, so it is never read as another level's (26 Dec 2026).
+          // So does every word another line stands nearer to, a swing's name at its candle too
           let points = null;
-          if (it.until != null) {
-            const b = this.x(it.until) ?? left + w, a = Math.min(it.from != null ? this.x(it.from) ?? b : b, b);
-            points = hair(left, top, w, h, a, b, y);
+          if (it.until != null || it.swing) {
+            const b = it.until != null ? this.x(it.until) ?? left + w : x0, a = it.until != null ? Math.min(it.from != null ? this.x(it.from) ?? b : b, b) : x0;
+            points = hair(left, top, w, h, a, b, y, strange(left, top, w, h, y) ? 2 : it.until != null ? 8 : 14);
             if (points) {
               const { x1, y1, x2 } = points; hairs.push(points);
               ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = it.color; ctx.lineWidth = lwOf(1); ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y)); ctx.stroke(); ctx.restore();

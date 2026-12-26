@@ -98,7 +98,7 @@ The critic's round 10: 64 of 100 charts showed a word with a fault, and each loo
 **A fault, the twenty begins anew:**
 - A word on a candle, or its white edge biting into one. A word on another word, or less than 2 pixels beside it.
 - A name cut in half, at an edge or under the table. A break that lost its own word or colour.
-- A word nearer to another's line than to its own, or more than 14 pixels from its own with nothing pointing there.
+- A word nearer to another's line than to its own, or more than 14 pixels from its own, with nothing pointing there. A swing's name counts too (chart 113), its own is the high or low of its candle.
 - A pointer through another word. A word across a level's line, a session's line or a box's edge while a free place is near.
 - The light on another thing than the words speak of. A name, a price or a line that is not Nexus's. A jump, a blank chart, a view that is not wide.
 

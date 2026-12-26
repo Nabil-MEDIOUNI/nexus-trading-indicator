@@ -57,6 +57,23 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual(Array(6).fill({ through: false, near: true }));
   });
 
+  test("a swing's name another line cuts off from its candle points at it, and one beside its candle draws no line", async ({ page }) => {
+    // 26 Dec 2026, chart 113 of the liquidity exam: HL stood 2 px under yesterday's low, 13 px from its own candle, and nothing said whose it was
+    if (process.env.OLD_CHART) await page.route("**/nexus-chart.js*", (r) => r.fulfill({ path: process.env.OLD_CHART, contentType: "text/javascript" })); // the code of before must fail
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), b = c.state.bars.slice(-60), low = b.reduce((m, q) => (q.low < m.low ? q : m)), y = c.yOfPrice(low.low), out = [];
+      const word = { type: "label", t: low.time, p: low.low, text: "HL", color: "#363a45", above: false, size: 9, swing: true };
+      const at = (dy, o) => { const p = c.series.coordinateToPrice(y + dy); return { type: "line", t1: b[0].time, t2: b.at(-1).time, p1: p, p2: p, color: "#000", width: 1, ...o }; };
+      for (const line of [null, at(9, { level: true }), at(9, { session: true, dash: "dotted" }), at(40, { level: true })]) {
+        c.layer.set([]); await two(); c.layer.set(line ? [line, word] : [word]); await two(); const l = c.layer.labelLayout[0];
+        out.push(l.points && { x: Math.abs(l.points.x2 - c.xOf(low.time)) < 1, y: Math.abs(l.points.y2 - y) < 1, crosses: l.points.y1 > y + 9 });
+      }
+      return out;
+    });
+    const own = { x: true, y: true, crosses: true }; expect(r).toEqual([null, own, own, null]);
+  });
+
   test("a session box's dotted edge and side never run through the word of a break", async ({ page }) => {
     // 26 Dec 2026, chart 89 of the training: a BOS stood on the upper edge of the New York PM box while the session still ran
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
