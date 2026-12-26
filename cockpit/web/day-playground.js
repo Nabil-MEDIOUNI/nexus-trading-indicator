@@ -225,7 +225,7 @@
       const c = typeof ChartView !== "undefined" && ChartView.chart; if (c && c.replay.on) { const s = c.replay.state(); if (s.moment !== now) onReplay(s); else if (hand > 0) onReplay(s); }
     }
   }
-  let last = "", busyUntil = 0;
+  let last = "", stamped = 0, busyUntil = 0;
   async function readSkill() {
     if (sending || reading) return;
     reading = true;
@@ -234,7 +234,9 @@
       const j = await r.json(), key = json([j.skill, j.go, j.say, j.light]);
       if (!box.loaded) { mine = box.load(j.mine || []); skillSeen = json(j.skill || []); skill = j.skill || []; paintDrawings(true, false); }
       else box.take(j.mine || []); // another page changed his drawings of this day: taken in when no change of this page is on its way
-      if (key !== last || skillSeen === "") { last = key; busyUntil = Date.now() + 60000; want = j; run(); }
+      if (key !== last || skillSeen === "") { last = key; stamped = j.stamp || 0; busyUntil = Date.now() + 60000; want = j; run(); }
+      // drawn and taken away again between two looks: nothing to show, and the desk waited half a minute to hear so (26 Dec 2026)
+      else if ((j.stamp || 0) !== stamped && !moving) { stamped = j.stamp || 0; post("seen", { id: ID, at: stamped }).catch(() => { stamped = 0; }); }
     } catch (e) { /* the next look tries again */ } finally { reading = false; }
   }
   // a look every second, three a second for a minute after Claude showed something

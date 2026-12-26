@@ -183,6 +183,15 @@ test("commands one after the other, faster than the page can play: it ends at th
   await expect.poll(() => t.seen().shown || 0, { timeout: 5000 }).toBeGreaterThan(at - 1000); // the command waits for this
 });
 
+test("drawn and taken away again between two looks: the page says at once that it stands, the desk never waits for nothing", async ({ page, app }) => {
+  // 26 Dec 2026: nothing was new to show, so the page kept silent and the command waited its whole 30 seconds, three times in ten minutes
+  const t = told(app); await opened(page, app); const now = await page.evaluate(() => ChartView.chart.moment()), one = [box("a", now, 99, 101)];
+  t.draw(one); let at = Date.now(); await expect.poll(() => t.seen().shown || 0, { timeout: 8000 }).toBeGreaterThan(at - 1000);
+  await page.waitForTimeout(1200);
+  at = Date.now(); t.draw([]); t.draw(one); await expect.poll(() => t.seen().shown || 0, { timeout: 5000 }).toBeGreaterThanOrEqual(at);
+  expect(await page.evaluate(() => NexusPlay.still)).toBe(true);
+});
+
 test("no words on the way: the last chart's are gone before this one comes, and a line break stays", async ({ page, app }) => {
   // 25 Dec 2026, chart 23 of the levels: "Over price: PWL" of a daily chart stood under a 5m one until it had arrived
   const t = told(app); await opened(page, app); const words = page.locator(".play-say"); t.say("Over price: PWH.\nUnder price: PWL."); await expect(words).toHaveClass(/\bon\b/, { timeout: 4000 });
