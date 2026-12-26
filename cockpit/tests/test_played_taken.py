@@ -570,7 +570,7 @@ class Reading(unittest.TestCase):
         never = taken.since_then([c(0, 99, 98, 98.5)], 100, 1)
         self.assertTrue(never.endswith("went to 99"))
         wick = taken.since_then([c(0, 101, 98, 99.5)], 100, 1)
-        self.assertTrue(wick.endswith("went to 101"))
+        self.assertTrue(wick.endswith("closed at 99.5"))
         rows = [c(0, 98, 97, 97.5), c(1, 103, 98, 102), c(2, 104, 100, 101)]
         self.assertTrue(taken.since_then(rows, 100, 1).endswith("closed at 102 at the furthest and then back to 101"))  # fmt: skip
         under = [c(0, 100, 97, 97.5), c(1, 100, 98, 99.5)]
@@ -578,6 +578,16 @@ class Reading(unittest.TestCase):
         # the next pair came before price reached this one: gone. Reached first: its story is told
         self.assertEqual(taken.since_then(rows, 100, 1, rows[1][0]), ", replaced untouched by the next pair")  # fmt: skip
         self.assertTrue(taken.since_then(rows, 100, 1, rows[2][0]).endswith("back to 101"))  # fmt: skip
+        # chart 86, 26 Dec 2026: two old lows were met by a wick first, days before price closed past them. Used up then, and nothing said so
+        met = taken.since_then(
+            [c(0, 101, 98, 99.5), c(1, 99, 98, 98.5), c(2, 103, 99, 102)], 100, 1
+        )
+        self.assertIn(
+            f"first reached at {taken.R.stamp(c(0, 0, 0, 0)[0])} by a candle that closed at 99.5",
+            met,
+        )
+        self.assertIn(f"first reached at {taken.R.stamp(rows[0][0])} by a candle that closed at", taken.since_then(rows, rows[0][2], 1))  # fmt: skip
+        self.assertNotIn("first reached", never)
 
     def test_both_readings_start_on_a_monday(self):
         for tf in taken.TFS:

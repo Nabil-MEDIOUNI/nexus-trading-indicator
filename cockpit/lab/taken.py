@@ -417,6 +417,10 @@ def since_then(cs, p, s, newer=None):
     way = far(c[2 if s == 1 else 3] for c in cs)
     out = f", from there to the first candle of the list price went to {way:.6g}"
     first = next((n for n, c in enumerate(cs) if (c[4] - p) * s > 0), None)
+    # the first candle to reach a level uses it up. A wick that closed back did, and a close past it days later is no news (chart 86, 26 Dec 2026)
+    met = next((c for c in cs if (c[2 if s == 1 else 3] - p) * s >= 0), None)
+    if met:
+        out += f", first reached at {R.stamp(met[0])} by a candle that closed at {met[4]:.6g}"
     if way * s < p * s or first is None:
         return out
     back = (min if s == 1 else max)(c[4] for c in cs[first:])
