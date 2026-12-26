@@ -14,7 +14,7 @@ want complicated features". So it is one command. It lights a thing, says one sh
 | `volume 14:00` | the volume bar, or a run of them | volume |
 | `ema both`, `ema fast`, `ema slow` | the last 48 candles of them | fast, slow, state |
 | `break`, `swing`, `leg` (a time for an older one) | Nexus' BOS or CHoCH, a swing point, the line to it | word, dir, price, from, to |
-| `level PDH`, `equal`, `session London` | the line, the equal highs or lows, the box | price, high, low |
+| `level PDH`, `equal EQL`, `session London` | the line, the equal highs or lows, the box | price, high, low |
 | `session London side=high` | that side's line, from the candle that made it to where price touched it | price, end |
 | `sweep PDL 09:15` | what went past the level on that candle | level, by, side |
 | `table tf=4H col=Swing` | a cell or a row of the Nexus table | says |

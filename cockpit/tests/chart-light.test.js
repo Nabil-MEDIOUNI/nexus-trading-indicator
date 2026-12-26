@@ -17,6 +17,13 @@ function chart(more = {}) {
 }
 const c = chart(), t = (i) => c.bars[i].time;
 
+test("equal lows inside the time of equal highs: the pair asked by name is lit, never the other one", () => {
+  // 26 Dec 2026, chart 90 of the training: the words said EQL 99.92 while the equal highs of 100.40 stood in the light
+  const two = chart(); two.state.overlay.equal.push({ t1: t(1), t2: t(2), y1: 97, y2: 97.004, text: "EQL" });
+  assert.equal(find(two, { on: "equal", t: t(2), name: "EQL" }).name, "Equal lows 97.00"); assert.equal(find(two, { on: "equal", t: t(2), name: "eqh" }).name, "Equal highs 101.00");
+  assert.equal(find(two, { on: "equal", name: "EQH" }).name, "Equal highs 101.00"); assert.ok(find(chart(), { on: "equal", name: "EQL" }).missing);
+  assert.equal(find(two, { on: "equal", t: t(2) }).name, "Equal lows 97.00"); // no name: the pair that ends there
+});
 test("a candle is named by its own numbers, up, down, flat, and still open", () => {
   const f = find(c, { on: "candle", t: t(1) }, { moment: t(4) + 5 * MIN });
   assert.equal(f.name, "Closed down, 102.00 to 98.00"); assert.deepEqual([f.facts.high, f.facts.low, f.facts.volume, f.facts.forming], [102.5, 97, 30, false]);

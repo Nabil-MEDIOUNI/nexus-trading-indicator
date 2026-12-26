@@ -6,7 +6,7 @@
 //   step   { on: [target, ...] }                       up to 6 targets, each with an optional tag of its own (tag: "" for none)
 //   target { on: "candle", t, to, part }               one candle or a run. part: body, upper wick, lower wick, high, low, open, close
 //          { on: "ema", which: fast|slow|both, t, to } { on: "break", t, how } { on: "swing", t, text, how } { on: "leg", t } { on: "inner", t }  a point of the dashed swings, the chart's own under 1H. The newest one without t
-//          { on: "level", name } { on: "session", name, t, side }  side high or low: the line of that side, as far as it runs, { on: "equal", t } { on: "volume", t, to } { on: "table", tf, col }
+//          { on: "level", name } { on: "session", name, t, side }  side high or low: the line of that side, as far as it runs, { on: "equal", t, name } (name EQH or EQL) { on: "volume", t, to } { on: "table", tf, col }
 //          { on: "sweep", name|p, t }                  what went past a level: from the level to the candle's end
 //          { on: "drawing", id } { on: "price", p } { on: "box", t, to, hi, lo } { on: "path", points: [{ t, p }] }
 "use strict";
@@ -155,7 +155,7 @@
       return { kind: "line", pts: [{ t: x.t1, p: x.y }, { t: x.t2, p: x.y }], level: x.text, name: `${x.text} ${px(x.y)}`, facts: { word: x.text, price: x.y, t: x.t1 } };
     }
     if (g.on === "equal") {
-      const x = on.equal && newest(ov.equal, g.t, (q) => q.t1 <= g.t && q.t2 >= g.t); if (!x) return no("The chart shows no equal highs or lows there.");
+      const kind = g.name ? ov.equal.filter((q) => q.text === String(g.name).toUpperCase()) : ov.equal, x = on.equal && (kind.find((q) => q.t2 === g.t) || newest(kind, g.t, (q) => q.t1 <= g.t && q.t2 >= g.t)); if (!x) return no("The chart shows no equal highs or lows there.");
       return { kind: "line", pts: [{ t: x.t1, p: x.y1 }, { t: x.t2, p: x.y2 }], name: `${x.text === "EQH" ? "Equal highs" : "Equal lows"} ${px(x.text === "EQH" ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2))}`, facts: { word: x.text, prices: [x.y1, x.y2] } };
     }
     if (g.on === "session") {

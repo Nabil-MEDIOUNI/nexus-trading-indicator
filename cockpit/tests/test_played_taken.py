@@ -566,6 +566,12 @@ class Reading(unittest.TestCase):
             len(taken.squeeze(raw, "1h")), 36
         )  # the 1H looks into its 5m candles
 
+    def test_the_light_asks_for_a_pair_by_its_name(self):
+        # chart 90, 26 Dec 2026: EQL ended inside the time of EQH, and the light took the highs while the words said EQL
+        marks = [["EQL", 4, 99.93, 5, 99.92, 9], ["EQH", 3, 100.4, 6, 100.38, 9]]
+        self.assertEqual(taken.light_of("EQL", 99.92, marks, 9), {"on": "equal", "name": "EQL", "t": 5})  # fmt: skip
+        self.assertEqual(taken.light_of("EQH", 100.4, marks, 9), {"on": "equal", "name": "EQH", "t": 6})  # fmt: skip
+
     def test_an_old_pair_tells_whether_price_closed_past_it_and_came_back(self):
         never = taken.since_then([c(0, 99, 98, 98.5)], 100, 1)
         self.assertTrue(never.endswith("went to 99"))

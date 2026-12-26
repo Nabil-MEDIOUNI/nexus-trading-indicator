@@ -553,7 +553,11 @@ def light_of(name, p, marks, now):
     if name[:2] != "EQ":
         return L.light_of(name)
     pair = [m for m in marks if m[0] == name and m[5] <= now and p in (m[2], m[4])]
-    return {"on": "equal", "t": pair[-1][3]} if pair else {"on": "price", "p": p}
+    return (
+        {"on": "equal", "name": name, "t": pair[-1][3]}
+        if pair
+        else {"on": "price", "p": p}
+    )
 
 
 def differs(told, name, p):
