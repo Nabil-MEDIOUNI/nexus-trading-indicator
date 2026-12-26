@@ -286,6 +286,12 @@ class Telling(unittest.TestCase):
         for same in ({}, {"PWL": {97.39}}):
             self.assertEqual(taken.turn_words(t, True, same), "PWL swept, then the CHoCH.")  # fmt: skip
 
+    def test_of_several_levels_of_one_name_the_last_one_before_the_turn_is_told(self):
+        """26 Dec 2026, chart 20: price swept three P4HL on its way down, and the words named the highest."""
+        for way, last in ((1, "104.61"), (-1, "107.22")):
+            t = {**TURN, "dir": way, "swept": ["P4HL"] * 3, "took": [["P4HL", 104.611], ["P4HL", 105.92], ["P4HL", 107.225]]}  # fmt: skip
+            self.assertIn(last, taken.turn_words(t, True, {"P4HL": {105.09}}))
+
 
 class Lighting(unittest.TestCase):
     """The show goes on when Nexus no longer draws a break, and stops for every other thing the chart does not show."""

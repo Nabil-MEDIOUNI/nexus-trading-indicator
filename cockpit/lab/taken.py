@@ -493,7 +493,11 @@ def turn_words(t, lit=True, now=None):
     way = "up" if t["dir"] == 1 else "down"
     if t["v"] == "no level":
         return f"No level was swept on the way to {'this CHoCH' if lit else f'this turn {way}'}."  # fmt: skip
-    now, price = now or {}, dict(t.get("took") or [])
+    # of two levels of one name the last one before the turn: the furthest (26 Dec 2026, chart 20: 107.22 was told of three down to 104.61)
+    now, price = (
+        now or {},
+        dict(sorted(t.get("took") or [], key=lambda x: -t["dir"] * x[1])),
+    )
 
     def old(n):  # the days' and weeks' names come again, a session's is today's alone
         return n in price and now.get(n, set()) - {price[n]} and n[:2] in ("P4", "PD", "PW", "EQ")  # fmt: skip
