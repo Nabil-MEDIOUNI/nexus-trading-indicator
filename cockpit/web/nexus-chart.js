@@ -147,6 +147,7 @@
         let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
         const taken = this.owner.taken ? this.owner.taken() : []; // what the positions and the selected candles cover (draw-tools.js)
         const levels = this.levelLines = this.items.filter((l) => l.level).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
+        this.kept = this.keep || new Map(); this.keep = new Map(); // where each break's word stood beside its line, one drawing ago
         let emas; // the EMA band's points, read once a drawing and only when a break's word is placed
         let slants; // the swing lines, read once a drawing and only when a break's or an equal high's word is placed
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
@@ -210,7 +211,7 @@
               const behind = (a) => beside.some((q) => q.x > a + w && q.x < start - 1 && q.y1 < y + 4 && q.y2 > y - 4);
               const take = (a, t, up, d) => {
                 if (a <= 0 || t <= 0 || (best && d >= best.d) || named(a, t) || on(a, t) || run(a, t)) return;
-                d += (over(a, t) ? 6 : 0) + (up != null && beyond(a, t, up) ? 30 : 0) + (a + w < start - 6 && behind(a) ? 18 : 0) + (crossed(a, t) ? 34 : 0);
+                d += (over(a, t) ? 6 : 0) + (up != null && beyond(a, t, up) ? 60 : 0) + (a + w < start - 6 && behind(a) ? 45 : 0) + (crossed(a, t) ? 34 : 0);
                 if (!best || d < best.d) best = { a, t, d };
               };
               for (let dx = 0; dx <= 60; dx += 3) {
@@ -218,7 +219,15 @@
                 for (let dy = 0; dy <= 60 && !(best && dy + off + dx * 0.15 >= best.d); dy += 3) for (const other of [false, true]) { const up = !!it.above !== other; take(a, up ? y - 3 - h - dy : y + 3 + dy, up, dy + off + dx * 0.15 + (other ? 4 : 0)); }
                 if (start - w - 4 - dx <= left) take(start - w - 4 - dx, y - h / 2, null, 6 + dx);
               }
-              if (best) { left = best.a; top = best.t; }
+              // calm in a play: the word stays where it stood beside its line while that place is free and hardly dearer than the best one
+              // (26 Dec 2026: a CHoCH went over its line, 93 px away, and back within three candles)
+              const key = `${it.p}|${it.until}`, was = this.kept.get(key);
+              if (best && was) {
+                const now = best, a = end + was.dx, t = y + was.dy, up = t + h <= y ? true : t >= y ? false : null; best = null;
+                take(a, t, up, (up == null ? 6 : Math.max(0, t - y - 3, y - 3 - t - h)) + Math.max(0, start - a - w) + (up != null && up !== !!it.above ? 4 : 0));
+                if (!best || best.d > now.d + 20 || crossed(a, t) || (up != null && beyond(a, t, up))) best = now;
+              }
+              if (best) { left = best.a; top = best.t; this.keep.set(key, { dx: left - end, dy: top - y }); }
             } else if (crossed(left, top) || named(left, top)) {
               let best = null;
               for (let dx = 0; dx <= 24; dx += 2) for (let dy = 0; dy <= 24; dy += 2) {
@@ -259,7 +268,7 @@
               ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = it.color; ctx.lineWidth = lwOf(1); ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y)); ctx.stroke(); ctx.restore();
             }
           }
-          this.labelLayout.push({ text: it.text, left, right: left + w, top, bottom: top + h, points });
+          this.labelLayout.push({ id: it.until != null ? `${it.p}|${it.until}` : null, text: it.text, left, right: left + w, top, bottom: top + h, points });
           if (it.bg) { ctx.fillStyle = it.bg; ctx.fillRect(Math.round(X(left - 3)), Math.round(Y(top - 1)), Math.round((w + 6) * hr), Math.round((h + 2) * vr)); ctx.fillStyle = it.color; }
           ctx.textAlign = "left"; ctx.textBaseline = "top";
           if (!it.bg) { ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 3 * hr; ctx.lineJoin = "round"; ctx.strokeText(it.text, Math.round(X(left)), Math.round(Y(top + 1))); } // read over a candle or an EMA

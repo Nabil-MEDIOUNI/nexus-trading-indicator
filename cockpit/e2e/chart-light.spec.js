@@ -291,3 +291,32 @@ test("every light says where the newest candle stands, and what lies over it", a
   });
   expect(seen[0].under).toEqual([]); expect(seen[0].at).toBeGreaterThan(40); expect(seen[1].under, JSON.stringify(seen)).toEqual(["the Nexus table"]);
 });
+
+test("the candles get their height back when a far level's light goes out, and a scale he set stays his", async ({ page }) => {
+  // 26 Dec 2026, the critic: in a show of 24 candles the first line lit a level near the foot, and an hour later every line of words lay on the candles
+  const r = await page.evaluate(async () => {
+    const c = ChartView.chart, w = (ms) => new Promise((ok) => setTimeout(ok, ms)), b = c.bars, q = b.at(-1), v = b.slice(-120), lo = Math.min(...v.map((x) => x.low)), hi = Math.max(...v.map((x) => x.high)), out = [];
+    for (const his of [false, true]) {
+      await c.camera.to({ ...c.lastView(120 * c.tfMs(), 0.4), auto: true }, 0); await w(400); const tall = () => c.yOfPrice(lo) - c.yOfPrice(hi), was = tall(), p = lo - (hi - lo) * 0.7;
+      await c.light.show({ on: [{ on: "path", tag: "far", points: [{ t: q.time - 12 * c.tfMs(), p }, { t: q.time, p }] }] }); const lit = tall() / was;
+      if (his) await c.camera.to({ lo: lo - (hi - lo) * 3, hi: hi + (hi - lo) * 3 }, 0);
+      c.light.off(); await w(900); out.push({ pressed: lit < 0.9, back: tall() / was > 0.95, auto: c.priceAuto() });
+    }
+    return out;
+  });
+  expect(r).toEqual([{ pressed: true, back: true, auto: true }, { pressed: true, back: false, auto: false }]);
+});
+
+test("no pointer runs through another tag, however close two levels are", async ({ page }) => {
+  // 26 Dec 2026, the critic: "Closed over P4HH and New York AM high after all" sent one pointer through the other's words
+  const bad = await page.evaluate(async () => {
+    const c = ChartView.chart, out = [], st = c.tfMs(), inside = ([p, q], b) => { for (let k = 0; k <= 60; k++) { const x = p.x + ((q.x - p.x) * k) / 60, y = p.y + ((q.y - p.y) * k) / 60; if (x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2) return true; } return false; };
+    for (const back of [1, 17]) for (const gap of [3, 5, 8, 12]) for (const way of [-1, 1]) {
+      const q = c.bars.at(-back), y = c.yOfPrice(q.close) - way * 6, price = (v) => c.series.coordinateToPrice(v), line = (tag, p) => ({ on: "path", tag, points: [{ t: q.time - 12 * st, p }, { t: q.time, p }] });
+      await c.light.show({ on: [{ on: "candle", t: q.time, part: "close" }, line("P4HH 100.03", price(y)), line("New York AM high 100.00", price(y + way * gap))] }); const T = c.light.tags;
+      for (const a of T) for (const z of T) if (a !== z && a.lead && z.at && inside(a.lead, z.at)) out.push([back, gap, way, a.text]);
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
+});

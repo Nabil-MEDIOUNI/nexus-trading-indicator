@@ -39,7 +39,7 @@
     // nor does its pointer run through a name, another lit thing or a tag (24 Dec 2026: one ran through PDH). A level's line it may cross
     const words = names.filter((n) => n.y2 - n.y1 > 4), lines = names.filter((n) => n.y2 - n.y1 <= 4); // over a level's line only before a pointer across the chart
     const own = (to, n) => over(to, n, 1) > 0 && n.x1 + n.x2 > 2 * to.x1 && n.x1 + n.x2 < 2 * to.x2; // the frame reaches a little over the candle beside it: that one is not its own
-    const crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, never.filter((n) => !own(to, n) && runs(l, n)).length * 300 + words.filter((n) => over(to, n) < 0.5 * over(n, n) && runs(l, n)).length * 300) + Math.min(h > 100 ? 400 : 240, candles.reduce((s, n) => s + (!own(to, n) && runs(l, n) ? (h > 100 ? 110 : 40) + (n.x2 - n.x1 > SMALL ? 4 : 2) * (n.x2 - n.x1) : 0), 0)) /* a wide candle weighs more: on a daily one ran through its body */ : 0; };
+    const crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? (h < 100 ? never.filter((n) => n.cost != null && runs(l, n)).length * 900 : 0) /* through another tag's words: never (26 Dec 2026: two levels closed over at once) */ + Math.min(450, never.filter((n) => !own(to, n) && runs(l, n)).length * 300 + words.filter((n) => over(to, n) < 0.5 * over(n, n) && runs(l, n)).length * 300) + Math.min(h > 100 ? 400 : 240, candles.reduce((s, n) => s + (!own(to, n) && runs(l, n) ? (h > 100 ? 110 : 40) + (n.x2 - n.x1 > SMALL ? 4 : 2) * (n.x2 - n.x1) : 0), 0)) /* a wide candle weighs more: on a daily one ran through its body */ : 0; };
     let best = null;
     for (const d of [12, 20, 28, 38, 48, 62, 76, 94, 112, 136, 160, 190, 220, 260, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
@@ -378,6 +378,9 @@
     // counted from the view he had, so a tour of many steps never creeps wider and wider (24 Dec 2026: a 4H zone
     // that began 48 days before pulled the whole chart back to its start)
     // clear: where the words of this step stand. What is lit never lies under them (24 Dec 2026: they covered the very low they spoke of)
+    // the scale fitted itself until a far level needed room: once the light is out the candles get their height back, unless he moved the scale
+    // himself since (26 Dec 2026: in a long show the lowest candles slid under the words, for the scale stayed set)
+    let tall = null;
     async function reach(list, clear, live, twice) {
       // a view asked and not painted yet (a screen that rests): the old one says nothing of where things stand. The view asked stays, and the
       // way to what is lit waits for the first painted frame (26 Dec 2026: the wide view gave way to the close one of before)
@@ -396,6 +399,7 @@
       if (x) Object.assign(goal, { from: v.from + x[0] * per - l0, to: v.from + x[1] * per - l0 });
       // the scale's own prices stand inside its margins, not at the pane's edges: given the edges', the chart shrank by both margins (24 Dec 2026)
       if (y) { const row = (p) => y[0] + (c.yOfPrice(p) * (y[1] - y[0])) / H, hi = c.series.coordinateToPrice(row(r.to)), lo = c.series.coordinateToPrice(row(r.from)); if (hi != null && lo != null && hi > lo) Object.assign(goal, { hi, lo }); }
+      if (goal.hi != null && (tall || c.priceAuto())) tall = { back: tall ? tall.back : { lo: r.from, hi: r.to }, set: goal.hi - goal.lo };
       if (goal.to != null || goal.hi != null) await c.camera.to(goal, calm() ? 0 : 600);
       left = goal.to != null ? goal.to - goal.from : span;
       // moved sideways the scale fits itself to other candles: what stood clear of the words may lie under them now (24 Dec 2026)
@@ -438,7 +442,11 @@
         const place = newestAt(at); if (place) told[0].newest = place;
         return told;
       },
-      off() { going++; lit = []; stood = null; want = 0; if (done) { const d = done; done = null; d(); } if (cv) wake(); },
+      off() {
+        const was = tall, now = was && c.chart.priceScale("right").getVisibleRange(); tall = null;
+        if (was && now && !c.priceAuto() && Math.abs(now.to - now.from - was.set) < was.set * 0.02) c.camera.to(was.back, calm() ? 0 : 450).then((ok) => { if (ok && !tall) c.camera.to({ auto: true }, 0); });
+        going++; lit = []; stood = null; want = 0; if (done) { const d = done; done = null; d(); } if (cv) wake();
+      },
       find: (g) => find(c, g, view()),
       // before words are filled with what the table says
       ready: (list) => (list.some((g) => g.on === "table") ? tableHere(() => true) : Promise.resolve(true)),

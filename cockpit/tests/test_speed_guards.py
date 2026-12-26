@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 import urllib.request
 from unittest import mock
@@ -16,6 +17,7 @@ import test_server as base  # the shared server setup first, never the real cock
 
 import accounts_api
 import backtest_store
+import history_state
 import live_choices
 import live_shown
 import reviews_store
@@ -300,6 +302,33 @@ class TheBookIsNeverTheOldOne(LC.Base):
             backtest_store.backtest_trades(shared.REVIEWS_DIR), now_ms=self.now
         )
         self.assertEqual(self.played, n + 3)
+
+
+class TheStatusIsGivenAtOnce(unittest.TestCase):
+    """26 December 2026: once a minute the page stood grey for two seconds, while the whole history was read again."""
+
+    def ask(self, now_key, facts=None):
+        M, slow = server.market_candles, lambda *a, **k: time.sleep(0.8) or {}
+        kept = {"answer": {"state": "current"}, "at": time.time() - 70}
+        with (
+            mock.patch.dict(M._status, {**kept, "key": ((1, 1), (1, 1), None)}),
+            mock.patch.object(M, "_status_key", lambda: now_key),
+            mock.patch.object(M, "has_history", lambda: False),
+            mock.patch.object(history_state, "read_facts", slow),
+            mock.patch.object(history_state, "answer", lambda *a: {"state": "new"}),
+        ):
+            t = time.monotonic()
+            got = M.history_status()["state"]
+            took = time.monotonic() - t
+            time.sleep(1.1)
+            return got, took < 0.4, M._status["answer"]["state"]
+
+    def test_a_history_that_only_grew_is_read_beside(self):
+        self.assertEqual(self.ask(((2, 2), (3, 3), None)), ("current", True, "new"))
+
+    def test_a_load_that_began_and_a_history_that_went_are_waited_for(self):
+        self.assertEqual(self.ask(((2, 2), (3, 3), (5, 5), True))[:2], ("new", False))
+        self.assertEqual(self.ask((None, None, None))[:2], ("new", False))
 
 
 if __name__ == "__main__":

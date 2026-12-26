@@ -183,6 +183,22 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual([{ behind: false, points: true }, { behind: false, points: null }]);
   });
 
+  test("a break's word keeps its place in a play while that place is free and near the best", async ({ page }) => {
+    // 26 Dec 2026, the critic: a CHoCH went from under its line to over it, 93 px away, and back within three candles
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, was = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), n = was.length, y = c.mainPaneHeight() / 2, price = (v) => c.series.coordinateToPrice(v), out = [];
+      const label = { type: "label", t: was[n - 9].time, until: was[n - 5].time, from: was[n - 13].time, p: price(y), text: "CHoCH", color: "#000", size: 9, above: false, swing: true, offLines: true };
+      // clear all around, then a candle in its own place for one step, then clear again
+      for (const full of [false, true, false]) {
+        c.state.bars = was.map((b) => ({ ...b, high: price(y + 150), low: price(y + 160) })); if (full) c.state.bars = c.state.bars.map((b, i) => (i > n - 16 && i < n - 5 ? { ...b, high: price(y + 1), low: price(y + 18) } : b));
+        c.layer.set([label]); await two(); const w = c.layer.labelLayout[0]; out.push(w.top >= y ? "under" : w.bottom <= y ? "over" : "beside");
+      }
+      c.state.bars = was; return out;
+    });
+    expect(r).toEqual(["under", "over", "over"]);
+  });
+
   test("a level's name never stands under the Nexus table", async ({ page }) => {
     // 26 Dec 2026: on a window of 1280 only the P of P4HH was seen, the table lay over the rest
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");

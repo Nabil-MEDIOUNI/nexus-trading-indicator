@@ -53,6 +53,8 @@ def candles():
 
 
 _status = {"at": 0.0, "answer": None, "key": None}
+_status_reading = threading.Lock()
+STATUS_OLD = 600  # seconds: an answer older than this is read again before it is given
 BEHIND_MS = (
     15 * 60000
 )  # a market whose history ends further back than this is still catching up
@@ -85,9 +87,9 @@ def history_status(now_ms=None):
     """Where the history stands, for the footer, the status panel and the banner (history_state.py, block E): its state
     and one plain sentence, the end the slowest market reaches (the whole is no more current than that) and the markets
     still catching up. Kept a minute unless the history file or the first load's state changed. "available": it holds
-    candles (an empty file is not a history)."""
-    import history_state
-
+    candles (an empty file is not a history). While the history only grows, the kept answer is given at once and the new
+    one is read beside it (26 Dec 2026: the page stood grey for two seconds, once a minute). A history that comes or
+    goes, or a load that begins or ends, is waited for."""
     key = _status_key()
     now = time.time()
     if (
@@ -96,6 +98,33 @@ def history_status(now_ms=None):
         and _status["key"] == key
     ):
         return _status["answer"]
+    old = _status["key"]
+    if (
+        now_ms is None
+        and _status["answer"] is not None
+        and now - _status["at"] < STATUS_OLD
+        and [k is None for k in old[:2]] == [k is None for k in key[:2]]
+        and old[2:] == key[2:]
+    ):
+        if _status_reading.acquire(blocking=False):
+            threading.Thread(target=_read_beside, args=(key,), daemon=True).start()
+        return _status["answer"]
+    return _read_status(key, now_ms)
+
+
+def _read_beside(key):
+    try:
+        _read_status(key)
+    except Exception as e:  # the next request asks again
+        print(f"the history's state could not be read: {e}")
+    finally:
+        _status_reading.release()
+
+
+def _read_status(key, now_ms=None):
+    import history_state
+
+    now = time.time()
     now_ms = clock.now_ms() if now_ms is None else now_ms
     here = has_history()
     local = candles().local if here else None
