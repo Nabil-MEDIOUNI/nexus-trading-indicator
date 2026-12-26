@@ -336,7 +336,7 @@ test.describe("drawings sit on their candles", () => {
     const r = await page.evaluate(async () => {
       const c = ChartView.chart, was = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), n = was.length, y = c.mainPaneHeight() / 2, price = (v) => c.series.coordinateToPrice(v), out = [];
       // the rise stands at the line's left, the level just under the line runs through all of it
-      c.state.bars = was.map((b, i) => (i > n - 13 && i < n - 7 ? { ...b, high: price(y - 60), low: price(y + 4), open: price(y - 60), close: price(y + 4) } : i <= n - 13 ? { ...b, high: price(y + 150), low: price(y + 160), open: price(y + 150), close: price(y + 160) } : { ...b, high: price(y - 60), low: price(y - 2), open: price(y - 60), close: price(y - 2) }));
+      c.state.bars = was.map((b, i) => (i > n - 13 && i < n - 7 ? { ...b, high: price(y - 60), low: price(y + 3), open: price(y - 60), close: price(y + 3) } : i <= n - 13 ? { ...b, high: price(y + 150), low: price(y + 160), open: price(y + 150), close: price(y + 160) } : { ...b, high: price(y - 60), low: price(y - 2), open: price(y - 60), close: price(y - 2) }));
       const label = { type: "label", t: was[n - 6].time, until: was[n - 5].time, from: was[n - 7].time, p: price(y), text: "CHoCH", color: "#000", size: 9, above: false, swing: true, offLines: true };
       for (const level of [true, false]) {
         c.layer.set([...(level ? [{ type: "line", level: true, t1: was[n - 40].time, t2: was[n - 1].time, p1: price(y + 10), p2: price(y + 10), color: "#000", width: 1 }] : []), label]); await two();
