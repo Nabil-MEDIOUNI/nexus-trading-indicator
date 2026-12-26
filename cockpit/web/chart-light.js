@@ -422,7 +422,8 @@
     }
     const self = {
       get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.said || x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, frame: x.frame && { ...x.frame }, lit: x.s && { ...wrap(x.s) } })); },
-      // the answer: what stands in the light, read from the chart, and what the chart does not show. Resolves once it stands
+      // the answer: what stands in the light, read from the chart, and what the chart does not show. Resolves once it stands.
+      // sets: called when the light sets off, the chart already where it shows it
       async show(step) {
         const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), late = list.some((g) => g.on === "table") && !(await tableHere(() => mine === going)); if (mine !== going) return [];
         const got = list.map((g) => ({ g, f: late && g.on === "table" ? { missing: "The Nexus table is still on its way." } : find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
@@ -432,7 +433,7 @@
         const painted = await new Promise((ok) => { requestAnimationFrame(() => ok(true)); setTimeout(() => ok(false), 1000); }); if (mine !== going) return told;
         if (painted) for (const x of good) { const b = shape(x.f), a = b && wrap(b), P = pane(); if (x.f.kind !== "dom" && x.f.kind !== "price" && (!a || a.x2 < P.x1 || a.x1 > P.x2 || a.y2 < P.y1 || a.y1 > P.y2)) told[got.indexOf(x)] = { on: x.g.on, missing: "That lies outside the view." }; }
         const was = lit.filter((x) => x.s).map((x) => wrap(x.s)).pop(); from = was ? { x: (was.x1 + was.x2) / 2, y: (was.y1 + was.y2) / 2 } : null;
-        lit = good.map((x) => ({ f: x.f, tag: x.g.tag != null ? String(x.g.tag).slice(0, 60) : x.f.own && nameBox(x.f) ? "" : x.f.name })); want = DARK; sig = ""; t0 = performance.now(); if (done) { const d = done; done = null; d(); }
+        lit = good.map((x) => ({ f: x.f, tag: x.g.tag != null ? String(x.g.tag).slice(0, 60) : x.f.own && nameBox(x.f) ? "" : x.f.name })); want = DARK; sig = ""; t0 = performance.now(); if (step.sets) step.sets(); if (done) { const d = done; done = null; d(); }
         const stands = new Promise((ok) => { done = ok; }); wake(); await Promise.race([stands, new Promise((ok) => setTimeout(ok, 6000))]); // a page behind another paints nothing
         const place = newestAt(at); if (place) told[0].newest = place;
         return told;

@@ -170,22 +170,29 @@
             if (table === undefined) { const e = this.owner.chart ? document.getElementById("cvTable") : null, a = e && e.offsetWidth ? e.getBoundingClientRect() : null, o = a && this.owner.chart.chartElement().getBoundingClientRect(); table = a ? { left: a.left - o.left, right: a.right - o.left, top: a.top - o.top, bottom: a.bottom - o.top } : null; }
             if (table && y - h - 1 < table.bottom && (pinned ? y : y + h / 2) > table.top && left + w > table.left && left < table.right && table.left - w - 6 > (x1 == null ? 0 : x1)) { left = table.left - w - 6; pinned = true; }
           }
-          let top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
+          let above = it.above, top = pinned ? y - h - 1 : right ? y - h / 2 : above ? y - 3 - h : y + 3;
           // a swing's name clears the wicks beside its candle too, so does EQH or EQL: the next candle's ran through the word High (24 Dec 2026)
-          if (it.swing) {
-            const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1, start = top;
+          const clear = (start, above) => {
+            const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1; let top = start;
             for (const way of [-1, 1]) for (let k = own + (way > 0 ? 1 : 0); own >= 0 && k >= 0 && k < bars.length; k += way) {
               const bx = this.x(bars[k].time); if (bx == null || (way < 0 ? bx < left - 1 : bx > left + w + 1)) break; if (bx < left - 1 || bx > left + w + 1) continue; // the word may stand beside its own candle
-              const edge = this.y(it.above ? bars[k].high : bars[k].low); if (edge != null) top = it.above ? Math.min(top, edge - 3 - h) : Math.max(top, edge + 3);
+              const edge = this.y(above ? bars[k].high : bars[k].low); if (edge != null) top = above ? Math.min(top, edge - 3 - h) : Math.max(top, edge + 3);
             }
-            if (Math.abs(top - start) > 40) top = start; // a far longer wick: the name stays with its own point
-          }
+            return Math.abs(top - start) > 40 ? start : top; // a far longer wick: the name stays with its own point
+          };
+          if (it.swing) top = clear(top, above);
           // half a name is none: a level at the very edge of the pane shows its name once there is room for it (24 Dec 2026)
           if (right && (top < 0 || top + h > bitmapSize.height / vr)) { ctx.restore(); continue; }
           // a name at its candle that a level's line would run through stands just past that line, away from the candles (24 Dec 2026: the
           // line of PDL ran through the word BOS, then an LH and an HL lay on their candles). Past one or two lines, else on its other side
           const cut = (t) => levels.find((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
           if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other; }
+          // a break's word past another level reads as that level's break: it stands on its line's other side when no level is between them
+          // there (26 Dec 2026: the candles pushed the CHoCH of 97.16 under P4HL 96.41)
+          if (it.until != null) {
+            const past = (t, up) => levels.some((l) => l.x1 < left + w && l.x2 > left && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1));
+            if (past(top, above)) { const t = clear(above ? y + 3 : y - 3 - h, !above); if (!cut(t) && !past(t, !above)) { top = t; above = !above; } }
+          }
           // the word of a break or of equal highs steps off a swing line that runs through it: the nearest free place, never later than
           // its candle and never on a candle. None within reach: it stays (24 Dec 2026: the word CHoCH lay on the line down to a Low).
           // It steps off another name the same way, and past a level only when no other place is free, its line's other side included
@@ -202,7 +209,7 @@
               for (let dx = 0; dx <= 24; dx += 2) for (let dy = 0; dy <= 24; dy += 2) {
                 if (best && dx + dy >= best.d) break;
                 for (const other of [false, true]) {
-                  const a = left - dx, up = !!it.above !== other, t = other ? (up ? y - 3 - h - dy : y + 3 + dy) : up ? top - dy : top + dy;
+                  const a = left - dx, up = !!above !== other, t = other ? (up ? y - 3 - h - dy : y + 3 + dy) : up ? top - dy : top + dy;
                   const past = levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1)), d = dx + dy + (past ? 30 : 0) + (other ? 6 : 0);
                   if (best && d >= best.d) continue;
                   if (!crossed(a, t) && !on(a, t) && !named(a, t) && !levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a)) best = { d, a, t };

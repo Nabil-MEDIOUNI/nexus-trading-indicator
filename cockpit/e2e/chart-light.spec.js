@@ -38,6 +38,14 @@ test("the desk's words and light come together, the number is the chart's, and t
   const now = await candle(page, 6); expect(await dark(page, now.x, now.y)).toBeLessThan(0.06); expect(await dark(page, 200, 500)).toBeGreaterThan(0.3);
 });
 
+test("the words wait for the light: a new line never stands beside the light of the one before", async ({ page, app }) => { // 26 Dec 2026: on the 4H and the daily they came two seconds early
+  const [near, far] = await page.evaluate(async () => { const c = ChartView.chart, n = c.bars.length; await c.camera.to({ from: n - 40, to: n + 10 }, 0); return [c.bars[n - 4].time, c.bars[n - 90].time]; });
+  write(app, "light", { on: [{ on: "candle", t: near, tag: "near" }], say: "The near one." }); await expect(page.locator(".play-say.on")).toHaveText("The near one.", { timeout: 5000 }); await page.waitForFunction(() => ChartView.chart.light.tags.some((x) => x.text === "near" && x.lit));
+  await page.evaluate(() => { window.__with = []; new MutationObserver(() => __with.push([document.querySelector(".play-say").textContent, ChartView.chart.light.tags.map((x) => x.text).join()])).observe(document.querySelector(".play-say"), { childList: true, characterData: true, subtree: true }); });
+  write(app, "light", { on: [{ on: "candle", t: far, tag: "far" }], say: "The far one." }); await expect(page.locator(".play-say.on")).toHaveText("The far one.", { timeout: 6000 });
+  expect(await page.evaluate(() => __with)).toEqual([["The far one.", "far"]]);
+});
+
 test("on a screen that paints nothing the light still answers, out of view too", async ({ page }) => { // 26 Dec 2026: the show broke off on an idle laptop
   const got = await page.evaluate(async () => {
     const c = ChartView.chart, n = c.bars.length; await c.camera.to({ from: n - 40, to: n + 10 }, 0); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const far = c.bars[n - 90];

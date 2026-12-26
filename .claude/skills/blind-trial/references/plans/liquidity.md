@@ -183,3 +183,5 @@ The report: [critic/2026-12-26-liquidity-exam.md](critic/2026-12-26-liquidity-ex
 4. **Tested, not taken in:** "the trend decides sweep or run" (ETM FX, Fortune Talks). Against the 4H swing 27 and 27 of 100 stayed past on 15m. No rule.
 5. **Which timeframe holds more** stays a theory: teachers disagree. Yesterday's level stayed past more often than the last 4H's (15m 32 and 25
    of 100). More power means a bigger move, not a surer turn.
+
+**The turn can come in the point's own candle (chart 62, daily, 26 Dec):** the candle of the furthest low may itself close over the small turn. Then the way out is one candle. It is the fastest V there is.

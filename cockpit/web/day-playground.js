@@ -108,13 +108,16 @@
     const e = document.createElement("div"); e.className = "play-say"; e.style.visibility = "hidden"; e.textContent = say(text); $("cvChart").appendChild(e);
     const r = e.getBoundingClientRect(); e.remove(); return r;
   }
-  function sayIt(text) {
-    if (!text) { unsay(); return; }
-    if (!words) { words = document.createElement("div"); words.className = "play-say"; words.setAttribute("role", "status"); $("cvChart").appendChild(words); }
+  function room() {
     // the chart keeps two lines of words free under its candles from now on: their foot and their height, measured (26 Dec 2026: the second line lay on the lowest candles)
     // from the box's foot up, less what the chart has under its candles: a window that just grew has a chart of the old height for a moment, and
     // the room came out 55 px short and stayed so (26 Dec 2026, liquidity chart 48)
     if (ChartView.chart) ChartView.chart.clearFoot($("cvChart").getBoundingClientRect().bottom - placeOf("A\nA").top - ChartView.chart.underPane());
+  }
+  function sayIt(text) {
+    if (!text) { unsay(); return; }
+    if (!words) { words = document.createElement("div"); words.className = "play-say"; words.setAttribute("role", "status"); $("cvChart").appendChild(words); }
+    room();
     if (words.classList.contains("on") && words.textContent === say(text)) return;
     const was = words.classList.contains("on"); words.classList.remove("on"); clearTimeout(wordsTimer);
     wordsTimer = setTimeout(() => { words.textContent = say(text); words.classList.add("on"); }, was && !calm.matches ? 180 : 20);
@@ -190,9 +193,12 @@
     for (let i = 0; i < 100 && ChartView.chart.state.full !== `${ChartView.view.coin}|${ChartView.view.tf}`; i++) await pause(50); // Nexus has drawn all it draws here
     const on = step.on || []; await light.ready(on); const got = on.map((g) => light.find(g)), word = (v) => (typeof v === "number" ? v.toFixed(2) : v == null ? "?" : String(v));
     if (got.some((g) => g.missing)) { light.off(); unsay(); return on.map((g, i) => (got[i].missing ? { on: g.on, missing: got[i].missing } : { on: g.on, name: got[i].name })); } // one thing is not on this chart: no words of it either
-    const line = step.say == null ? null : String(step.say).replace(/\{(\d)\.(\w+)\}/g, (all, n, k) => word(got[n - 1] && got[n - 1].facts && got[n - 1].facts[k])); if (line != null) sayIt(line);
-    if (!on.length) { light.off(); return []; }
-    const told = await light.show({ ...step, clear: placeOf(line) }); if (told.some((g) => g.missing)) { light.off(); unsay(); } return told;
+    const line = step.say == null ? null : String(step.say).replace(/\{(\d)\.(\w+)\}/g, (all, n, k) => word(got[n - 1] && got[n - 1].facts && got[n - 1].facts[k]));
+    if (!on.length) { if (line != null) sayIt(line); light.off(); return []; }
+    // the words wait until the chart has moved and the light sets off, the ones of before stay with their own light until then (26 Dec 2026:
+    // they spoke of the next thing two seconds before it was lit)
+    if (line) room();
+    const told = await light.show({ ...step, clear: placeOf(line), sets: () => { if (line != null) sayIt(line); } }); if (told.some((g) => g.missing)) { light.off(); unsay(); } return told;
   }
   async function run() {
     if (moving) return;
