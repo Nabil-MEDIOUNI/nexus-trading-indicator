@@ -581,5 +581,6 @@ test("a line of words stands clear under the lowest candle and its name", async 
   const gap = () => page.evaluate(() => { const c = ChartView.chart, w = c.chart.timeScale().width(), top = document.getElementById("cvChart").getBoundingClientRect().top; const ys = c.bars.filter((b) => { const x = c.xOf(b.time); return x != null && x >= 0 && x <= w; }).map((b) => top + c.yOfPrice(b.low)); return document.querySelector(".play-say.on").getBoundingClientRect().top - Math.max(...ys); });
   await expect.poll(gap).toBeGreaterThanOrEqual(16);
   t.say("Over price, untouched: PDH 101.20.\nUnder price, untouched: PDL 98.40. I press play."); await expect(words).toContainText("Under price", { timeout: 4000 }); await expect(words).toHaveClass(/\bon\b/);
-  await expect.poll(gap).toBeGreaterThanOrEqual(16); // two lines too (26 Dec 2026)
+  await expect.poll(gap).toBeGreaterThanOrEqual(36); // two lines too, with room for a name (26 Dec 2026)
+  await page.setViewportSize({ width: 1280, height: 575 }); await page.waitForTimeout(500); expect(await gap(), "in a low window").toBeGreaterThanOrEqual(36);
 });
