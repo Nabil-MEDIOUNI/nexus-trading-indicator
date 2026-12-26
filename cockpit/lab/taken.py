@@ -545,7 +545,7 @@ def spoken(reads):
 
 def turn_words(t, lit=True, now=None, gone=()):
     """now: spoken(). A level of a name that has another price there too is told with its price, or two PWL seem one (the critic, 26 Dec 2026).
-    gone: names just told as a sweep that did not hold. "Swept" would contradict it, so the way back is told (chart 25)."""
+    gone: (name, price) of each sweep told as one that did not hold. "Swept" would contradict it, so the way back is told (chart 25)."""
     way = "up" if t["dir"] == 1 else "down"
     if t["v"] == "no level":
         # its own side, or it contradicts the line before: a low just swept, then a CHoCH down (26 Dec 2026, chart 23)
@@ -563,7 +563,7 @@ def turn_words(t, lit=True, now=None, gone=()):
         return n in price and now.get(n, set()) - {price[n]} and n[:2] in ("P4", "PD", "PW", "EQ")  # fmt: skip
 
     who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])  # fmt: skip
-    if set(t["swept"]) & set(gone):
+    if any(n in t["swept"] and price.get(n, p) == p for n, p in gone):
         return f"Price came back {'over' if t['dir'] == 1 else 'under'} {who}, then {'the CHoCH' if lit else f'it turned {way}'}."  # fmt: skip
     return f"{who[0].upper()}{who[1:]} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
@@ -678,7 +678,17 @@ def inside(w, v):
 def told_turns(turns):
     """The turns worth a word: every one that had taken a level, else the last. The trader, 25 Dec 2026, chart 1: "this V btw". It had swept two
     highs, and the page spoke of the small turn after it alone."""
-    return [x for x in turns if x[1]["v"] != "no level"][-2:] or turns[-1:]
+    level = [x for x in turns if x[1]["v"] != "no level"][-2:]
+    # the newest is always told, or the last word on the way price goes is the wrong one (the critic, 26 Dec 2026: 8 of 298 stops)
+    return level + [x for x in turns[-1:] if x not in level]
+
+
+def since_told(v, cs):
+    """A V whose point price has gone past by the moment it is shown is no good V any more (the critic, 26 Dec 2026: 15 of 70). The answer the
+    reader gives stays the one of the next candle's close."""
+    up = v["side"] == "under"
+    past = any(c[0] >= v["back"] and (c[3] < v["point"] if up else c[2] > v["point"]) for c in cs)  # fmt: skip
+    return {**v, "lost": True} if v["word"] == "V" and past else v
 
 
 def first_words(t, tf, at, lit=True):
@@ -703,25 +713,25 @@ def came_first(w, tf, c, t):
     return []
 
 
-def tell(w, tf, reads, cs, off):
-    """The stretch just played, the newest things: candles that took a level, then the turn."""
+def tell(w, tf, reads, cs, off, before=()):
+    """The stretch just played, the newest things: candles that took a level, then the turn. before: (name, price) of what the stops before
+    told as undone."""
     bad = []
     pairs = list(zip(reads[1:], cs, strict=True))
     news = [(c, r) for r, c in pairs if r["did"]]
-    if news[:-3]:
-        G.tell(w, earlier(news[:-3]))
-    first = news[-3:][0][0][0] if news else 0
-    # what was undone is told of the newest candles, beside what they took
-    late = [c[0] for r, c in pairs if r.get("undone") and c[0] >= first][-2:]
+    # what was undone is told wherever it stands in the stretch (the critic, 26 Dec 2026: 23 of 141 died in silence)
+    late = [c[0] for r, c in pairs if r.get("undone")][-2:]
+    if far := [x for x in news[:-3] if x[0][0] not in late]:
+        G.tell(w, earlier(far))
     shown = {c[0] for c, _ in news[-3:]} | set(late)
     turns, now = told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]), spoken(reads)  # fmt: skip
-    turned, gone = {c[0]: t for c, t in turns}, set()
+    turned, gone = {c[0]: t for c, t in turns}, {tuple(x) for x in before}
     for (
         r,
         c,
     ) in pairs:  # by the clock: on one candle the level before the turn (the critic, 26 Dec 2026)
         if c[0] in shown:
-            gone |= {x[0] for x in r.get("undone", [])}
+            gone |= {(x[0], x[2]) for x in r.get("undone", [])}
             for on, line in candle_lines(c, r, tf):
                 T.seen(w, on, line)
         if c[0] not in turned:
@@ -731,7 +741,7 @@ def tell(w, tf, reads, cs, off):
         told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t, True, now, gone), turn_words(t, False, now, gone))  # fmt: skip
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip
             bad.append(f"Nexus shows {told.get('word')} {told.get('dir')} {told.get('price')}, it was CHoCH {way} {t['level']}")  # fmt: skip
-    bad += below(w, tf, wicks(reads)[-3:], turns)
+    bad += below(w, tf, [since_told(v, cs) for v in wicks(reads)[-3:]], turns)
     if off:
         G.tell(w, off)
     return bad
@@ -777,7 +787,7 @@ def say(file):
     w = {"id": day, "moment": now, "start": B.start(B.one(day))}
     spent = [tuple(x) for s in r["stops"] for x in s.get("used", [])]
     held = happened(spend(truth, spent), cs) if cs else []
-    one = {"moment": now, "said": said, "script": got, "truth": right, "eye_wrong": off, "script_wrong": off2, "happened": held, "chart_wrong": [], "used": [[p, side_of(n)] for x in truth[1:] for n, how, p in x["did"] if how != "past"]}  # fmt: skip
+    one = {"moment": now, "said": said, "script": got, "truth": right, "eye_wrong": off, "script_wrong": off2, "happened": held, "chart_wrong": [], "used": [[p, side_of(n)] for x in truth[1:] for n, how, p in x["did"] if how != "past"], "undone": [[n, p] for x in script[1:] for n, _, p in x.get("undone", [])]}  # fmt: skip
     r["stops"].append(one)
     T.kept(CHART, r)  # the verdict is kept before anybody reads it
     print(f"Said: {'right' if not off else 'WRONG ' + ', '.join(f'{k} {said[k]}, it was {right[k]}' for k in off)}. Script: {'right' if not off2 else 'WRONG ' + str(off2)}.")  # fmt: skip
@@ -797,7 +807,14 @@ def say(file):
         pairs(day, tf, ask(day, tf, [then])[2], then, now, since=now)
         sys.stdout.flush()
     miss = " ".join([L.misread([k for k in off if k in ("over", "under")], right), *(MISS[k] + "." for k in off if k in MISS)]).strip()  # fmt: skip
-    one["chart_wrong"] = tell(w, tf, script, cs, miss and f"I missed: {miss}")
+    one["chart_wrong"] = tell(
+        w,
+        tf,
+        script,
+        cs,
+        miss and f"I missed: {miss}",
+        [x for s in r["stops"][:-1] for x in s.get("undone", [])],
+    )
     one["chart_wrong"] += show(w, script[-1], marks)
     if hidden := T.hidden():
         r["fault"] = sorted({*(r.get("fault") or []), *hidden})

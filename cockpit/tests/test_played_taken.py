@@ -161,7 +161,9 @@ class Counting(unittest.TestCase):
 class Telling(unittest.TestCase):
     def test_a_v_that_took_a_level_is_told_though_a_small_turn_came_after_it(self):
         small, down = {**TURN, "v": "no level", "swept": []}, {**TURN, "dir": -1}
-        self.assertEqual(taken.told_turns([("a", down), ("b", small)]), [("a", down)])
+        self.assertEqual(
+            taken.told_turns([("a", down), ("b", small)]), [("a", down), ("b", small)]
+        )
         self.assertEqual(taken.told_turns([("a", small), ("b", small)]), [("b", small)])
         self.assertEqual(taken.told_turns([]), [])
 
@@ -213,15 +215,19 @@ class Telling(unittest.TestCase):
             taken.tell({}, "5m", [read(), r], [c(0, 102, 98, 100)], "")
         self.assertEqual(said, ["Swept late: price is back under PDH and EQH, 4 candles later.", "Swept: price is back over PDL, one candle later."])  # fmt: skip
 
-    def told(self, reads, cs):
+    def told(self, reads, cs, before=()):
         said, brk = [], {"word": "CHoCH", "dir": "up", "price": 101.0}
         with (
             mock.patch.object(
                 taken.T, "seen", lambda w, on, line: said.append(line) or [brk]
             ),  # fmt: skip
             mock.patch.object(taken.G, "tell", lambda w, line: said.append(line)),
+            mock.patch.object(taken.T, "move", lambda *a: None),
+            mock.patch.object(taken, "READ", 0),
         ):
-            taken.tell({"id": "x", "moment": T0 + 9 * STEP}, "15m", reads, cs, "")
+            taken.tell(
+                {"id": "x", "moment": T0 + 9 * STEP}, "15m", reads, cs, "", before
+            )
         return said
 
     def test_a_candle_that_did_two_things_is_told_with_both(self):
@@ -274,13 +280,40 @@ class Telling(unittest.TestCase):
     def test_a_sweep_that_did_not_hold_is_not_called_swept_at_the_turn(self):
         """Chart 25: "The sweep did not hold.", and then "New York AM low swept, then the CHoCH"."""
         t = {**TURN, "v": "V", "swept": ["PDL"], "took": [["PDL", 100]]}
-        self.assertEqual(taken.turn_words(t, True, {}, {"PDL"}), "Price came back over PDL, then the CHoCH.")  # fmt: skip
+        self.assertEqual(taken.turn_words(t, True, {}, {("PDL", 100)}), "Price came back over PDL, then the CHoCH.")  # fmt: skip
         both = {
             **t,
             "swept": ["PDL", "P4HL"],
         }  # one of two is enough: it is true of both
-        self.assertEqual(taken.turn_words(both, True, {}, {"PDL"}), "Price came back over PDL and P4HL, then the CHoCH.")  # fmt: skip
-        self.assertEqual(taken.turn_words(t, True, {}, {"PDH"}), "PDL swept, then the CHoCH.")  # fmt: skip
+        self.assertEqual(taken.turn_words(both, True, {}, {("PDL", 100)}), "Price came back over PDL and P4HL, then the CHoCH.")  # fmt: skip
+        self.assertEqual(taken.turn_words(t, True, {}, {("PDH", 100)}), "PDL swept, then the CHoCH.")  # fmt: skip
+
+    def test_a_v_price_has_gone_past_since_is_no_good_v(self):
+        """The critic, 26 Dec 2026: "The sweep did not hold", 16 seconds later "an upside down V", price over that top in the same picture."""
+        cs = [c(0, 102, 98.5, 101), c(1, 101, 100, 100.5), c(2, 100.5, 97, 97.5)]
+        reads = [read(), read(vees=[wick(0)]), read(), read()]
+        self.assertIn("a V that did not hold", " ".join(self.told(reads, cs)))
+        self.assertNotIn("did not hold", " ".join(self.told(reads[:3], cs[:2])))
+
+    def test_the_newest_turn_is_never_left_out(self):
+        up = {**TURN, "first": None}
+        down = {**up, "dir": -1, "v": "no level", "swept": []}
+        said = self.told([read(), read(turn=up), read(turn=down)], [c(0, 102, 99, 101.5), c(1, 102, 96, 96.5)])  # fmt: skip
+        self.assertIn("this CHoCH down", said[-1])
+
+    def test_a_sweep_undone_is_told_though_a_later_candle_has_news(self):
+        gone = {**read(), "undone": [["London low", "swept", 100]]}
+        said = self.told([read(), gone, read(did=[("PDH", "past", 103)])], [c(0, 101, 99, 99.5), c(1, 104, 99, 103.5)])  # fmt: skip
+        self.assertIn("London low after all", said[0])
+
+    def test_the_way_back_is_told_of_the_level_that_failed(self):
+        """Two of one name: the one that held is still swept, also when the other failed a stop before."""
+        t = {**TURN, "swept": ["PDL"], "took": [["PDL", 97.0]], "first": None}
+        cs = [c(0, 101, 98, 98.5), c(1, 102, 98, 101.5)]
+        gone = lambda p: {**read(), "undone": [["PDL", "swept", p]]}  # noqa: E731
+        self.assertNotIn("Price came back", " ".join(self.told([read(), gone(99.0), read(turn=t)], cs)))  # fmt: skip
+        self.assertIn("Price came back", " ".join(self.told([read(), gone(97.0), read(turn=t)], cs)))  # fmt: skip
+        self.assertIn("Price came back", " ".join(self.told([read(), read(turn=t)], cs[1:], [["PDL", 97.0]])))  # fmt: skip
 
     def test_a_turn_without_a_sweep_names_its_own_side(self):
         """Chart 23: "Swept: this candle went under P4HL", then a CHoCH down with "No level was swept on the way"."""
