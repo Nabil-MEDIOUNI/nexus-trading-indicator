@@ -150,6 +150,22 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual([true, true]);
   });
 
+  test("the word of a break takes the free place nearest to its own line", async ({ page }) => {
+    // 26 Dec 2026: on the 5m the CHoCH of 97.55 stood 62 px under its line, under the name of a low, with room right beside the line
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, was = c.state.bars, two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), n = was.length, H = c.mainPaneHeight(), y = H / 2, price = (y) => c.series.coordinateToPrice(y), out = [];
+      // a wall of tall candles over and under the line at its end, and before it candles well clear of the line
+      const shape = (above) => was.map((b, i) => (i < n - 12 ? { ...b, high: price(above ? y + 60 : y - 40), low: price(above ? y + 40 : y - 60) } : { ...b, high: price(y - 55), low: price(y + 55) }));
+      for (const above of [false, true]) {
+        c.state.bars = shape(above); c.layer.set([{ type: "label", t: was[n - 9].time, until: was[n - 5].time, from: was[n - 13].time, p: price(y), text: "CHoCH", color: "#000", size: 9, above, swing: true, offLines: true }]); await two();
+        const w = c.layer.labelLayout[0], x = c.xOf(was[n - 12].time); out.push({ off: Math.round(Math.max(w.top - y, y - w.bottom, 0)) <= 6, clear: w.right <= x + 1 });
+      }
+      c.state.bars = was; return out;
+    });
+    expect(r).toEqual([{ off: true, clear: true }, { off: true, clear: true }]);
+  });
+
   test("a level's name never stands under the Nexus table", async ({ page }) => {
     // 26 Dec 2026: on a window of 1280 only the P of P4HH was seen, the table lay over the rest
     await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");

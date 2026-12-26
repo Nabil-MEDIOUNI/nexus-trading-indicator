@@ -170,7 +170,7 @@
             if (table === undefined) { const e = this.owner.chart ? document.getElementById("cvTable") : null, a = e && e.offsetWidth ? e.getBoundingClientRect() : null, o = a && this.owner.chart.chartElement().getBoundingClientRect(); table = a ? { left: a.left - o.left, right: a.right - o.left, top: a.top - o.top, bottom: a.bottom - o.top } : null; }
             if (table && y - h - 1 < table.bottom && (pinned ? y : y + h / 2) > table.top && left + w > table.left && left < table.right && table.left - w - 6 > (x1 == null ? 0 : x1)) { left = table.left - w - 6; pinned = true; }
           }
-          let above = it.above, top = pinned ? y - h - 1 : right ? y - h / 2 : above ? y - 3 - h : y + 3;
+          const above = it.above; let top = pinned ? y - h - 1 : right ? y - h / 2 : above ? y - 3 - h : y + 3;
           // a swing's name clears the wicks beside its candle too, so does EQH or EQL: the next candle's ran through the word High (24 Dec 2026)
           const clear = (start, above) => {
             const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1; let top = start;
@@ -187,12 +187,6 @@
           // line of PDL ran through the word BOS, then an LH and an HL lay on their candles). Past one or two lines, else on its other side
           const cut = (t) => levels.find((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
           if (!right) { let to = top, l = cut(to); for (let k = 0; k < 2 && l; k++) { to = it.above ? l.y - 2 - h : l.y + 2; l = cut(to); } const other = it.above ? y + 3 : y - 3 - h; if (!l) top = to; else if (!cut(other)) top = other; }
-          // a break's word past another level reads as that level's break: it stands on its line's other side when no level is between them
-          // there (26 Dec 2026: the candles pushed the CHoCH of 97.16 under P4HL 96.41)
-          if (it.until != null) {
-            const past = (t, up) => levels.some((l) => l.x1 < left + w && l.x2 > left && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1));
-            if (past(top, above)) { const t = clear(above ? y + 3 : y - 3 - h, !above); if (!cut(t) && !past(t, !above)) { top = t; above = !above; } }
-          }
           // the word of a break or of equal highs steps off a swing line that runs through it: the nearest free place, never later than
           // its candle and never on a candle. None within reach: it stays (24 Dec 2026: the word CHoCH lay on the line down to a Low).
           // It steps off another name the same way, and past a level only when no other place is free, its line's other side included
@@ -202,17 +196,29 @@
             const near = slants.filter((l) => l.x2 > left - 26 && l.x1 < left + w + 2), at = (l, x) => l.y1 + (l.y2 - l.y1) * (x - l.x1) / (l.x2 - l.x1);
             const crossed = (a, t) => near.some((l) => { const from = Math.max(l.x1, a - 1), to = Math.min(l.x2, a + w + 1); if (from >= to) return false; const y1 = at(l, from), y2 = at(l, to); return Math.max(y1, y2) > t - 1 && Math.min(y1, y2) < t + h + 1; });
             const named = (a, t) => placed.some((o) => a < o.x2 && a + w > o.x1 && t < o.y2 && t + h > o.y1);
-            if (crossed(left, top) || named(left, top)) {
-              const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 26 && q.x < left + w + 1).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
-              const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t);
+            const beside = (this.owner.bars || []).map((b) => ({ x: this.x(b.time), b })).filter((q) => q.x != null && q.x > left - 62 && q.x < left + w + 4).map((q) => ({ x: q.x, y1: this.y(q.b.high), y2: this.y(q.b.low) }));
+            const on = (a, t) => beside.some((q) => q.x > a - 1 && q.x < a + w + 1 && q.y1 < t + h && q.y2 > t), run = (a, t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a);
+            const free = (a, t) => !crossed(a, t) && !on(a, t) && !named(a, t) && !run(a, t), beyond = (a, t, up) => levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1));
+            // the word of a break takes the free place nearest to its own line: over it, under it, further left, or level with it before its start
+            // (26 Dec 2026: the candles pushed the CHoCH of 97.16 under P4HL 96.41, and one of 97.55 62 px down, under the name of a low)
+            if (it.until != null) {
+              const start = it.from != null ? this.x(it.from) : null; let best = null;
+              const take = (a, t, d) => { if (a > 0 && t > 0 && (!best || d < best.d) && free(a, t)) best = { a, t, d }; };
+              for (let dx = 0; dx <= 60; dx += 3) {
+                if (best && dx * 0.6 >= best.d) break;
+                for (let dy = 0; dy <= 60; dy += 3) for (const other of [false, true]) { const up = !!it.above !== other, a = left - dx, t = up ? y - 3 - h - dy : y + 3 + dy, d = dy + dx * 0.6 + (other ? 6 : 0); if (!best || d < best.d) take(a, t, d + (beyond(a, t, up) ? 60 : 0)); }
+                if (start != null && start - w - 4 - dx <= left) take(start - w - 4 - dx, y - h / 2, 8 + (left - (start - w - 4 - dx)) * 0.6);
+              }
+              if (best) { left = best.a; top = best.t; }
+            } else if (crossed(left, top) || named(left, top)) {
               let best = null;
               for (let dx = 0; dx <= 24; dx += 2) for (let dy = 0; dy <= 24; dy += 2) {
                 if (best && dx + dy >= best.d) break;
                 for (const other of [false, true]) {
-                  const a = left - dx, up = !!above !== other, t = other ? (up ? y - 3 - h - dy : y + 3 + dy) : up ? top - dy : top + dy;
-                  const past = levels.some((l) => l.x1 < a + w && l.x2 > a && (up ? l.y < y - 1 && l.y >= t + h - 1 : l.y > y + 1 && l.y <= t + 1)), d = dx + dy + (past ? 30 : 0) + (other ? 6 : 0);
+                  const a = left - dx, up = !!it.above !== other, t = other ? (up ? y - 3 - h - dy : y + 3 + dy) : up ? top - dy : top + dy;
+                  const d = dx + dy + (beyond(a, t, up) ? 30 : 0) + (other ? 6 : 0);
                   if (best && d >= best.d) continue;
-                  if (!crossed(a, t) && !on(a, t) && !named(a, t) && !levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < a + w && l.x2 > a)) best = { d, a, t };
+                  if (free(a, t)) best = { d, a, t };
                 }
               }
               if (best) { left = best.a; top = best.t; }
@@ -1168,7 +1174,7 @@
         if (on.breaks) for (const x of ov.breaks) {
           const col = x.dir === 1 ? C.bull : C.bear;
           items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: col, width: 1 });
-          items.push({ type: "label", t: x.tLabel, p: x.y, text: x.text, color: col, above: x.dir === 1, size: FONT.tiny, swing: true, offLines: true, until: x.t2 });
+          items.push({ type: "label", t: x.tLabel, p: x.y, text: x.text, color: col, above: x.dir === 1, size: FONT.tiny, swing: true, offLines: true, until: x.t2, from: x.t1 });
         }
         // equal highs and lows: dotted from pivot to pivot, the label in the middle
         if (on.equal) for (const x of ov.equal) {
