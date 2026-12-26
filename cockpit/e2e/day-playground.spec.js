@@ -323,6 +323,15 @@ test("the wide view asked for comes, however late the candles are", async ({ pag
   await expect.poll(off, { timeout: 40000 }).toBeLessThan(2); await page.waitForTimeout(700); expect(await off()).toBeLessThan(2);
 });
 
+// the critic, 26 Dec 2026: the candles did not load, and the words sent with them came after 82 seconds
+test("candles that do not load keep no words back", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && NexusPlay.still);
+  await page.route(/\/api\/playground\/candles/, (r) => r.fulfill({ status: 500, body: "{}" }));
+  const at = Date.now(), put = (f, x) => fs.writeFileSync(path.join(app.dir, "playground", f), JSON.stringify(x));
+  put("go.json", { at, id: BLIND_ID, href: DAY, moment: NINE, tf: "15m", fit: 60 * 900000 }); put("say.json", { at: at + 1, id: BLIND_ID, text: "The next step." });
+  await expect(page.locator(".play-say.on")).toHaveText("The next step.", { timeout: 7000 });
+});
+
 // 24 Dec 2026, "the way you draw has to be flawless": a corner of A stood on the name P4HH
 test("a level's name steps past a way that crosses it", async ({ page, app }) => {
   await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && ChartView.chart.layer.labelLayout.some((l) => /^P(DH|DL|4HH|4HL|WH|WL)/.test(l.text)));

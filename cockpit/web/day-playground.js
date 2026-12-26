@@ -148,10 +148,11 @@
       // the button first: he sees which timeframe comes, as a teacher's hand goes there
       if (!quick) { tf.classList.add("pointed"); setTimeout(() => tf.classList.remove("pointed"), 1400); await pause(420); }
       lift = c.curtain(); tf.click();
-      for (let i = 0; i < 160 && c.state.ready !== here; i++) await pause(50);
+      const waits = () => c.state.ready !== here && c.state.failed !== here; // "Did not load.": the words go on at once (the critic, 26 Dec 2026: they came after 82 seconds)
+      for (let i = 0; i < 160 && waits(); i++) await pause(50);
       // the candles are late: the chart says so itself. The view asked waits for them, until he or a newer ask takes over (26 Dec 2026: it was
       // dropped after 8 seconds, and the chart of 190 candles stayed as narrow as the close look before it)
-      if (c.state.ready !== here) { lift(); lift = null; for (let i = 0; i < 1200 && c.state.ready !== here && !his() && !(want && want.go && want.go.at > go.at); i++) await pause(50); }
+      if (c.state.ready !== here) { lift(); lift = null; for (let i = 0; i < 1200 && waits() && !his() && !(want && want.go && want.go.at > go.at); i++) await pause(50); }
       if (c.state.ready !== here) return;
     }
     const ahead = (go.moment - c.moment()) / c.tfMs();

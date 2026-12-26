@@ -271,8 +271,14 @@ def done():
 
 def in_numbers(c, x, before):
     """High, low, close and the average candle. A high or low of the same price as the candle before has "=" behind it: on the chart two of one
-    height are seen at a glance, in a list they were overlooked four times (26 Dec 2026, charts 19, 26, 31 and 34)."""
-    same = lambda k: "=" if before and before[k] == c[k] else ""  # noqa: E731
+    height are seen at a glance, in a list they were overlooked four times (26 Dec 2026, charts 19, 26, 31 and 34).
+    Two that print the same and differ by a hair say "+" (over the one before) or "-" (the critic, 26 Dec 2026)."""
+
+    def same(k):
+        if not before or f"{before[k]:.6g}" != f"{c[k]:.6g}":
+            return ""
+        return "=" if before[k] == c[k] else "+" if c[k] > before[k] else "-"
+
     return f"{c[2]:.6g}{same(2)} {c[3]:.6g}{same(3)} {c[4]:.6g} ~{x:.2g}"
 
 

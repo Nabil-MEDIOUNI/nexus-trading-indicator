@@ -570,7 +570,7 @@
       state.pendingWas = was; // until this load places it: a switch meanwhile keeps it
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.view && !Number.isFinite(o.view.gap) ? o.view : o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view; o.view: the view the trader left this chart with (a change of tab and back)
-      const seq = ++state.seq;
+      const seq = ++state.seq; state.failed = null;
       rp.moved = false;
       wakeReplays(); // a replay waiting for the load before sees the newer one and gives way
       rp.centre = !!o.centre;
@@ -648,7 +648,7 @@
         if (quick) fetchCandles(coin, tf, from, to, ownForming).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full, ownForming); }, () => {});
       } catch (err) {
         if (seq !== state.seq) return;
-        wakeReplays();
+        state.failed = `${coin}|${tf}`; wakeReplays();
         // the last coin's candles never stay under the new name (2026-10-13: ETHUSD on the button, JTO's candles drawn); the
         // chart is empty, says which candles did not come, and offers to try again
         freeze(); clearSeries(); setBars([], false); state.ctx = {}; state.onChart = { coin, tf }; render(); uncover(); if (opts.onRender) opts.onRender(); // the legend names what is there: nothing

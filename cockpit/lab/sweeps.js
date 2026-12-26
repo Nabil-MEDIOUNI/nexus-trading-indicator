@@ -2,6 +2,7 @@
 // Which levels hold liquidity for the next candle, and what the last candle did to them. The levels and the equal highs and lows are those Nexus
 // draws. A level is met once: the first candle that reaches it uses it up, whatever the chart goes on drawing. A new day, 4H, week or pair
 // of its kind replaces it, a session's level ends at his midnight. One that price had just closed past is watched until it is replaced once more, so a close back after midnight counts.
+//   moment: a candle's close to the millisecond, never the clock's now, else nothing new is told
 //   read({ tf, moment, bars, marks })   as lab/levels.js   -> { over, under, rest, met, back, undone, open, all }
 //     over, under  the nearest level that stands on each side for the candle after the moment: { p, names }
 //     met          the levels the candle that closed at the moment was the first to reach, the furthest first: { name, side, p, how }
@@ -72,7 +73,7 @@ function story(c, l) {
 
 function read({ tf, moment, bars, marks, since }) {
   const shut = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.filter((c) => c.time + (k === tf ? TF[k] : 0) <= moment - (k === tf ? 0 : 1))]));
-  const c = shut[tf], last = c.at(-1).time + TF[tf] === moment ? c.length - 1 : -1; // no candle closed now: nothing new to tell
+  const c = shut[tf], last = c.length && c.at(-1).time + TF[tf] === moment ? c.length - 1 : -1; // no candle closed now: nothing new to tell
   const all = levels(shut, tf, moment, marks || M.events(c, tf, ["equal"]), since).map((l) => ({ ...l, ...(story(c, l) || { state: null }) })).filter((l) => l.state);
   const rest = all.filter((l) => l.state === "stands"), near = (s) => {
     const l = rest.filter((x) => (x.side === "high" ? 1 : -1) === s).sort((a, b) => (a.p - b.p) * s)[0];
@@ -80,6 +81,7 @@ function read({ tf, moment, bars, marks, since }) {
   };
   const row = ({ name, side, p }) => ({ name, side, p }), far = (a, b) => (a.side === b.side ? (b.p - a.p) * (a.side === "high" ? 1 : -1) || (a.name < b.name ? -1 : 1) : a.side === "high" ? -1 : 1);
   return {
+    short: c.length < WARM, // too few candles before the moment: an old pair still open can be missing (the critic, 26 Dec 2026: 21 of 207 daily closes with 610)
     over: near(1), under: near(-1), rest: rest.map(row), all, open: all.filter((l) => l.state === "past" && l.lost > moment).map(row),
     met: all.filter((l) => l.i === last).sort(far).map((l) => ({ ...row(l), how: l.k === undefined && l.state !== "stands" ? l.state : "past" })),
     back: all.filter((l) => l.k === last).sort(far).map((l) => ({ ...row(l), candles: l.k - l.i })),

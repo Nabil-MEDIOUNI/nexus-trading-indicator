@@ -550,5 +550,16 @@ class Reading(unittest.TestCase):
             self.assertLessEqual(at, T0 - taken.BACK[tf] * taken.DAY)
 
 
+class Numbers(unittest.TestCase):
+    def test_two_highs_that_print_the_same_say_which_is_the_higher_one(self):
+        import taken
+
+        was = (0, 1, 103.8981, 100.0, 101.0)
+        for high, mark in ((103.8981, "="), (103.89812, "+"), (103.89808, "-"), (103.95, "")):  # fmt: skip
+            got = taken.in_numbers((1, 1, high, 100.0, 101.0), 0.5, was)
+            self.assertEqual(got, f"{high:.6g}{mark} 100= 101 ~0.5")
+        self.assertEqual(taken.in_numbers(was, 0.5, None), "103.898 100 101 ~0.5")
+
+
 if __name__ == "__main__":
     unittest.main()

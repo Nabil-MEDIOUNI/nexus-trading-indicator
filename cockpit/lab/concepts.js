@@ -17,8 +17,17 @@ const kind = ([, o, h, l, c]) => {
 };
 // the last swing points as Nexus draws them, the newest last, with its word: HH, LH, HL, LL, High or Low (the trader, 24 Dec 2026: "the levels
 // you marked are the LH and LL of the 1H swing"). Under 1H Nexus draws the swings of the 1H. The newest one can still be forming: the open candle counts
+// Under 1H the running hour is made of the chart's own candles. The kept candle of that hour holds minutes to come in a backtest, and Live has none of
+// it at all: the same close was read three ways (the critic, 26 Dec 2026, 67 and 93 of 588). Once the hour is whole its kept candle counts
+const hourNow = (h1, c, tf) => {
+  const last = c.at(-1), at = last.time - (last.time % TF["1h"]), shut = h1.filter((x) => x.time < at), kept = h1.find((x) => x.time === at);
+  if (kept && last.time + TF[tf] === at + TF["1h"]) return [...shut, kept];
+  const mine = c.filter((x) => x.time >= at);
+  return [...shut, { time: at, open: mine[0].open, high: Math.max(...mine.map((x) => x.high)), low: Math.min(...mine.map((x) => x.low)), close: last.close, volume: 0 }];
+};
 const swings = (bars, tf) => {
   const B = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 }))]));
+  if (TF[tf] < TF["1h"] && B["1h"]) B["1h"] = hourNow(B["1h"], B[tf], tf);
   const ov = O.overlay({ tfMin: TF[tf] / MIN, candles: B[tf], h1: B["1h"] || [], h4: B["4h"] || [], d: B["1d"] || [], w: [] }), { swings: s, overlay: own } = ov;
   const l = s.labels.map((x) => ({ word: x.text, p: x.y, t: x.t })); if (s.live && s.live.y1 != null) l.push({ word: s.live.text, p: s.live.y2, t: s.live.t2 });
   const from = bars[tf].at(-1)[0] - (tf === "1d" ? DAILY : WIDE) * TF[tf], last = l.filter((x) => x.t >= from).slice(-SWINGS), out = { points: last.map((x) => x.t) }; last.forEach((x, k) => { out[`word ${k + 1}`] = x.word; out[`price ${k + 1}`] = x.p; });
@@ -54,7 +63,8 @@ const bar = ([time, open, high, low, close]) => ({ time, open, high, low, close,
 const CONCEPTS = { candles, structure };
 const read = ({ concept, tf, moment, bars, whole }) => { // whole: each break with its full time too, for a reader that plays on (a day and hour come back a month later)
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.filter((c) => c[0] + TF[k] <= moment)]));
+  if (all[tf].length < 3) return {}; // a market's first candles: nothing is drawn yet, nothing is read
   return CONCEPTS[concept]({ all, open: bars, b: all[tf], tf, moment, whole });
 };
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => { const q = JSON.parse(s); process.stdout.write(JSON.stringify(Array.isArray(q) ? q.map(read) : read(q))); }); }
-module.exports = { read, kind, CONCEPTS };
+module.exports = { read, kind, hourNow, CONCEPTS };

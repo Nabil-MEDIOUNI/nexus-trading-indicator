@@ -9,9 +9,13 @@
 const M = require("../engine/market.js"), { SETTINGS } = require("../engine/nexus-overlay.js");
 const DOWN = { "5m": "1m", "15m": "5m", "1h": "15m", "4h": "1h", "1d": "4h" }, MS = { "1m": 6e4, "5m": 3e5, "15m": 9e5, "1h": 36e5, "4h": 144e5 };
 
-const kept = new WeakMap(); // the series of a list is walked once, whatever the moments asked
+// the series of a list is walked once, whatever the moments asked, and again when the list grew or its last candle changed: Live adds to the
+// same list, and the answer of before stayed (the critic, 26 Dec 2026)
+const kept = new WeakMap();
 function first(bars, tf, moment, dir, from) {
-  let l = kept.get(bars); if (!l) kept.set(bars, (l = M.internalStructureSeries(bars, SETTINGS.cbLength).flatMap((x, k) => (x && x.event && x.isChoch ? [{ tf, t: bars[k].time, level: x.level, at: bars[k].time + MS[tf], dir: x.dir }] : []))));
+  const end = bars.at(-1), was = kept.get(bars), key = `${tf} ${bars.length} ${end && [end.time, end.high, end.low, end.close]}`; let l = was && was.key === key ? was.l : null;
+  if (!l) l = (M.internalStructureSeries(bars, SETTINGS.cbLength).flatMap((x, k) => (x && x.event && x.isChoch ? [{ tf, t: bars[k].time, level: x.level, at: bars[k].time + MS[tf], dir: x.dir }] : [])));
+  kept.set(bars, { key, l });
   const shut = l.filter((y) => y.at <= moment), s = (b) => (dir === 1 ? b.low : -b.high); if (!shut.length || shut[shut.length - 1].dir !== dir) return null;
   let point = null; for (const b of bars) { if (b.time >= from.t + from.step || b.time + MS[tf] > moment) break; if (b.time >= from.t && (!point || s(b) <= s(point))) point = b; } // the last of two equal points
   const since = point ? shut.filter((y) => y.t >= point.time) : [], x = since.find((y) => y.dir === dir); return x ? { tf, t: x.t, level: x.level, at: x.at, again: since.filter((y) => y.dir === dir).length - 1 } : null;

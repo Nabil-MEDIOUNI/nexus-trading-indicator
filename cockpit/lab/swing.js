@@ -4,7 +4,7 @@
 // Both say: the way of the leg, its furthest point and that point's name so far, the last turns that stand, the way of the swing, and the
 // two prices the next candle can change something at: `turn` ends the leg when it is reached, `past` changes the name of its point.
 //   stdin { moments: [t], step, bars: [[t, o, h, l, c]], minutes: the same candles put together from raw minutes, hour: { bars, minutes } the 1H's under
-//   1H, the open one too } -> { script, judge, hour: { script, judge }, breaks: [[t, dir]] the internal's }
+//   1H, the open one too, as far as it is at the moment: the caller cuts it (concepts.js hourNow), a kept hour knows the minutes to come } -> { script, judge, hour: { script, judge }, breaks: [[t, dir]] the internal's }
 "use strict";
 const E = require("../engine/market.js"), S = require("../engine/nexus-overlay.js").SETTINGS;
 
