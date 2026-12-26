@@ -345,11 +345,15 @@ def seen(w, on, words, wait=60):
     if told and not place:
         # not measured is not clean (the critic, 25 Dec 2026)
         HIDDEN.append("the page could not find the newest candle")
+    if place and place.get("at", 0) > EDGE:
+        # the wide view was lost once and nobody but the eye saw it (26 Dec 2026)
+        HIDDEN.append(f"the newest candle stands at {place['at']} percent, not at 70")
     if place and place["under"]:
         HIDDEN.append(f"the newest candle lies under {' and '.join(place['under'])}")
     return told
 
 
+EDGE = 85  # percent of the width: past it the view is not the wide one asked for
 HIDDEN = []  # what the page itself measured as hidden, since the last look
 
 

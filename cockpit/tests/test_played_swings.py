@@ -73,10 +73,14 @@ class Hiding(unittest.TestCase):
         import train
 
         for under, want in (([], []), (["the Nexus table"], ["the newest candle lies under the Nexus table"])):  # fmt: skip
-            with unittest.mock.patch.object(train.G, "light", return_value=[{"on": "candle", "newest": {"at": 90, "under": under}}]):  # fmt: skip
+            with unittest.mock.patch.object(train.G, "light", return_value=[{"on": "candle", "newest": {"at": 70, "under": under}}]):  # fmt: skip
                 train.seen({}, [{"on": "candle"}], "x")
                 self.assertEqual(train.hidden(), want)
                 self.assertEqual(train.hidden(), [])
+        # the wide view asked for was lost: the newest candle at the right edge (26 Dec 2026)
+        with unittest.mock.patch.object(train.G, "light", return_value=[{"on": "candle", "newest": {"at": 98, "under": []}}]):  # fmt: skip
+            train.seen({}, [{"on": "candle"}], "x")
+            self.assertEqual(train.hidden(), ["the newest candle stands at 98 percent, not at 70"])  # fmt: skip
         with unittest.mock.patch.object(train.G, "light", return_value=[{"on": "candle"}]):  # fmt: skip
             train.seen({}, [{"on": "candle"}], "x")
             self.assertEqual(train.hidden(), ["the page could not find the newest candle"])  # fmt: skip

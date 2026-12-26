@@ -313,6 +313,16 @@ for (const late of [0, 1500]) test(`a page opened again keeps the wide view Clau
   await expect.poll(off, { timeout: 9000 }).toBeLessThan(2); await page.waitForTimeout(late + 700); if (late) expect(await page.evaluate(() => window.slowed)).toBe(true); expect(await off()).toBeLessThan(2);
 });
 
+// 26 Dec 2026: a chart whose candles took longer than 8 seconds kept the narrow view of the close look before it
+test("the wide view asked for comes, however late the candles are", async ({ page, app }) => {
+  test.setTimeout(60000);
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && NexusPlay.still);
+  await page.route(/\/api\/playground\/candles/, async (r) => { await new Promise((ok) => setTimeout(ok, 9500)); await r.fallback().catch(() => {}); });
+  fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, href: DAY, moment: NINE, tf: "15m", fit: 60 * 900000 }));
+  const off = () => page.evaluate((at) => { const c = ChartView.chart; if (c.tf !== "15m" || c.moment() !== at || c.state.ready !== "BLIND|15m") return 999; const r = c.chart.timeScale().getVisibleLogicalRange(), v = c.lastView(60 * 900000, 0.4); return Math.max(Math.abs(r.from - v.from), Math.abs(r.to - v.to)); }, NINE);
+  await expect.poll(off, { timeout: 40000 }).toBeLessThan(2); await page.waitForTimeout(700); expect(await off()).toBeLessThan(2);
+});
+
 // 24 Dec 2026, "the way you draw has to be flawless": a corner of A stood on the name P4HH
 test("a level's name steps past a way that crosses it", async ({ page, app }) => {
   await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && ChartView.chart.layer.labelLayout.some((l) => /^P(DH|DL|4HH|4HL|WH|WL)/.test(l.text)));
