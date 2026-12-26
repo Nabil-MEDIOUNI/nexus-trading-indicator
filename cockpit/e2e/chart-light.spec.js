@@ -335,6 +335,27 @@ test("the candles get their height back when a far level's light goes out, and a
   expect(r).toEqual([{ pressed: true, back: true, auto: true }, { pressed: true, back: false, auto: false }]);
 });
 
+test("the candles get their width back when a light far to the left goes out, a view he moved stays his", async ({ page, app }) => {
+  // 26 Dec 2026, chart 104: two equal highs three weeks back were lit, and the next play ran with its candles pressed together
+  const r = await page.evaluate(async () => {
+    const c = ChartView.chart, w = (ms) => new Promise((ok) => setTimeout(ok, ms)), px = () => c.chart.timeScale().options().barSpacing, n = c.bars.length, out = [];
+    for (const his of [false, true]) {
+      await c.camera.to({ from: n - 50, to: n + 20, auto: true }, 0); await w(400); const was = px();
+      await c.light.show({ on: [{ on: "candle", t: c.bars[n - 100].time }, { on: "candle", t: c.bars[n - 2].time }] }); const lit = px() / was;
+      if (his) { await c.camera.to({ from: n - 40, to: n + 10 }, 0); await w(300); }
+      const mine = px(); c.light.off(); await w(900); out.push({ pressed: lit < 0.9, back: Math.abs(px() / was - 1) < 0.02, kept: Math.abs(px() / mine - 1) < 0.02 });
+    }
+    return out;
+  });
+  expect(r).toEqual([{ pressed: true, back: true, kept: false }, { pressed: true, back: false, kept: true }]);
+  // a play asked while such a light is on runs and ends in the view of before it
+  const [was, at] = await page.evaluate(async () => { const c = ChartView.chart, n = c.bars.length; await c.camera.to({ from: n - 50, to: n + 20, auto: true }, 0); await new Promise((ok) => setTimeout(ok, 400)); const px = c.chart.timeScale().options().barSpacing; await c.light.show({ on: [{ on: "candle", t: c.bars[n - 100].time }, { on: "candle", t: c.bars[n - 2].time }] }); return [px, c.moment()]; });
+  write(app, "go", { href: DAY, moment: at + 6 * 9e5, tf: "15m" });
+  await page.waitForFunction((to) => ChartView.chart.moment() === to, at + 6 * 9e5, { timeout: 15000 }); await page.waitForTimeout(700);
+  const end = await page.evaluate(() => { const c = ChartView.chart, t = c.chart.timeScale(); return { px: t.options().barSpacing, last: t.logicalToCoordinate(c.bars.length - 1) / t.width() }; });
+  expect(Math.abs(end.px / was - 1)).toBeLessThan(0.02); expect(end.last).toBeLessThan(0.8);
+});
+
 test("no pointer runs through another tag, however close two levels are", async ({ page }) => {
   // 26 Dec 2026, the critic: "Closed over P4HH and New York AM high after all" sent one pointer through the other's words
   const bad = await page.evaluate(async () => {

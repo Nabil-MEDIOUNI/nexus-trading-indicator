@@ -153,6 +153,7 @@
     if (c.replay.state().playing) c.replay.pause();
     const step = tf ? 0 : c.tfMs(), n = step ? (go.moment - c.moment()) / step : 0, plays = (k) => k > 0 && k <= SOON && !quick;
     let lift = null;
+    if (!tf && plays(n) && c.light && c.light.back) await c.light.back; // the play begins in the view of before the light
     if (tf) {
       // the button first: he sees which timeframe comes, as a teacher's hand goes there
       if (!quick) { tf.classList.add("pointed"); setTimeout(() => tf.classList.remove("pointed"), 1400); await pause(420); }

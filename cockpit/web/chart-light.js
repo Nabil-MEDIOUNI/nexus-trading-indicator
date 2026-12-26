@@ -384,14 +384,15 @@
     // clear: where the words of this step stand. What is lit never lies under them (24 Dec 2026: they covered the very low they spoke of)
     // the scale fitted itself until a far level needed room: once the light is out the candles get their height back, unless he moved the scale
     // himself since (26 Dec 2026: in a long show the lowest candles slid under the words, for the scale stayed set)
-    let tall = null, giving = null; // giving: the way back of the scale, still under way
+    let tall = null, broad = null, giving = null; // what a light changed, of the scale and of the width. giving: the way back, still under way
+    const first = () => c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0, same = (a, b) => Math.abs(a.from - b.from) + Math.abs(a.to - b.to) < 1;
     async function reach(list, clear, live, twice) {
+      // the last light's view is still on its way back: where things stand is known once it is there (26 Dec 2026: a low lay under the words then). First of all, as every frame of that way is a view asked and not painted yet
+      if (giving) { await giving; await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 300); }); if (!live()) return; }
       // a view asked and not painted yet (a screen that rests): the old one says nothing of where things stand. The view asked stays, and the
       // way to what is lit waits for the first painted frame (26 Dec 2026: the wide view gave way to the close one of before)
       if (waits()) await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 400); });
       if (waits()) { requestAnimationFrame(() => requestAnimationFrame(() => { if (live() && !waits()) reach(list, clear, live, twice); })); return; }
-      // the last light's scale is still on its way back: where things stand is known once it is there (26 Dec 2026: a low lay under the words then)
-      if (giving) { await giving; await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 300); }); if (!live()) return; }
       const P = pane(), W = P.x2, H = P.y2, q = list.filter((x) => !["dom", "price", "volume"].includes(x.f.kind)).map((x) => shape(x.f)).filter(Boolean).map(wrap); if (!q.length || !c.camera) return;
       const v = c.chart.timeScale().getVisibleLogicalRange(), r = c.chart.priceScale("right").getVisibleRange(); if (!v || !r) return;
       const span = v.to - v.from; if (!left || Math.abs(span - left) > 1.5) home = span; // he, or the replay, changed the view: it counts from there
@@ -406,6 +407,7 @@
       // the scale's own prices stand inside its margins, not at the pane's edges: given the edges', the chart shrank by both margins (24 Dec 2026)
       if (y) { const row = (p) => y[0] + (c.yOfPrice(p) * (y[1] - y[0])) / H, hi = c.series.coordinateToPrice(row(r.to)), lo = c.series.coordinateToPrice(row(r.from)); if (hi != null && lo != null && hi > lo) Object.assign(goal, { hi, lo }); }
       if (goal.hi != null && (tall || c.priceAuto())) tall = { back: tall ? tall.back : { lo: r.from, hi: r.to }, set: goal.hi - goal.lo };
+      if (goal.to != null) { const now = { from: v.from - l0, to: v.to - l0 }; broad = { back: broad && same(broad.set, now) ? broad.back : now, set: { from: goal.from, to: goal.to } }; }
       if (goal.to != null || goal.hi != null) await c.camera.to(goal, calm() ? 0 : 600);
       left = goal.to != null ? goal.to - goal.from : span;
       // moved sideways the scale fits itself to other candles: what stood clear of the words may lie under them now (24 Dec 2026)
@@ -449,10 +451,15 @@
         return told;
       },
       off() {
-        const was = tall, now = was && c.chart.priceScale("right").getVisibleRange(); tall = null;
-        if (was && now && !c.priceAuto() && Math.abs(now.to - now.from - was.set) < was.set * 0.02) { const way = (giving = c.camera.to(was.back, calm() ? 0 : 450).then((ok) => { if (ok && !tall) c.camera.to({ auto: true }, 0); if (giving === way) giving = null; })); }
+        // the view goes back to what it was before the light moved it, unless he or the replay moved it since. The width too (26 Dec 2026: two
+        // equal highs three weeks back were lit, and the next play ran with its candles pressed together, the newest near the edge)
+        const was = tall, now = was && c.chart.priceScale("right").getVisibleRange(), far = broad, v = far && c.bars.length && (waits() || c.chart.timeScale().getVisibleLogicalRange()), l0 = v ? first() : 0, back = {}; tall = null; broad = null;
+        if (v && same(far.set, { from: v.from - l0, to: v.to - l0 })) Object.assign(back, far.back);
+        if (was && now && !c.priceAuto() && Math.abs(now.to - now.from - was.set) < was.set * 0.02) Object.assign(back, was.back);
+        if (back.to != null || back.hi != null) { const way = (giving = c.camera.to(back, calm() ? 0 : 450).then((ok) => { if (ok && back.hi != null && !tall) c.camera.to({ auto: true }, 0); if (giving === way) giving = null; })); }
         going++; lit = []; stood = null; want = 0; if (done) { const d = done; done = null; d(); } if (cv) wake();
       },
+      get back() { return giving; }, // the way back of the view after a light, null once it stands
       find: (g) => find(c, g, view()),
       // before words are filled with what the table says
       ready: (list) => (list.some((g) => g.on === "table") ? tableHere(() => true) : Promise.resolve(true)),
