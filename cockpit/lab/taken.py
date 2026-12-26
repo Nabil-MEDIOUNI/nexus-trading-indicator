@@ -42,7 +42,10 @@ FAR, CLOSE = (
 )  # candles of the lower timeframe: a wick further back is told up here, and the closest view
 CYCLE = ("5m", "15m", "1h", "15m", "4h", "5m", "15m", "1h", "1d", "5m", "15m")
 AHEAD, SPREAD = 60, {"5m": 300, "15m": 200, "1h": 110, "4h": 60, "1d": 40}
-BACK = {"5m": 7, "15m": 14, "1h": 21, "4h": 56, "1d": 280}  # days both readings start before the first moment, on a Monday  # fmt: skip
+# days both readings start before the first moment, on a Monday: 2,000 candles, as the page has in a replay (REPLAY_WARM). Less, and a pair of equal
+# highs is one for the page and none for the script (26 Dec 2026, chart 20). A blind chart begins a year before its day, the 4H and the daily there
+BACK = {"5m": 7, "15m": 21, "1h": 84, "4h": 340, "1d": 400}
+HOLD = 4  # candles price may stand past a level and the way back is still a sweep. Teachers say one to four, the exact number is ours
 KIND = {"P4": "a 4H level", "PD": "a day's level", "PW": "a week's level", "EQ": "equal highs or lows"}  # fmt: skip
 NEED = {
     **{f"{how} {side}": n for how, n in (("swept", 5), ("past", 5), ("late", 3), ("touched", 1)) for side in ("over", "under")},
@@ -443,7 +446,7 @@ def lines(c, tf, taken_now):
     return [{"on": "path", "tag": f"{named(who)} {p:.2f}", "points": [{"t": c[0] - back, "p": p}, {"t": c[0], "p": p}]} for p, who in list(at.items())[:3]]  # fmt: skip
 
 
-def back_words(ago, tf):
+def back_words(ago):
     """How long price stood past a level before it came back. A count nobody can picture is told by the clock (26 Dec 2026, chart 16: 38 candles
     were called a few). Levels closed past at different candles are told without one."""
     if len(set(ago)) != 1:
@@ -453,8 +456,46 @@ def back_words(ago, tf):
         return "Swept", ", one candle later"
     return (
         "Swept late",
-        f", {n} candles later" if n <= 10 else f", {lasted(n, tf)} later",
+        f", {n} candles later",
     )
+
+
+def lost_words(c, gone, tf):
+    """A level taken before that this candle closed past: [name, was, p] of one side and one word."""
+    way = "over" if side_of(gone[0][0]) == "over" else "under"
+    after = "The sweep did not hold." if gone[0][1] == "swept" else "It was only touched before."  # fmt: skip
+    return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, gone)], f"Closed {way} {named(x[0] for x in gone)} after all. {after}"  # fmt: skip
+
+
+def candle_lines(c, r, tf):
+    """Every word one candle earns, the close last: a candle that swept one level and closed past the next did both (the critic, 26 Dec 2026)."""
+    ago, out = iter(r.get("ago", [])), []
+    did = [(x, next(ago, 1) if x[1] == "late" else 0) for x in r["did"]]
+    for side in ("over", "under"):
+        mine = [x for x in did if side_of(x[0][0]) == side]
+        pick = lambda how, n=0, m=mine: [x for x, k in m if x[1] == how and k == n]  # noqa: E731
+        for how in ("touched", "swept"):
+            if pick(how):
+                out.append(one_candle(c, pick(how), [], tf=tf))
+        for n in sorted({k for x, k in mine if x[1] == "late"}):
+            out.append(one_candle(c, [], pick("late", n), [n], tf))
+        for was in ("touched", "swept"):
+            gone = [x for x in r.get("undone", []) if x[1] == was and side_of(x[0]) == side]  # fmt: skip
+            if gone:
+                out.append(lost_words(c, gone, tf))
+        if pick("past"):
+            out.append(one_candle(c, pick("past"), [], tf=tf))
+    return out
+
+
+def earlier(news):
+    """The candles too far back to be shown one by one, in one line, so none is left out in silence."""
+    word = {"swept": "swept", "late": "taken back", "past": "closed past", "touched": "touched"}  # fmt: skip
+    got = {}
+    for _, r in news:
+        for n, how, _p in r["did"]:
+            got.setdefault(how, []).append(n)
+    return "Earlier on the way: " + ", ".join(f"{named(got[h])} {w}" for h, w in word.items() if h in got) + "."  # fmt: skip
 
 
 def one_candle(c, met, late, ago=(), tf="5m"):
@@ -462,7 +503,12 @@ def one_candle(c, met, late, ago=(), tf="5m"):
     s = 1 if side_of((met or late)[0][0]) == "over" else -1
     names = lambda l: named(x[0] for x in l)  # noqa: E731, E741
     if not met:
-        how, when = back_words(ago, tf)
+        way, back = ("over", "under") if s == 1 else ("under", "over")
+        if (
+            min(ago, default=0) > HOLD
+        ):  # hours past a level are no sweep: price had accepted it (the critic, 26 Dec 2026)
+            return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, late)], f"Back {back} {names(late)}. Price had stood {way} {'it' if len({x[0] for x in late}) == 1 else 'them'} for {lasted(max(ago), tf)}."  # fmt: skip
+        how, when = back_words(ago)
         return [{"on": "candle", "t": c[0], "part": "close"}, *lines(c, tf, late)], f"{how}: price is back {'under' if s == 1 else 'over'} {names(late)}{when}."  # fmt: skip
     how, p = met[0][1], met[0][2]
     same = [x for x in met if x[1] == how]
@@ -496,13 +542,21 @@ def turn_words(t, lit=True, now=None):
     # of two levels of one name the last one before the turn: the furthest (26 Dec 2026, chart 20: 107.22 was told of three down to 104.61)
     now, price = (
         now or {},
-        dict(sorted(t.get("took") or [], key=lambda x: -t["dir"] * x[1])),
+        {
+            x[0]: x[1]
+            for x in sorted(t.get("took") or [], key=lambda x: -t["dir"] * x[1])
+        },  # fmt: skip
     )
 
     def old(n):  # the days' and weeks' names come again, a session's is today's alone
         return n in price and now.get(n, set()) - {price[n]} and n[:2] in ("P4", "PD", "PW", "EQ")  # fmt: skip
 
-    who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in t["swept"])
+    # a level price had stood past for longer was no sweep: it is named only when nothing else was taken
+    held = {x[0] for x in t.get("took") or [] if len(x) > 2 and x[2] > HOLD}
+    true = [n for n in t["swept"] if n not in held]
+    who = named(f"the older {n} ({price[n]:.2f})" if old(n) else n for n in true or t["swept"])  # fmt: skip
+    if not true:
+        return f"Price came back {'over' if t['dir'] == 1 else 'under'} {who}, then {'the CHoCH' if lit else f'turned {way}'}."  # fmt: skip
     return f"{who[0].upper()}{who[1:]} swept, then {'the CHoCH' if lit else f'price turned {way}'}."  # fmt: skip
 
 
@@ -644,18 +698,26 @@ def came_first(w, tf, c, t):
 def tell(w, tf, reads, cs, off):
     """The stretch just played, the newest things: candles that took a level, then the turn."""
     bad = []
-    news = [(c, r) for r, c in zip(reads[1:], cs, strict=True) if r["did"]]
-    for c, r in news[-3:]:
-        after = iter(r.get("ago", []))
-        old = [(x[0], next(after, 0)) for x in r["did"] if x[1] == "late"]
-        for side in ("over", "under"):
-            mine = [x for x in r["did"] if side_of(x[0]) == side]
-            met, late = [x for x in mine if x[1] != "late"], [x for x in mine if x[1] == "late"]  # fmt: skip
-            if mine:
-                on, line = one_candle(c, met, late, [n for name, n in old if side_of(name) == side], tf)  # fmt: skip
-                T.seen(w, on, line)
+    pairs = list(zip(reads[1:], cs, strict=True))
+    news = [(c, r) for r, c in pairs if r["did"]]
+    if news[:-3]:
+        G.tell(w, earlier(news[:-3]))
+    first = news[-3:][0][0][0] if news else 0
+    # what was undone is told of the newest candles, beside what they took
+    late = [c[0] for r, c in pairs if r.get("undone") and c[0] >= first][-2:]
+    shown = {c[0] for c, _ in news[-3:]} | set(late)
     turns, now = told_turns([(c, r["turn"]) for r, c in zip(reads[1:], cs, strict=True) if r["turn"]]), spoken(reads)  # fmt: skip
-    for c, t in turns:
+    turned = {c[0]: t for c, t in turns}
+    for (
+        r,
+        c,
+    ) in pairs:  # by the clock: on one candle the level before the turn (the critic, 26 Dec 2026)
+        if c[0] in shown:
+            for on, line in candle_lines(c, r, tf):
+                T.seen(w, on, line)
+        if c[0] not in turned:
+            continue
+        t = turned[c[0]]
         way = "up" if t["dir"] == 1 else "down"
         told = broken(w, c[0], [], [{"on": "candle", "t": c[0], "part": "close"}], turn_words(t, True, now), turn_words(t, False, now))  # fmt: skip
         if told and (told.get("word") != "CHoCH" or told.get("dir") != way or abs(told.get("price", 1e9) - t["level"]) > 1e-6):  # fmt: skip

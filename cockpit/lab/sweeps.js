@@ -2,11 +2,13 @@
 // Which levels hold liquidity for the next candle, and what the last candle did to them. The levels and the equal highs and lows are those Nexus
 // draws. A level is met once: the first candle that reaches it uses it up, whatever the chart goes on drawing. A new day, 4H, week or pair
 // of its kind replaces it, a session's level ends at his midnight. One that price had just closed past is watched until it is replaced once more, so a close back after midnight counts.
-//   read({ tf, moment, bars, marks })   as lab/levels.js   -> { over, under, rest, met, back, open, all }
+//   read({ tf, moment, bars, marks })   as lab/levels.js   -> { over, under, rest, met, back, undone, open, all }
 //     over, under  the nearest level that stands on each side for the candle after the moment: { p, names }
 //     met          the levels the candle that closed at the moment was the first to reach, the furthest first: { name, side, p, how }
 //                  how: "touched" to the tick, "swept" past it and closed back, "past" closed past it and not back yet
 //     back         levels closed past before that this candle closed back over: { name, side, p, candles }, swept late
+//     undone       levels swept or touched before that this candle was the first to close past, while no newer one of the kind is there:
+//                  { name, side, p, was }. Told, never a level again (26 December 2026: three of four sweeps of yesterday's level on 15m end so)
 //     open         the levels price has closed past and not come back over, still watched for the next candle
 //     rest, all    every level that stands, and every one still told of: { name, side, p, state } stands, touched, swept, past, late
 // The words are those of its timeframe: one 15m candle can sweep what three 5m candles closed past. Equal highs lean on the average of 200
@@ -60,10 +62,11 @@ function story(c, l) {
   while (i < c.length && (s === 1 ? c[i].high : c[i].low) * s < p) i++;
   if (i < c.length && c[i].time < l.born) return null;
   if (i >= end(l.gone)) return l.gone === Infinity ? { state: "stands" } : null;
-  if ((s === 1 ? c[i].high : c[i].low) === l.p) return { state: "touched", i };
-  if (c[i].close * s <= p) return { state: "swept", i };
+  const undone = (from) => { const z = end(l.gone); let u = from + 1; while (u < z && c[u].close * s <= p) u++; return u < z ? { u } : {}; };
+  if ((s === 1 ? c[i].high : c[i].low) === l.p) return { state: "touched", i, ...undone(i) };
+  if (c[i].close * s <= p) return { state: "swept", i, ...undone(i) };
   const stop = end(l.lost); let k = i + 1; while (k < stop && c[k].close * s > p) k++;
-  return k < stop ? { state: "late", i, k } : stop === c.length ? { state: "past", i } : null; // still told at the close that ends its time
+  return k < stop ? { state: "late", i, k, ...undone(k) } : stop === c.length ? { state: "past", i } : null; // still told at the close that ends its time
 }
 
 function read({ tf, moment, bars, marks, since }) {
@@ -79,6 +82,7 @@ function read({ tf, moment, bars, marks, since }) {
     over: near(1), under: near(-1), rest: rest.map(row), all, open: all.filter((l) => l.state === "past" && l.lost > moment).map(row),
     met: all.filter((l) => l.i === last).sort(far).map((l) => ({ ...row(l), how: l.k === undefined && l.state !== "stands" ? l.state : "past" })),
     back: all.filter((l) => l.k === last).sort(far).map((l) => ({ ...row(l), candles: l.k - l.i })),
+    undone: all.filter((l) => l.u === last).sort(far).map((l) => ({ ...row(l), was: l.state === "touched" ? "touched" : "swept" })),
   };
 }
 module.exports = { read, story, levels, WARM };

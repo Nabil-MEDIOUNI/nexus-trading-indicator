@@ -481,7 +481,7 @@
     // replays asked while a load is on the way (startAt): woken when its candles are in, it failed, or a newer load began
     const readyWait = [];
     const wakeReplays = () => { for (const r of readyWait.splice(0)) r(); };
-    const PAGE = 1500;
+    const PAGE = 1500, REPLAY_WARM = 2000; // REPLAY_WARM: the candles before a replay's moment. The equal highs lean on an average that remembers its first candle (26 Dec 2026)
     // o.around: open centred on that moment (an old trade's entry); o.until: the chart ends there (a closed trade, no live candles)
     // Where the trader is looking, to keep it across a timeframe switch like TradingView: the time at the right edge and how many
     // candles fit (the candle spacing), or "live" when the newest candle is in view.
@@ -589,7 +589,7 @@
       // a replay's moment always inside the candles asked, with history before it (2026-12-14, the stress run on the lab's days:
       // a cut a week after the day put the window's start after the moment. The replay stood on candles of the days after, and
       // they showed until the next placement: the future flashed on a blind day)
-      if (was && was.t - 300 * ms < from) from = Math.max(0, was.t - (PAGE - 400) * ms);
+      if (was && was.t - REPLAY_WARM * ms < from) from = Math.max(0, was.t - REPLAY_WARM * ms);
       // o.span: a range asked for (the bottom bar's 6M): its candles are in, with some history before them
       if (o.span) from = Math.max(0, Math.min(from, Math.max((was ? was.t : end) - o.span - 300 * ms, end - 4800 * ms)));
       try {

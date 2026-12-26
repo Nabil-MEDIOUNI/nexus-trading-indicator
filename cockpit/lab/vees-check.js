@@ -50,7 +50,7 @@ function vees(minutes, tf, clock = K.byDate, rule = RULE) {
     const leg = []; if (rule.clock) for (let t = low[from].t, i = from; t <= low[end].t; t += small) { while (i < end && low[i + 1].t <= t) i++; leg.push(low[i]); } else leg.push(...low.slice(from, end + 1));
     const far1 = (a, b) => Math.max(1, rule.clock ? (low[b].t - low[a].t) / small : b - a), fall = far1(from, at), rise = far1(at, end), slow = Math.max(fall, rise), quick = Math.min(fall, rise), depth = tall / size[at];
     const rests = leg.filter((b) => 4 * (back(b) - point) <= tall).length;
-    row.word = rests > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";
+    row.word = rests > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow - 1e-9 ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow - 1e-9 ? "wide" : "V";
     return Object.assign(row, names, { done: low[end].t + small, in: fall, out: rise, ...(gone < Infinity && { lost: gone }) });
   }
   told.forEach((x, n) => {

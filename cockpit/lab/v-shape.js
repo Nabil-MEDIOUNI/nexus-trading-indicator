@@ -26,7 +26,8 @@ function shape(low, at, shut, level, dir, atr, step) {
   // the way in starts before the point's own candle: one that makes the point and closes past the line too still had a way there (chart 2, 25 Dec 2026)
   // few candles make any V uneven: one candle more or less says nothing. And an arm that travels an average candle with each candle is fast, however
   // much faster the other was: "the price move fast and then reverse back the other way" (the trader, 25 December 2026, his own V: 2 in, 6 back)
-  const word = depth < DEPTH - 1e-9 ? "small" : floor > FLOOR && long >= 6 ? "U" : even > EVEN && Math.abs(into - out) > 3 && depth < FAST * Math.max(into, out) ? (out > into ? "slow back" : "slow in") : sharp < SHARP ? "wide" : "V";
+  // a V that lies exactly on a limit is one, whatever the last digit of its prices says (26 Dec 2026: BTC 4H had two words)
+  const word = depth < DEPTH - 1e-9 ? "small" : floor > FLOOR && long >= 6 ? "U" : even > EVEN && Math.abs(into - out) > 3 && depth < FAST * Math.max(into, out) - 1e-9 ? (out > into ? "slow back" : "slow in") : sharp < SHARP - 1e-9 ? "wide" : "V";
   return { word, depth, in: into, out, floor, sharp, from: low[k].time, to: low[shut].time, level };
 }
 

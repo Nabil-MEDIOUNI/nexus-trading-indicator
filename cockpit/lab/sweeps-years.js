@@ -17,6 +17,7 @@ const WRONG = {
   "a turn known one candle early": { known: 2 },
   "a pair passed before it was known still holds": { dead: false },
   "a story ends when its level is replaced": { watch: false },
+  "a sweep that did not hold is not told": { undo: false },
   "a session of yesterday still counts": { aged: false },
   "the day of the exchange in place of his": { day: (t) => Math.floor(t / 86400000) },
   "the next period and session known one candle late": { ahead: false },
@@ -36,7 +37,7 @@ const turn = (x) => (x ? `${x.dir} ${x.level} point ${x.point.p ?? x.point} ${x.
 // one reading in words, the same for both
 const row = (l) => l.map((x) => `${x.name} ${x.p}${x.how ? ` ${x.how}` : ""}${x.candles ? ` after ${x.candles}` : ""}${x.state ? ` ${x.state}` : ""}`).join(" | "), near = (x) => (x ? `${x.p} ${x.names.join("+")}` : "none");
 const any = (l) => row(l).split(" | ").sort().join(" | "); // met and back keep their order, the furthest first
-const said = (r) => `${near(r.over)} # ${near(r.under)} # ${any(r.rest)} # ${row(r.met)} # ${row(r.back)} # ${any(r.used)} # ${any(r.open)}`;
+const said = (r) => `${near(r.over)} # ${near(r.under)} # ${any(r.rest)} # ${row(r.met)} # ${row(r.back)} # ${row(r.undone.map((x) => ({ ...x, how: x.was })))} # ${any(r.used)} # ${any(r.open)}`;
 // the script's reading of one closed candle, with the levels that candle still had and that hold nothing any more
 const script = (ask, c) => { const r = S.read(ask); return { ...r, used: r.all.filter((l) => l.born <= c.time && l.gone > c.time && l.state !== "stands").map(({ name, side, p, state }) => ({ name, side, p, state })) }; };
 // the levels of the periods are the very ones Nexus draws at that candle
@@ -67,6 +68,7 @@ function run(windows, seed) {
       const kind = (x) => (/^P/.test(x.name) ? "a period's level" : /^EQ/.test(x.name) ? "equal highs or lows" : "a session's level");
       for (const x of b.met) add(`${kind(x)} ${x.how}, ${x.side}`);
       for (const x of b.back) add(`${kind(x)} swept late, ${x.candles === 1 ? "the next candle" : x.candles < 10 ? "under ten candles" : "ten or more"}`);
+      for (const x of b.undone) add(`${kind(x)} ${x.was}, then closed past`);
       if (b.met.length > 1) add(new Set(b.met.map((x) => x.side)).size > 1 ? "one candle meets a level on each side" : new Set(b.met.map((x) => x.p)).size > 1 ? "one candle meets two levels of a side" : "two names at one price met");
       if (b.met.length && b.met[0].side === "high" && c.open > b.met[0].p) add("opened past the level");
       if (!b.over || !b.under) add("nothing stands on a side");

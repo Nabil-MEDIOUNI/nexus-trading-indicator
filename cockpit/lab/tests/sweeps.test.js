@@ -108,3 +108,10 @@ test("a turn told is never changed: price past its point later is a failure told
   assert.deepEqual(N.read({ tf: "5m", moment, bars }), mine);
   assert.equal(N.failed(mine, bars["5m"], moment).time, moment); assert.equal(N.failed(mine, barsOf(rows)["5m"], moment), null);
 });
+
+test("a level taken and closed past later the same day is told once: the sweep did not hold (the critic, 26 December 2026)", () => {
+  const swept = [...DAYS, ...five(at(5), 111, 99.5, 100)], calm = [...swept, ...five(at(5, 5), 110.5, 99.5, 110)], gone = [...calm, ...five(at(5, 10), 112, 99.5, 111)], on = [...gone, ...five(at(5, 15), 113, 110.5, 112)];
+  const undone = (m) => both(m).undone.map((x) => `${x.name} ${x.was}`).filter((x) => x.startsWith("PD")); // the older pairs of these flat days are met too
+  assert.deepEqual([undone(swept), undone(calm), undone(gone), undone(on)], [[], [], ["PDH swept"], []]);
+  assert.deepEqual(undone([...DAYS, ...five(at(5), 110, 99.5, 100), ...five(at(5, 5), 112, 99.5, 111)]), ["PDH touched"]);
+});

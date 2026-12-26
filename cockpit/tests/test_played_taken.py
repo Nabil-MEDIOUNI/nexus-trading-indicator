@@ -200,7 +200,10 @@ class Telling(unittest.TestCase):
             say([3]), "Swept late: price is back under PDH, 3 candles later."
         )
         # 26 Dec 2026, chart 16: 38 candles were called a few
-        self.assertEqual(say([38]), "Swept late: price is back under PDH, 9 hours and 30 minutes later.")  # fmt: skip
+        # and hours past a level are no sweep at all (the critic, 26 Dec 2026)
+        self.assertEqual(say([38]), "Back under PDH. Price had stood over it for 9 hours and 30 minutes.")  # fmt: skip
+        self.assertTrue(say([4]).startswith("Swept late"))
+        self.assertEqual(say([5]), "Back under PDH. Price had stood over it for 75 minutes.")  # fmt: skip
         self.assertEqual(say([3, 38]), "Swept late: price is back under PDH.")
 
     def test_how_late_comes_from_the_reader_for_its_own_side(self):
@@ -209,6 +212,61 @@ class Telling(unittest.TestCase):
         with mock.patch.object(taken.T, "seen", lambda w, on, line: said.append(line) or [{}]):  # fmt: skip
             taken.tell({}, "5m", [read(), r], [c(0, 102, 98, 100)], "")
         self.assertEqual(said, ["Swept late: price is back under PDH and EQH, 4 candles later.", "Swept: price is back over PDL, one candle later."])  # fmt: skip
+
+    def told(self, reads, cs):
+        said, brk = [], {"word": "CHoCH", "dir": "up", "price": 101.0}
+        with (
+            mock.patch.object(
+                taken.T, "seen", lambda w, on, line: said.append(line) or [brk]
+            ),  # fmt: skip
+            mock.patch.object(taken.G, "tell", lambda w, line: said.append(line)),
+        ):
+            taken.tell({"id": "x", "moment": T0 + 9 * STEP}, "15m", reads, cs, "")
+        return said
+
+    def test_a_candle_that_did_two_things_is_told_with_both(self):
+        """26 Dec 2026, chart 15: "PDH swept, closed back", while the same candle had closed over P4HH."""
+        one = self.told([read(), read(did=[("London low", "swept", 100.526), ("P4HL", "past", 100.66)])], [c(0, 100.9, 100.51, 100.587)])  # fmt: skip
+        self.assertEqual(one, ["Swept: this candle went under London low and closed back.", "This candle closed under P4HL. Past it, not back yet."])  # fmt: skip
+        two = self.told([read(), {**read(did=[("P4HL", "swept", 99), ("London low", "late", 100), ("PDL", "late", 100.2)]), "ago": [1, 9]}], [c(0, 101, 98, 100.5)])  # fmt: skip
+        self.assertEqual(len(two), 3)
+        self.assertIn("back over London low, one candle later", two[1])
+        self.assertIn("stood under it for 2 hours and 15 minutes", two[2])
+
+    def test_a_sweep_that_did_not_hold_is_told(self):
+        """Three of four sweeps of yesterday's level on 15m were closed past the same day, and nothing said so."""
+        gone = {**read(), "undone": [["London low", "swept", 100], ["PDH", "touched", 103]]}  # fmt: skip
+        self.assertEqual(self.told([read(), gone], [c(0, 104, 98, 99)]), ["Closed over PDH after all. It was only touched before.", "Closed under London low after all. The sweep did not hold."])  # fmt: skip
+
+    def test_the_story_goes_by_the_clock(self):
+        """Chart 16: the page told of 20:00, then jumped back to the turn of 18:15."""
+        turn = {**TURN, "first": None}
+        cs = [c(0, 102, 99, 101.5), c(1, 102, 99, 101.5)]
+        said = self.told([read(), read(turn=turn), read(did=[("PDH", "past", 101)])], cs)  # fmt: skip
+        self.assertIn("CHoCH", said[0])
+        self.assertIn("PDH", said[1])
+        both = self.told([read(), read(turn=turn, did=[("PDH", "past", 101)])], cs[:1])
+        self.assertIn("PDH", both[0])
+
+    def test_no_candle_is_left_out_in_silence(self):
+        reads = [read(did=[(f"P4H{'HL'[i % 2]}", how, 101 + i)]) for i, how in enumerate(["past", "swept", "past", "past", "past"])]  # fmt: skip
+        said = self.told([read(), *reads], [c(i, 102, 99, 101.5) for i in range(5)])
+        self.assertEqual(said[0], "Earlier on the way: P4HL swept, P4HH closed past.")
+        self.assertEqual(len(said), 4)
+
+    def test_a_level_price_had_accepted_is_no_sweep_before_the_turn(self):
+        t = {**TURN, "swept": ["Asia low", "PDL"], "took": [["Asia low", 99, 38], ["PDL", 98.5, 0]]}  # fmt: skip
+        self.assertEqual(taken.turn_words(t), "PDL swept, then the CHoCH.")
+        t = {**t, "swept": ["Asia low"], "took": [["Asia low", 99, 38]]}
+        self.assertEqual(taken.turn_words(t), "Price came back over Asia low, then the CHoCH.")  # fmt: skip
+
+    def test_the_script_starts_as_far_back_as_the_page(self):
+        """Chart 20: a pair of equal highs was one for the script and none for the page: their averages began at other candles."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "..", "web", "nexus-chart.js"), encoding="utf-8") as f:  # fmt: skip
+            warm = int(f.read().split("REPLAY_WARM = ")[1].split(";")[0])
+        for tf in ("5m", "15m", "1h", "4h"):
+            self.assertGreaterEqual(taken.BACK[tf] * 1440 / taken.G.TF_MIN[tf], warm, tf)  # fmt: skip
 
     def test_a_turn_is_shown_where_it_came_first(self):
         """His 236: one timeframe down, only for a turn that took a level, only when that one had turned too."""

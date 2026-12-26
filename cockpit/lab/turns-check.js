@@ -16,7 +16,7 @@ function turns(minutes, tf, clock = K.byDate, rule = RULE) {
   c.forEach((b, n) => {
     const tr = n ? Math.max(b.h, c[n - 1].c) - Math.min(b.l, c[n - 1].c) : b.h - b.l; atr = atr === null ? tr : atr + (tr - atr) / 14; size.push(atr);
     for (const x of told[n].met) met.push({ ...x, n, open: x.how === "past" });
-    for (const x of told[n].back) { const m = met.findLast((y) => y.open && y.name === x.name && y.p === x.p); if (m) { m.open = false; m.how = "late"; } }
+    for (const x of told[n].back) { const m = met.findLast((y) => y.open && y.name === x.name && y.p === x.p); if (m) { m.open = false; m.how = "late"; m.candles = x.candles; } }
     if (n > 1) {
       const [x, y] = [c[n - 2], c[n - 1]];
       if (y.h >= x.h && y.h > b.h) up = { p: y.h, n: n - 1 };
@@ -34,8 +34,8 @@ function turns(minutes, tf, clock = K.byDate, rule = RULE) {
     const unit = K.TF[tf], leg = []; for (let t = c[from].t, i = from; t <= b.t; t += unit) { while (i < n && c[i + 1].t <= t) i++; leg.push(c[i]); }
     const fall = Math.max(1, (c[at].t - c[from].t) / unit), rise = Math.max(1, (b.t - c[at].t) / unit), depth = (line - point) / size[at];
     const near = leg.filter((x) => 4 * (x.c * dir - point) <= line - point).length, slow = Math.max(fall, rise), quick = Math.min(fall, rise);
-    const word = depth < rule.deep ? "small" : near > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow ? "wide" : "V";
-    const swept = met.filter((x) => x.side === (dir === 1 ? "low" : "high") && x.n >= start.n && x.n <= at && rule.counts(x.how)).map(({ name, side, p, how }) => ({ name, side, p, how })).sort((x, y) => (x.p - y.p) * dir || (x.name < y.name ? -1 : 1));
+    const word = depth < rule.deep - 1e-9 ? "small" : near > rule.rest * leg.length && leg.length >= rule.long ? "U" : slow > rule.uneven * quick && slow - quick > rule.few && depth < rule.fast * slow - 1e-9 ? (rise > fall ? "slow back" : "slow in") : depth < rule.steep * slow - 1e-9 ? "wide" : "V";
+    const swept = met.filter((x) => x.side === (dir === 1 ? "low" : "high") && x.n >= start.n && x.n <= at && rule.counts(x.how)).map(({ name, side, p, how, candles = 0 }) => ({ name, side, p, how, candles })).sort((x, y) => (x.p - y.p) * dir || (x.name < y.name ? -1 : 1));
     out.set(b.t + K.TF[tf], { dir, level: broken.p, point: point * dir, when: c[at].t, word, in: fall, out: rise, swept, v: !rule.needs(swept) ? "no level" : word === "V" ? "yes" : "no" });
   });
   return out;

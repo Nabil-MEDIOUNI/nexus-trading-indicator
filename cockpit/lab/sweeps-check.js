@@ -1,7 +1,7 @@
 // The judge of lab/sweeps.js: liquidity from the raw 1m candles alone, one candle after the other as if live. It shares no code with the engine
 // or the script: the script looks back from a moment, this walks forward and keeps what stands. RULE holds the plain rules, each broken on
 // purpose by lab/sweeps-years.js.
-//   walk(minutes, tf, clock, rule)   -> [{ t, close, over, under, rest, met, back, used }], one a candle, as it stood at its close.
+//   walk(minutes, tf, clock, rule)   -> [{ t, close, over, under, rest, met, back, undone, used }], one a candle, as it stood at its close.
 //   open: the levels price closed past and has not come back over, while they are watched
 //   used: the levels that candle still had and that hold nothing any more, each with its word
 "use strict";
@@ -16,6 +16,7 @@ const RULE = {
   watch: true, // one closed past just before its renewal is watched on
   ahead: true, // what the next candle meets is known at this close
   aged: true, // a session's level ends with its day
+  undo: true, // a level taken and closed past later is told once more, until the next of its kind is there
   known: 3, // a turn is known once this many candles lie on its other side
 };
 
@@ -44,10 +45,11 @@ function walk(minutes, tf, clock = K.byDate, rule = RULE) {
       else { run[name] = { h: b.h, l: b.l, day: rule.day(b.t), told: false }; renew(`${name} high`, null); renew(`${name} low`, null); }
     }
     agedAt(b.t);
-    const met = [], back = [], row = (name, l) => ({ name, side: l.s === 1 ? "high" : "low", p: l.p });
+    const met = [], back = [], undone = [], row = (name, l) => ({ name, side: l.s === 1 ? "high" : "low", p: l.p });
     for (const [name, l] of [...before, ...live]) {
       const far = l.s === 1 ? b.h : b.l;
       if (l.state === "past" && b.c * l.s <= l.p * l.s) { l.state = "late"; back.push({ ...row(name, l), candles: n - l.n }); continue; }
+      if (rule.undo && live.get(name) === l && !l.undone && l.state !== "stands" && l.state !== "past" && b.c * l.s > l.p * l.s) { l.undone = true; undone.push({ ...row(name, l), was: l.state === "touched" ? "touched" : "swept" }); }
       if (l.state !== "stands" && (rule.once || l.state === "past")) continue;
       if (far * l.s < l.p * l.s) continue;
       l.state = rule.how(far, b.c, l.p, l.s); l.n = n; met.push({ ...row(name, l), how: l.state });
@@ -80,7 +82,7 @@ function walk(minutes, tf, clock = K.byDate, rule = RULE) {
       return l.length ? { p: l[0][1].p, names: l.filter((x) => x[1].p === l[0][1].p).map((x) => x[0]).sort() } : null;
     };
     const order = (list) => ["high", "low"].flatMap((side) => list.filter((x) => x.side === side).sort((x, y) => (side === "high" ? y.p - x.p : x.p - y.p) || (x.name < y.name ? -1 : 1)));
-    out.push({ t: b.t, close: b.c, over: near(1), under: near(-1), rest: rest.map(([name, l]) => row(name, l)), met: order(met), back: order(back), used, open: [...before, ...live].filter(([, l]) => l.state === "past").map(([name, l]) => row(name, l)) });
+    out.push({ t: b.t, close: b.c, over: near(1), under: near(-1), rest: rest.map(([name, l]) => row(name, l)), met: order(met), back: order(back), undone: order(undone), used, open: [...before, ...live].filter(([, l]) => l.state === "past").map(([name, l]) => row(name, l)) });
   });
   return out;
 }

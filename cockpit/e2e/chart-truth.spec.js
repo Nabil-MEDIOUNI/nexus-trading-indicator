@@ -90,8 +90,8 @@ test("on a 1m chart in the evening the day's open candle still holds the morning
   await feed(page);
   const T = D0 + 23 * 60 * MIN + 5 * MIN;
   await page.goto(at("1m", T)); await ready(page, "1m");
-  const g = await page.evaluate(() => { const c = ChartView.chart, s = (l) => { if (!l || !l.length) return null; const b = l.at(-1); return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }; return { first: c.bars[0].time, d: s(c.state.ctx.d), h4: s(c.state.ctx.h4), w: s(c.state.ctx.w) }; });
-  expect(g.first, "the chart starts after the morning's high").toBeGreaterThan(SPIKE);
+  const g = await page.evaluate(() => { const c = ChartView.chart, s = (l) => { if (!l || !l.length) return null; const b = l.at(-1); return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }; return { d: s(c.state.ctx.d), h4: s(c.state.ctx.h4), w: s(c.state.ctx.w) }; });
+  // the 1m chart holds 33 hours before the moment since 26 December 2026, so it holds the morning too. The two candles below are read all the same
   expect(g.d).toEqual(shape(candle("1d", D0, T)));
   expect(g.d.high).toBe(minute(SPIKE).high);
   expect(g.h4).toEqual(shape(candle("4h", openOf("4h", T), T)));
@@ -201,6 +201,15 @@ test("a playground day asks for no candle of today", async ({ page }) => {
   page.on("request", (r) => { const u = new URL(r.url()); if (/\/api\/(playground\/)?candles$/.test(u.pathname)) asked.push([u.searchParams.get("tf"), Number(u.searchParams.get("to"))]); });
   for (let i = 0; i < 4; i++) { await page.goto("about:blank"); await page.goto(at("5m", D0 + 12 * 60 * MIN)); await ready(page, "5m"); await page.waitForTimeout(300); }
   expect(asked.filter(([, to]) => to > Date.now() - 30 * DAY)).toEqual([]);
+});
+
+// The average candle behind the equal highs remembers its first candle. A replay held 1,100 candles before its moment, and a pair of highs was
+// equal for the script and not for the page (26 December 2026).
+test("a replay holds 2,000 candles before its moment", async ({ page }) => {
+  await feed(page); const asked = [], moment = D0 + 12 * 60 * MIN;
+  page.on("request", (r) => { const u = new URL(r.url()); if (/\/api\/(playground\/)?candles$/.test(u.pathname) && u.searchParams.get("tf") === "5m") asked.push(Number(u.searchParams.get("from"))); });
+  await page.goto(at("5m", moment)); await ready(page, "5m");
+  expect(Math.min(...asked)).toBeLessThanOrEqual(moment - 2000 * 5 * MIN);
 });
 
 // An alert's line lies across the whole chart and took the click that picks where a replay starts: with an alert near the

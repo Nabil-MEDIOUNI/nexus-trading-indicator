@@ -2,8 +2,8 @@
 // way to its point, and whether the shape is a V. A V counts only where price swept a level the chart draws, or came into a supply or demand
 // zone (the trader, 24 December 2026). The zones are concept 5: where no level was swept this says so and leaves that question open.
 //   read({ tf, moment, bars, marks })  as lab/sweeps.js  -> null when no CHoCH closed at the moment, else
-//     { dir, level, point: { p, t }, shape, swept: [{ name, side, p, how }], v }
-//     swept   the levels met between the start of the leg and its point that hold now as swept: past it, and closed back by this close
+//     { dir, level, point: { p, t }, shape, swept: [{ name, side, p, how, candles }], v }
+//     swept   the levels met between the start of the leg and its point that hold now as swept: past it, and closed back by this close. candles: how long it had stood past
 //     shape   lab/v-shape.js. v: "yes" a clean V with a level swept, "no" a level swept and another shape, "no level" nothing swept
 // Told at the CHoCH's close from closed candles alone. A later candle never changes it: failed() says when price went past the point.
 "use strict";
@@ -16,7 +16,7 @@ function read({ tf, moment, bars, marks }) {
   const s = (p) => p * e.dir, worst = (x) => s(e.dir === 1 ? x.low : x.high), first = c.findIndex((x) => x.time === before.pivotAt);
   let at = first; for (let k = first; k <= shut; k++) if (worst(c[k]) <= worst(c[at])) at = k; // the last of two equal points: the turn starts there
   const got = S.read({ tf, moment, bars, marks, since: c[first].time }), side = e.dir === 1 ? "low" : "high";
-  const swept = got.all.filter((l) => l.side === side && l.i >= first && l.i <= at && (l.state === "swept" || l.state === "late")).map((l) => ({ name: l.name, side, p: l.p, how: l.state })).sort((a, b) => (a.p - b.p) * e.dir || (a.name < b.name ? -1 : 1));
+  const swept = got.all.filter((l) => l.side === side && l.i >= first && l.i <= at && (l.state === "swept" || l.state === "late")).map((l) => ({ name: l.name, side, p: l.p, how: l.state, candles: l.state === "late" ? l.k - l.i : 0 })).sort((a, b) => (a.p - b.p) * e.dir || (a.name < b.name ? -1 : 1));
   const shape = V.shape(c, at, shut, e.level, e.dir, C.atrs(c)[at], TF[tf]);
   return { dir: e.dir, level: e.level, point: { p: s(worst(c[at])), t: c[at].time }, shape, swept, v: !swept.length ? "no level" : shape.word === "V" ? "yes" : "no" };
 }

@@ -94,3 +94,12 @@ test("the years: the script says what the raw minutes say, and the broken rules 
   assert.deepEqual(r.bad, []); assert.ok(r.closes > 1200, `${r.closes} closes`);
   for (const [k, n] of Object.entries(r.noticed)) if (!rare.includes(k)) assert.ok(n > 0, `not noticed: ${k}`);
 });
+
+test("a V exactly on the limit has one word, whatever the price of the market (BTC 4H had two, 26 December 2026)", () => {
+  const words = new Set();
+  for (let k = 1; k < 400; k++) {
+    const point = 95 + k * 0.013, atr = 0.7 + k * 0.0031, line = point + 1.5 * atr, mid = point + 0.8 * atr;
+    words.add(shape([line + 0.1, mid, point, mid, mid, mid, mid, line].map((x, i) => ({ time: i * 60000, open: x, high: x, low: x, close: x })), 2, 7, line, 1, atr, 60000).word);
+  }
+  assert.deepEqual([...words], ["V"]);
+});
