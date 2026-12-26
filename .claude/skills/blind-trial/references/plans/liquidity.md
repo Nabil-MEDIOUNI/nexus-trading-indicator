@@ -185,3 +185,13 @@ The report: [critic/2026-12-26-liquidity-exam.md](critic/2026-12-26-liquidity-ex
    of 100). More power means a bigger move, not a surer turn.
 
 **The turn can come in the point's own candle (chart 62, daily, 26 Dec):** the candle of the furthest low may itself close over the small turn. Then the way out is one candle. It is the fastest V there is.
+
+## Liquidity, part two: after the other concepts (the trader, 26 December 2026, 237)
+
+Part one trains the levels Nexus draws: last 4H, yesterday, last week, today's kill zones, equal highs and lows. Not in it yet, and stops rest there too:
+
+1. **The swing's heads**, by Nexus's names (High, HH, LH, Low, HL, LL), from the daily down to the 5m. His older word (24 December): a 15m swing alone is no reason for a V. So first the 1H's and the 4H's heads, and whether a head without another level turns price more often than chance is counted before it is a rule.
+2. **A supply or demand zone** as the place price passes: his own word (187, 234). Waits for concept 5, which says where a zone begins and ends.
+3. **One timeframe on the other:** a 4H head swept inside a daily zone, read down to the 1m.
+
+Begins after concept 5 for the zones, and is played again as the first mix (level and sweep) once all ten are passed. What a mix teaches goes back into the concept itself, with its test, and the concept's exam is run again.

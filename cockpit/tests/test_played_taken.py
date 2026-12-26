@@ -575,6 +575,9 @@ class Reading(unittest.TestCase):
         self.assertTrue(taken.since_then(rows, 100, 1).endswith("closed at 102 at the furthest and then back to 101"))  # fmt: skip
         under = [c(0, 100, 97, 97.5), c(1, 100, 98, 99.5)]
         self.assertTrue(taken.since_then(under, 99, -1).endswith("closed at 97.5 at the furthest and then back to 99.5"))  # fmt: skip
+        # the next pair came before price reached this one: gone. Reached first: its story is told
+        self.assertEqual(taken.since_then(rows, 100, 1, rows[1][0]), ", replaced untouched by the next pair")  # fmt: skip
+        self.assertTrue(taken.since_then(rows, 100, 1, rows[2][0]).endswith("back to 101"))  # fmt: skip
 
     def test_both_readings_start_on_a_monday(self):
         for tf in taken.TFS:

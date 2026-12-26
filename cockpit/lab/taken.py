@@ -407,8 +407,12 @@ def table(day, tf, a, b):
     return "\n".join(" | ".join(out[k : k + 8]) for k in range(0, len(out), 8))
 
 
-def since_then(cs, p, s):
-    """How far price went past an old pair before the list begins, by wick and by close, and how far it closed back after its first close past it."""
+def since_then(cs, p, s, newer=None):
+    """How far price went past an old pair before the list begins, by wick and by close, and how far it closed back after its first close past it.
+    newer: when the next pair of its kind was known. Not reached by then it is gone, whatever price did later (chart 77, 26 Dec 2026: the line
+    said "past and not back" of a pair that a newer one had replaced untouched)."""
+    if newer is not None and not any((c[2 if s == 1 else 3] - p) * s >= 0 for c in cs if c[0] < newer):  # fmt: skip
+        return ", replaced untouched by the next pair"
     far = max if s == 1 else min
     way = far(c[2 if s == 1 else 3] for c in cs)
     out = f", from there to the first candle of the list price went to {way:.6g}"
@@ -422,13 +426,15 @@ def since_then(cs, p, s):
 def pairs(day, tf, marks, now, first, since=0):
     """The equal highs and lows Nexus marked by now, the last two of each kind, and for those older than the list how far price went after."""
     for k, s in (("EQH", 1), ("EQL", -1)):
-        for _, t1, p1, t2, p2, known in [m for m in marks if m[0] == k and m[5] <= now][-2:]:  # fmt: skip
+        two = [m for m in marks if m[0] == k and m[5] <= now][-2:]
+        for n, (_, t1, p1, t2, p2, known) in enumerate(two):
+            newer = two[n + 1][5] if n + 1 < len(two) else None
             if known <= since:
                 continue
             far, old = (p1, t1) if p1 * s > p2 * s else (p2, t2), ""
             if far[1] < first:
                 l = R.rows(day, tf, far[1] + 1, first)  # noqa: E741
-                old = since_then(l, p1 if far[1] == t1 else p2, s) if l else ""
+                old = since_then(l, p1 if far[1] == t1 else p2, s, newer if newer and newer <= first else None) if l else ""  # fmt: skip
             print(f"Nexus marked {k}: {p1:.6g} at {R.stamp(t1)} and {p2:.6g} at {R.stamp(t2)}, known at {R.stamp(known)}{old}.")  # fmt: skip
 
 
